@@ -9,6 +9,7 @@ import {
   splitInstallments, statements, sumByCategory, totals, upcoming,
 } from "./calc";
 import { addDays, addMonths, dateIn } from "./dates";
+import { compact, evalAmount, won } from "./format";
 import { parseSms } from "./sms";
 
 let db: SqlDb;
@@ -73,7 +74,7 @@ test("날짜 계산은 말일과 해 넘김을 지킨다", () => {
 });
 
 describe("잔액", () => {
-  test("수입, 지출, 이체, 보정, 체크카드, 미래 내역", async () => {
+  test("수입, 지출, 이체, 보정, 체크카드, 미래 내역, 기준일 전 내역", async () => {
     const debit = account({ id: "debit", kind: "debit", payAccountId: "bank" });
     const cash = account({ id: "cash", kind: "cash" });
     const data = {
@@ -85,6 +86,7 @@ describe("잔액", () => {
         tx({ id: "4", type: "adjust", date: "2026-01-02", amount: -50, accountId: "cash" }),
         tx({ id: "5", type: "expense", date: "2026-01-02", amount: 300, accountId: "card" }),
         tx({ id: "6", type: "expense", date: "2026-02-02", amount: 9999, accountId: "bank" }),
+        tx({ id: "7", type: "expense", date: "2025-12-31", amount: 9999, accountId: "bank" }),
       ],
     };
     const balances = balancesAt(data, "2026-01-31");
@@ -115,6 +117,31 @@ describe("신용카드", () => {
       ["2026-02", "2026-02-01", "2026-02-28", 23_333, 0],
       ["2026-03", "2026-03-01", "2026-03-31", 33_333, 0],
     ]);
+  });
+
+  test("청구서의 남은 금액을 모두 더하면 카드 빚과 같다", () => {
+    const used = { ...card, openingBalance: -70_000 };
+    const transactions = [
+      tx({ id: "1", type: "expense", date: "2026-01-10", amount: 100_000, accountId: "card", installments: 7 }),
+      tx({ id: "2", type: "adjust", date: "2026-02-10", amount: -1_234, accountId: "card" }),
+      tx({ id: "3", type: "income", date: "2026-02-11", amount: 500, accountId: "card" }),
+      tx({ id: "4", type: "transfer", date: "2026-02-14", amount: 20_000, accountId: "bank", toAccountId: "card" }),
+      tx({ id: "5", type: "expense", date: "2025-12-10", amount: 9_999, accountId: "card" }),
+    ];
+    const data = { accounts: [bank, used], categories: [], recurring: [], budgets: [], transactions };
+    const left = [...statements(used, transactions).values()].reduce((s, x) => s + x.total - x.paid, 0);
+    expect(left).toBe(-balancesAt(data, "2026-12-31").get("card")!);
+    expect(left).toBe(150_734);
+  });
+
+  test("미리 낸 돈이 있으면 나머지만 자동 납부한다", async () => {
+    await repo.save("accounts", bank);
+    await repo.save("accounts", card);
+    await repo.save("transactions", tx({ id: "1", type: "expense", date: "2026-01-10", amount: 30_000, accountId: "card" }));
+    await repo.save("transactions", tx({ id: "2", type: "transfer", date: "2026-02-03", amount: 10_000, accountId: "bank", toAccountId: "card", statement: "2026-01" }));
+    await autopost(repo, await repo.load(), "2026-02-14");
+    const payments = (await repo.load()).transactions.filter((t) => t.type === "transfer").map((t) => t.amount);
+    expect(payments.sort()).toEqual([10_000, 20_000]);
   });
 
   test("등록 전 사용액은 첫 청구서에 들어간다", () => {
@@ -183,6 +210,13 @@ describe("통계", () => {
       undefined, 100, 200, undefined,
     ]);
   });
+});
+
+test("금액 칸은 계산식과 만 단위를 받는다", () => {
+  expect(["12,000", "12000+3500*2", "3만", "1.5만 + 500원", "10000-2000", "", "abc", "1/0", "3+"].map(evalAmount)).toEqual([
+    12_000, 19_000, 30_000, 15_500, 8_000, null, null, null, null,
+  ]);
+  expect([won(-1234567), compact(1_234_567_890), compact(52_300), compact(-9_800)]).toEqual(["-1,234,567", "12.3억", "5.2만", "-9,800"]);
 });
 
 test("카드와 은행 문자를 읽는다", () => {

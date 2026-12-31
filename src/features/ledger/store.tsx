@@ -1,0 +1,139 @@
+import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { toast } from "sonner";
+import { useRepos } from "@/app/context";
+import type { Account, Category, LedgerData, LedgerRows, LedgerTable, Tx } from "@/data/ledger";
+import { autopost } from "./autopost";
+import { balancesAt, byId } from "./calc";
+import { monthOf, today } from "./dates";
+
+export interface Filter {
+  query: string;
+  type: Tx["type"] | null;
+  accountId: string | null;
+  /** 상위 분류를 고르면 하위 분류도 포함한다. "none"은 미분류 */
+  categoryId: string | null;
+  allMonths: boolean;
+}
+export const NO_FILTER: Filter = { query: "", type: null, accountId: null, categoryId: null, allMonths: false };
+
+/** 내역 입력 창에 미리 채울 값. id가 있으면 고치기 */
+export type TxDraft = Partial<Tx>;
+
+interface Ledger {
+  data: LedgerData;
+  accounts: Map<string, Account>;
+  categories: Map<string, Category>;
+  balances: Map<string, number>;
+  now: string;
+  month: string;
+  setMonth: (month: string) => void;
+  filter: Filter;
+  setFilter: (filter: Filter) => void;
+  save: <T extends LedgerTable>(table: T, ...rows: LedgerRows[T][]) => Promise<boolean>;
+  remove: (table: LedgerTable, id: string) => Promise<boolean>;
+  editTx: (draft: TxDraft) => void;
+  draft: TxDraft | null;
+  closeTx: () => void;
+}
+
+const LedgerContext = createContext<Ledger | null>(null);
+
+export function useLedger() {
+  const value = use(LedgerContext);
+  if (!value) throw new Error("LedgerProvider가 없습니다.");
+  return value;
+}
+
+export function LedgerProvider({ children }: { children: ReactNode }) {
+  const repo = useRepos().ledger;
+  const [data, setData] = useState<LedgerData>();
+  const [error, setError] = useState<unknown>();
+  const [now, setNow] = useState(today);
+  const [month, setMonth] = useState(() => monthOf(today()));
+  const [filter, setFilter] = useState(NO_FILTER);
+  const [draft, setDraft] = useState<TxDraft | null>(null);
+
+  const reload = useCallback(
+    async (date: string) => {
+      const loaded = await repo.load();
+      setData((await autopost(repo, loaded, date)) ? await repo.load() : loaded);
+    },
+    [repo],
+  );
+  useEffect(() => {
+    reload(now).catch((e) => {
+      console.error(e);
+      setError(e);
+    });
+  }, [reload, now]);
+
+  // 앱을 켜 둔 채 날이 바뀌면 반복 내역을 다시 확인한다.
+  useEffect(() => {
+    const check = () => setNow(today());
+    const timer = window.setInterval(check, 60_000);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, []);
+
+  const save = useCallback<Ledger["save"]>(
+    async (table, ...rows) => {
+      try {
+        for (const row of rows) await repo.save(table, row);
+        const ids = new Set(rows.map((r) => r.id));
+        setData((d) => d && { ...d, [table]: [...d[table].filter((r) => !ids.has(r.id)), ...rows] });
+        // 새 규칙이나 카드 설정에 따라 이미 지난 날짜의 내역이 생길 수 있다.
+        if (table === "recurring" || table === "accounts") await reload(today());
+        return true;
+      } catch (e) {
+        console.error(e);
+        toast.error("저장하지 못했습니다.", { description: String(e) });
+        return false;
+      }
+    },
+    [repo, reload],
+  );
+
+  const remove = useCallback<Ledger["remove"]>(
+    async (table, id) => {
+      try {
+        await repo.remove(table, id);
+        setData((d) => d && { ...d, [table]: d[table].filter((r) => r.id !== id) });
+        return true;
+      } catch (e) {
+        console.error(e);
+        toast.error("삭제하지 못했습니다.", { description: String(e) });
+        return false;
+      }
+    },
+    [repo],
+  );
+
+  const value = useMemo<Ledger | null>(
+    () =>
+      data
+        ? {
+            data,
+            accounts: byId(data.accounts),
+            categories: byId(data.categories),
+            balances: balancesAt(data, now),
+            now, month, setMonth, filter, setFilter, save, remove, draft,
+            editTx: setDraft,
+            closeTx: () => setDraft(null),
+          }
+        : null,
+    [data, now, month, filter, save, remove, draft],
+  );
+
+  if (error) return <p className="p-6 text-sm">가계부를 불러오지 못했습니다. {String(error)}</p>;
+  return value && <LedgerContext value={value}>{children}</LedgerContext>;
+}
+
+/** 정렬 순서대로, 숨기지 않은 계좌 */
+export const visibleAccounts = (data: LedgerData) =>
+  data.accounts.filter((a) => !a.archived).sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name));
+
+export const sortedCategories = (data: LedgerData, kind: Category["kind"], parentId: string | null = null) =>
+  data.categories.filter((c) => c.kind === kind && c.parentId === parentId).sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name));

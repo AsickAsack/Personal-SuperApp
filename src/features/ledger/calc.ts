@@ -19,7 +19,8 @@ export function effects(tx: Tx, accounts: Accounts): [string, number][] {
   const out: [string, number][] = [];
   if (from) out.push([from, tx.type === "income" || tx.type === "adjust" ? tx.amount : -tx.amount]);
   if (tx.type === "transfer" && to) out.push([to, tx.amount]);
-  return out;
+  // 등록할 때 적은 잔액에 이미 들어 있는, 기준일 전의 내역은 빼야 두 번 세지 않는다.
+  return out.filter(([id]) => tx.date >= (accounts.get(id)?.openedOn ?? ""));
 }
 
 export function balancesAt(data: LedgerData, date: string): Map<string, number> {
@@ -210,8 +211,9 @@ export function statements(card: CreditCard, txs: Tx[]): Map<string, Statement> 
     add(nextStatement(card, card.openedOn), { tx: null, amount: -card.openingBalance, part: 1 });
   }
   for (const tx of txs) {
-    if (tx.accountId === card.id && (tx.type === "expense" || tx.type === "income" || tx.type === "transfer")) {
-      const amount = tx.type === "income" ? -tx.amount : tx.amount;
+    if (tx.date < card.openedOn) continue;
+    if (tx.accountId === card.id) {
+      const amount = tx.type === "income" || tx.type === "adjust" ? -tx.amount : tx.amount;
       const first = closingMonth(card, tx.date);
       splitInstallments(amount, Math.max(1, tx.installments)).forEach((part, i) =>
         add(addMonths(first, i), { tx, amount: part, part: i + 1 }),

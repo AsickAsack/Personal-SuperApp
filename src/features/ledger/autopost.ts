@@ -75,8 +75,11 @@ export async function autopost(repo: LedgerRepository, data: LedgerData, now: st
   for (const card of data.accounts) {
     if (!isCredit(card) || card.archived || !card.autoPay || !card.payAccountId) continue;
     for (const s of statements(card, txs).values()) {
-      if (s.due > now || s.due < card.openedOn || s.paid !== 0 || s.total <= 0) continue;
-      await repo.insertIfAbsent("transactions", await cardPayment(card, s.closing, s.due, s.total));
+      if (s.due > now || s.due < card.openedOn || s.total <= s.paid) continue;
+      const payment = await cardPayment(card, s.closing, s.due, s.total - s.paid);
+      // 납부한 뒤 뒤늦게 적은 사용액은 카드 화면에서 직접 더하게 둔다.
+      if (known.has(payment.id)) continue;
+      await repo.insertIfAbsent("transactions", payment);
       changed = true;
     }
   }
