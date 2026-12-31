@@ -51,7 +51,9 @@ jobs:
           script: |
             adb install "$RUNNER_TEMP/app.apk"
             adb shell dumpsys webviewupdate | grep -i 'current webview'
-            adb shell ime enable com.junwoo314.superapp/.TestIme
+            adb shell am start -W -n com.junwoo314.superapp/.MainActivity
+            for i in $(seq 30); do adb shell ime enable com.junwoo314.superapp/.TestIme | grep -v Unknown && break; sleep 2; done
+            adb shell ime list -a -s
             adb shell ime set com.junwoo314.superapp/.TestIme
             adb shell settings put secure show_ime_with_hard_keyboard 1
             mkdir -p shots
