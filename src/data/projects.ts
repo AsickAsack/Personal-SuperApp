@@ -129,6 +129,8 @@ export interface ProjectsRepository {
   unlinkNote(linkId: string): Promise<void>;
   /** 이 메모가 연결된 프로젝트와 작업 */
   linksOf(noteId: string): Promise<NoteBacklink[]>;
+  /** 쓰기가 끝날 때마다 불린다. 해제 함수를 돌려준다. */
+  subscribe(listener: () => void): () => void;
 }
 export interface NoteBacklink {
   projectId: string;
@@ -148,11 +150,16 @@ const DEFAULT_STATUSES: [string, TagColor, boolean][] = [
 ];
 
 export function createProjectsRepository(db: SqlDb, now: () => number = Date.now): ProjectsRepository {
+  const listeners = new Set<() => void>();
+  const write = async (sql: string, params: unknown[]) => {
+    await db.execute(sql, params);
+    listeners.forEach((l) => l());
+  };
   async function insert(table: string, values: Record<string, unknown>) {
     const at = now();
     const all = { ...values, created_at: at, updated_at: at };
     const names = Object.keys(all);
-    await db.execute(
+    await write(
       `INSERT INTO ${table} (${names.join(", ")}) VALUES (${names.map((_, i) => `$${i + 1}`).join(", ")})`,
       Object.values(all).map(toDb),
     );
@@ -160,7 +167,7 @@ export function createProjectsRepository(db: SqlDb, now: () => number = Date.now
   async function update(table: string, id: string, values: Record<string, unknown>) {
     const names = Object.keys(values);
     if (!names.length) return;
-    await db.execute(
+    await write(
       `UPDATE ${table} SET ${names.map((n, i) => `${n} = $${i + 1}`).join(", ")}, updated_at = $${names.length + 1}
        WHERE id = $${names.length + 2} AND deleted = 0`,
       [...Object.values(values).map(toDb), now(), id],
@@ -185,6 +192,10 @@ export function createProjectsRepository(db: SqlDb, now: () => number = Date.now
   const liveWhere = "i.deleted = 0 AND (i.parent_id IS NULL OR p.deleted = 0)";
 
   return {
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
     async list() {
       const rows = await db.select<Omit<ProjectSummary, "archived"> & { archived: number }>(
         `SELECT pr.id, pr.name, pr.description, pr.color, pr.archived, pr.sort_key AS sortKey,
@@ -275,11 +286,11 @@ export function createProjectsRepository(db: SqlDb, now: () => number = Date.now
     patch: (kind, id, patch) => update(TABLES[kind].table, id, columnsOf(kind, patch)),
     // 지운 상위 항목에 속한 것은 읽을 때 걸러지므로 표시는 한 행에만 한다. 되돌리기도 한 행이면 된다.
     removePart: (kind, id) => update(TABLES[kind].table, id, { deleted: 1 }),
-    restoreItem: (id) => db.execute("UPDATE project_items SET deleted = 0, updated_at = $1 WHERE id = $2", [now(), id]),
+    restoreItem: (id) => write("UPDATE project_items SET deleted = 0, updated_at = $1 WHERE id = $2", [now(), id]),
 
     async setValue(projectId, itemId, columnId, value) {
       const at = now();
-      await db.execute(
+      await write(
         `INSERT INTO project_values (id, project_id, item_id, column_id, value, created_at, updated_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7)
          ON CONFLICT (id) DO UPDATE SET value = excluded.value, deleted = 0, updated_at = excluded.updated_at`,
@@ -299,7 +310,7 @@ export function createProjectsRepository(db: SqlDb, now: () => number = Date.now
 
     async linkNote(projectId, itemId, noteId) {
       const at = now();
-      await db.execute(
+      await write(
         `INSERT INTO project_notes (id, project_id, item_id, note_id, created_at, updated_at)
          VALUES ($1, $2, $3, $4, $5, $6)
          ON CONFLICT (id) DO UPDATE SET deleted = 0, updated_at = excluded.updated_at`,
