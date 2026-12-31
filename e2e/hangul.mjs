@@ -1,11 +1,15 @@
 // 크롬의 조합 입력(CDP)으로 한글 입력을 흉내 낸다. 실제 폰 키보드 시험을 대신하지는 못한다.
+// ANDROID=1이면 adb로 연결된 기기의 디버그 앱 웹뷰에서 돌리고, 앱을 강제 종료했다 켜서 저장도 확인한다.
 // 실행: pnpm dev 를 켠 뒤 CHROME=<크롬 경로> node e2e/hangul.mjs [스크린샷 폴더]
-import { chromium } from "playwright-core";
+import { _android as android, chromium } from "playwright-core";
 import assert from "node:assert/strict";
 
 const shots = process.argv[2];
-const browser = await chromium.launch({ executablePath: process.env.CHROME });
+const PKG = "com.junwoo314.superapp";
+const device = process.env.ANDROID ? (await android.devices())[0] : undefined;
+const browser = device ? undefined : await chromium.launch({ executablePath: process.env.CHROME });
 let failed = 0;
+let passed = 0;
 
 const compose = (ch) => {
   const code = ch.charCodeAt(0) - 0xac00;
@@ -15,15 +19,24 @@ const compose = (ch) => {
   return code % 28 ? [lead, open, ch] : [lead, ch];
 };
 
+async function launchApp() {
+  await device.shell(`am force-stop ${PKG}`);
+  await device.shell(`am start -W -n ${PKG}/.MainActivity`);
+  const view = await device.webView({ pkg: PKG }, { timeout: 60000 });
+  const page = await view.page();
+  await page.getByLabel("새 메모").or(page.getByLabel("목록으로")).first().waitFor({ timeout: 60000 });
+  return page;
+}
+
 async function session(options) {
-  const context = await browser.newContext({ locale: "ko-KR", ...options });
-  const page = await context.newPage();
-  page.setDefaultTimeout(4000);
+  const context = device ? undefined : await browser.newContext({ locale: "ko-KR", ...options });
+  const page = device ? await launchApp() : await context.newPage();
+  page.setDefaultTimeout(device ? 20000 : 4000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-  await page.goto("http://localhost:1420");
-  const cdp = await context.newCDPSession(page);
+  if (!device) await page.goto("http://localhost:1420");
+  const cdp = await page.context().newCDPSession(page);
   const ime = {
     /** range: 조합 중 글자를 선택 상태로 보고하는 키보드 */
     async update(text, range = false) {
@@ -44,25 +57,29 @@ async function session(options) {
     await page.locator(".bn-editor").click();
   };
   const blocks = () => page.locator(".bn-editor .bn-inline-content").allTextContents();
-  return { context, page, ime, newNote, blocks, errors };
+  return { page, ime, newNote, blocks, errors };
 }
 
 async function check(name, fn) {
   try {
     await fn();
     console.log("ok  ", name);
+    passed++;
   } catch (e) {
     failed++;
+    if (process.env.GITHUB_ACTIONS) console.log(`::error title=${name}::${e.message.replaceAll("\n", "%0A").slice(0, 800)}`);
     console.log("FAIL", name, "\n    ", e.message.split("\n").slice(0, 12).join("\n     "));
   }
 }
 
-for (const [label, options] of [
+const targets = [
   ["데스크톱", { viewport: { width: 1100, height: 760 } }],
   ["폰", { viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }],
-]) {
+];
+for (const [label, options] of device ? [["안드로이드", { isMobile: true }]] : targets) {
   const s = await session(options);
-  const { page, ime, newNote, blocks } = s;
+  const { ime, newNote, blocks } = s;
+  let page = s.page;
 
   await check(`${label}: 빠른 연속 입력`, async () => {
     await newNote();
@@ -125,9 +142,10 @@ for (const [label, options] of [
     await page.keyboard.press("Enter");
     await ime.type("우유와 달걀");
     await page.getByText("저장됨").waitFor();
-    await page.reload();
-    await page.getByText("장보기 목록").click();
-    assert.equal((await blocks())[0], "우유와 달걀");
+    if (device) page = await launchApp();
+    else await page.reload();
+    await page.getByText("장보기 목록").first().click();
+    assert.equal(await page.locator(".bn-editor .bn-inline-content").first().textContent(), "우유와 달걀");
     if (shots) {
       await page.emulateMedia({ colorScheme: "dark" });
       await page.screenshot({ path: `${shots}/${label}-편집-다크.png` });
@@ -140,7 +158,8 @@ for (const [label, options] of [
     }
   });
   await check(`${label}: 콘솔 오류 없음`, async () => assert.deepEqual(s.errors, []));
-  await s.context.close();
 }
-await browser.close();
+await browser?.close();
+await device?.close();
+if (process.env.GITHUB_ACTIONS) console.log(`::notice title=한글 입력 시험::통과 ${passed}, 실패 ${failed}`);
 process.exit(failed ? 1 : 0);

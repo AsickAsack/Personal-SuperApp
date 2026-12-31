@@ -1,0 +1,53 @@
+# 안드로이드 에뮬레이터의 실제 웹뷰에서 앱을 켜고 한글 조합 입력과 저장을 시험한다. 손으로 실행한다.
+name: android-test
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  webview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: rustup toolchain install stable --profile minimal --target x86_64-linux-android
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: pnpm install --frozen-lockfile
+      - name: 디버그 APK 빌드
+        run: |
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          pnpm tauri android build --debug --apk --target x86_64
+      - name: KVM 허용
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            adb install $(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk')
+            adb shell dumpsys webviewupdate | grep -i 'current webview'
+            mkdir -p shots
+            ANDROID=1 node e2e/hangul.mjs shots || (adb logcat -d | grep -iE 'superapp|chromium|AndroidRuntime' | tail -80; exit 1)
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-test-shots
+          path: shots
+          if-no-files-found: ignore
