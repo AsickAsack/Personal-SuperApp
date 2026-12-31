@@ -28,6 +28,13 @@ jobs:
         run: |
           export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           pnpm tauri android build --debug --apk --target x86_64
+          cp $(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk') "$RUNNER_TEMP/app.apk"
+      - name: 에뮬레이터가 쓸 디스크 공간 확보
+        run: |
+          src-tauri/gen/android/gradlew --stop || true
+          rm -rf src-tauri/target src-tauri/gen/android/app/build
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          df -h /
       - name: KVM 허용
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -40,8 +47,9 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
+          emulator-boot-timeout: 300
           script: |
-            adb install $(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk')
+            adb install "$RUNNER_TEMP/app.apk"
             adb shell dumpsys webviewupdate | grep -i 'current webview'
             mkdir -p shots
             ANDROID=1 node e2e/hangul.mjs shots || (adb logcat -d | grep -iE 'superapp|chromium|AndroidRuntime' | tail -80; exit 1)
