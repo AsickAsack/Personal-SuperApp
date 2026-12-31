@@ -1,0 +1,82 @@
+# 설치 파일 빌드. 무료 사용 시간을 아끼기 위해 손으로 실행할 때만 돈다.
+# GitHub의 Actions 탭 > build > Run workflow. 결과는 실행 화면 아래 Artifacts에서 받는다.
+name: build
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: 빌드할 플랫폼
+        type: choice
+        options: [windows, macos, android, all]
+        default: windows
+permissions:
+  contents: read
+jobs:
+  desktop:
+    if: inputs.platform != 'android'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.platform == 'windows' && '["windows-latest"]' || inputs.platform == 'macos' && '["macos-latest"]' || '["windows-latest","macos-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: rustup toolchain install stable --profile minimal
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: pnpm install --frozen-lockfile
+      - if: runner.os == 'Windows'
+        run: pnpm tauri build --bundles nsis
+      - if: runner.os == 'macOS'
+        run: pnpm tauri build --bundles dmg
+      - uses: actions/upload-artifact@v7
+        with:
+          name: superapp-${{ runner.os }}
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+
+  android:
+    if: inputs.platform == 'android' || inputs.platform == 'all'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: rustup toolchain install stable --profile minimal --target aarch64-linux-android
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: pnpm install --frozen-lockfile
+      - name: 서명 설정
+        working-directory: src-tauri/gen/android
+        env:
+          KEY_BASE64: ${{ secrets.ANDROID_KEY_BASE64 }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEY_BASE64" ]; then echo "::error::저장소 Secrets에 ANDROID_KEY_BASE64와 ANDROID_KEY_PASSWORD가 필요합니다."; exit 1; fi
+          base64 -d <<< "$KEY_BASE64" > "$RUNNER_TEMP/superapp.jks"
+          printf 'password=%s\nkeyAlias=superapp\nstoreFile=%s\n' "$KEY_PASSWORD" "$RUNNER_TEMP/superapp.jks" > keystore.properties
+      - name: APK 빌드
+        run: |
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          pnpm tauri android build --apk --target aarch64
+      - uses: actions/upload-artifact@v7
+        with:
+          name: superapp-android
+          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
