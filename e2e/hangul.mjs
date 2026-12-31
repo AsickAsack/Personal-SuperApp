@@ -28,14 +28,8 @@ async function launchApp() {
   return page;
 }
 
-async function session(options) {
-  const context = device ? undefined : await browser.newContext({ locale: "ko-KR", ...options });
-  const page = device ? await launchApp() : await context.newPage();
-  page.setDefaultTimeout(device ? 20000 : 4000);
-  const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-  if (!device) await page.goto("http://localhost:1420");
+/** 크롬 개발자 도구로 조합 입력을 흉내 낸다. */
+async function cdpIme(page) {
   const cdp = await page.context().newCDPSession(page);
   const ime = {
     /** range: 조합 중 글자를 선택 상태로 보고하는 키보드 */
@@ -49,7 +43,38 @@ async function session(options) {
         await ime.commit(ch);
       }
     },
+    key: (name) => page.keyboard.press(name),
   };
+  return ime;
+}
+
+/** 안드로이드: 디버그 앱에 든 시험용 키보드(TestIme.kt)가 실제 키보드와 같은 경로로 입력한다. */
+function deviceIme() {
+  const DELAY = 30;
+  const KEYS = { Enter: 66, ArrowLeft: 21, Tab: 61, Backspace: 67 };
+  const send = async (ops) => {
+    const data = Buffer.from(JSON.stringify(ops)).toString("base64");
+    await device.shell(`am broadcast -a ${PKG}.TEST_IME --ei delay ${DELAY} --es ops ${data}`);
+    await new Promise((r) => setTimeout(r, ops.length * (DELAY + 10) + 400));
+  };
+  return {
+    update: (text) => send([["c", text]]),
+    commit: (text) => send([["k", text]]),
+    type: (text) =>
+      send([...text].flatMap((ch) => [...compose(ch).filter((s) => s !== " ").map((s) => ["c", s]), ["k", ch]])),
+    key: (name) => send([["f"], ["key", KEYS[name]]]),
+  };
+}
+
+async function session(options) {
+  const context = device ? undefined : await browser.newContext({ locale: "ko-KR", ...options });
+  const page = device ? await launchApp() : await context.newPage();
+  page.setDefaultTimeout(device ? 20000 : 4000);
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  if (!device) await page.goto("http://localhost:1420");
+  const ime = device ? deviceIme() : await cdpIme(page);
   const newNote = async () => {
     const back = page.getByLabel("목록으로");
     if (await back.isVisible()) await back.click();
@@ -81,6 +106,13 @@ for (const [label, options] of device ? [["안드로이드", { isMobile: true }]
   const { ime, newNote, blocks } = s;
   let page = s.page;
 
+  await check(`${label}: 기준 시험, 일반 입력칸`, async () => {
+    await newNote();
+    const title = page.getByLabel("제목", { exact: true });
+    await title.click();
+    await ime.type("닭볶음탕 회의");
+    assert.equal(await title.inputValue(), "닭볶음탕 회의");
+  });
   await check(`${label}: 빠른 연속 입력`, async () => {
     await newNote();
     await ime.type("안녕하세요 닭볶음탕 회의");
@@ -90,8 +122,8 @@ for (const [label, options] of device ? [["안드로이드", { isMobile: true }]
     await newNote();
     await ime.type("첫");
     await ime.update("줄");
-    await ime.commit("줄");
-    await page.keyboard.press("Enter");
+    if (!device) await ime.commit("줄"); // 안드로이드는 엔터가 조합을 끝낸다
+    await ime.key("Enter");
     await ime.type("둘째");
     assert.deepEqual((await blocks()).slice(0, 2), ["첫줄", "둘째"]);
   });
@@ -105,8 +137,8 @@ for (const [label, options] of device ? [["안드로이드", { isMobile: true }]
   await check(`${label}: 문장 중간 수정`, async () => {
     await newNote();
     await ime.type("오늘회의");
-    await page.keyboard.press("ArrowLeft");
-    await page.keyboard.press("ArrowLeft");
+    await ime.key("ArrowLeft");
+    await ime.key("ArrowLeft");
     await ime.type("오전 ");
     assert.equal((await blocks())[0], "오늘오전 회의");
   });
@@ -114,7 +146,7 @@ for (const [label, options] of device ? [["안드로이드", { isMobile: true }]
   for (const range of process.env.RANGE ? [false, true] : [false]) {
     await check(`${label}: / 메뉴와 표 안 한글 입력${range ? " (RANGE)" : ""}`, async () => {
       await newNote();
-      await page.keyboard.type("/");
+      await ime.commit("/");
       const menu = page.locator(".bn-suggestion-menu");
       await menu.waitFor({ timeout: 2000 });
       await ime.update("ㅍ", range);
@@ -125,10 +157,10 @@ for (const [label, options] of device ? [["안드로이드", { isMobile: true }]
       await page.waitForTimeout(150);
       assert.match(await menu.innerText(), /표/);
       if (shots && !range) await page.screenshot({ path: `${shots}/${label}-메뉴.png` });
-      await page.keyboard.press("Enter");
+      await ime.key("Enter");
       await page.locator(".bn-editor table").waitFor({ timeout: 2000 });
       await ime.type("항목");
-      await page.keyboard.press("Tab");
+      await ime.key("Tab");
       await ime.type("금액");
       const cells = await page.locator(".bn-editor td, .bn-editor th").allInnerTexts();
       assert.deepEqual(cells.slice(0, 2).map((c) => c.trim()), ["항목", "금액"]);
@@ -139,7 +171,7 @@ for (const [label, options] of device ? [["안드로이드", { isMobile: true }]
     await newNote();
     await page.getByLabel("제목", { exact: true }).click();
     await ime.type("장보기 목록");
-    await page.keyboard.press("Enter");
+    await ime.key("Enter");
     await ime.type("우유와 달걀");
     await page.getByText("저장됨").waitFor();
     if (device) page = await launchApp();
