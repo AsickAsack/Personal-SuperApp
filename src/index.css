@@ -129,7 +129,7 @@
 
 /* Extending Tailwind theme with ShadCN utility classes. */
 @theme inline {
-  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "D2Coding", "Pretendard Variable", monospace;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "D2Coding", "Liberation Mono", "Pretendard Variable", monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -293,6 +293,14 @@
   color: var(--primary);
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+.note-editor .bn-block-content:is([data-content-type="codeBlock"], [data-content-type="callout"], [data-content-type="quote"]) {
+  margin-block: 0.25rem;
+}
+
+.note-editor .bn-editor [data-content-type="table"] :is(td, th) {
+  border-color: var(--input);
 }
 
 /* 코드 블록: 화면 테마를 따른다. */

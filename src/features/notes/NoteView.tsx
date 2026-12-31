@@ -174,15 +174,15 @@ export function NoteView({ note, autoFocus, embedded, onReload }: { note: Note; 
         <div className="flex">
           <div className="hidden w-52 shrink @5xl:block" />
           <div className={cn("group/page mx-auto min-w-0 flex-1 pb-[30vh]", width)}>
-            <div className={cn("px-5 md:px-[3.375rem]", info.cover ? "pt-0" : "pt-8")}>
+            <div className={cn("flex items-end gap-2 px-5 pb-1 md:px-[3.375rem]", !info.cover ? "pt-8" : !info.icon && "pt-2")}>
               {info.icon && (
                 <EmojiPicker onPick={(icon) => void notes.update(note.id, { icon })} onClear={() => void notes.update(note.id, { icon: "" })}>
-                  <button type="button" aria-label="아이콘 바꾸기" className={cn("relative grid size-18 place-items-center rounded-lg text-6xl leading-none outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring", info.cover && "-mt-9")}>
+                  <button type="button" aria-label="아이콘 바꾸기" className={cn("relative -ml-1.5 grid size-18 place-items-center rounded-lg text-6xl leading-none outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring", info.cover && "-mt-9")}>
                     {info.icon}
                   </button>
                 </EmojiPicker>
               )}
-              <div className={cn("flex h-7 items-center gap-1 opacity-0 transition-opacity group-hover/page:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100", (info.icon || info.cover) && "mt-2")}>
+              <div className={"flex h-7 items-center gap-1 opacity-0 transition-opacity group-hover/page:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100"}>
                 {!info.icon && (
                   <EmojiPicker onPick={(icon) => void notes.update(note.id, { icon })}>
                     <Button variant="ghost" size="xs" className="font-normal text-muted-foreground">

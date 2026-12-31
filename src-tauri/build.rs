@@ -26,9 +26,16 @@ fn collect_migrations() {
     let items: String = found
         .iter()
         .map(|(version, (name, path))| {
-            format!("({version}, {name:?}, include_str!({:?})),\n", path.display().to_string())
+            format!(
+                "({version}, {name:?}, include_str!({:?})),\n",
+                path.display().to_string()
+            )
         })
         .collect();
     let out = Path::new(&env::var("OUT_DIR").unwrap()).join("migrations.rs");
-    fs::write(out, format!("const MIGRATIONS: &[(i64, &str, &str)] = &[\n{items}];\n")).unwrap();
+    fs::write(
+        out,
+        format!("const MIGRATIONS: &[(i64, &str, &str)] = &[\n{items}];\n"),
+    )
+    .unwrap();
 }
