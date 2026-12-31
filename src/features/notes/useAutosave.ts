@@ -13,9 +13,10 @@ export function useAutosave(save: () => Promise<void>, delay = 400) {
     latest.current = save;
   });
 
-  const flush = useCallback(() => {
+  /** 남은 변경을 바로 저장하고, 앞선 저장까지 모두 끝나면 이행된다. */
+  const flush = useCallback((): Promise<void> => {
     window.clearTimeout(timer.current);
-    if (!dirty.current) return;
+    if (!dirty.current) return queue.current;
     dirty.current = false;
     // save()는 호출 즉시 현재 내용을 읽어야 한다. 쓰기 순서는 queue가 지킨다.
     queue.current = queue.current.then(latest.current).then(
@@ -26,25 +27,27 @@ export function useAutosave(save: () => Promise<void>, delay = 400) {
         setState("error");
       },
     );
+    return queue.current;
   }, []);
 
   const touch = useCallback(() => {
     dirty.current = true;
     setState("pending");
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(flush, delay);
+    timer.current = window.setTimeout(() => void flush(), delay);
   }, [delay, flush]);
 
   useEffect(() => {
     const onHide = () => {
-      if (document.visibilityState === "hidden") flush();
+      if (document.visibilityState === "hidden") void flush();
     };
+    const onPageHide = () => void flush();
     document.addEventListener("visibilitychange", onHide);
-    window.addEventListener("pagehide", flush);
+    window.addEventListener("pagehide", onPageHide);
     return () => {
       document.removeEventListener("visibilitychange", onHide);
-      window.removeEventListener("pagehide", flush);
-      flush();
+      window.removeEventListener("pagehide", onPageHide);
+      void flush();
     };
   }, [flush]);
 

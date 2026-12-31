@@ -64,7 +64,7 @@ export interface NotesRepository {
   search(query: string, limit?: number): Promise<SearchHit[]>;
   /** 이 페이지를 본문에서 언급한 페이지 */
   backlinks(id: string): Promise<NoteSummary[]>;
-  /** 지금 저장된 내용을 이전 버전으로 남긴다. */
+  /** 지금 저장된 내용을 이전 버전으로 남긴다. 비었거나 이미 남긴 내용이면 아무 일도 하지 않는다. */
   snapshot(id: string, reason: NoteVersion["reason"]): Promise<void>;
   versions(id: string): Promise<NoteVersion[]>;
   versionContent(versionId: string): Promise<{ title: string; content: string } | undefined>;
@@ -259,8 +259,16 @@ export function createNotesRepository(db: SqlDb, now: () => number = Date.now): 
     async snapshot(id, reason) {
       await db.execute(
         `INSERT INTO note_versions (id, note_id, title, content, reason, created_at, updated_at)
-         SELECT $1, id, title, content, $2, edited_at, $3 FROM notes WHERE id = $4 AND deleted = 0`,
+         SELECT $1, id, title, content, $2, edited_at, $3 FROM notes AS n
+         WHERE id = $4 AND deleted = 0 AND content <> '[]'
+           AND NOT EXISTS (SELECT 1 FROM note_versions v WHERE v.note_id = n.id AND v.created_at = n.edited_at AND v.deleted = 0)`,
         [crypto.randomUUID(), reason, now(), id],
+      );
+      // 자동 저장분은 메모마다 최근 100개만 둔다.
+      await db.execute(
+        `UPDATE note_versions SET deleted = 1, content = '', updated_at = $1 WHERE deleted = 0 AND reason = 'auto' AND note_id = $2
+           AND id NOT IN (SELECT id FROM note_versions WHERE note_id = $2 AND reason = 'auto' AND deleted = 0 ORDER BY created_at DESC LIMIT 100)`,
+        [now(), id],
       );
     },
     versions: (id) =>
