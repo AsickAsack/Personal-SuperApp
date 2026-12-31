@@ -57,7 +57,7 @@ jobs:
             adb shell ime set com.junwoo314.superapp/.TestIme
             adb shell settings put secure show_ime_with_hard_keyboard 1
             mkdir -p shots
-            ANDROID=1 node e2e/hangul.mjs shots || (adb logcat -d | grep -iE 'TestIme|chromium|AndroidRuntime' | tail -80; exit 1)
+            ANDROID=1 timeout 300 node e2e/hangul.mjs shots || (adb logcat -d | grep -iE 'TestIme|chromium|AndroidRuntime' | tail -80; exit 1)
       - if: always()
         uses: actions/upload-artifact@v7
         with:

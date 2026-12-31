@@ -20,10 +20,9 @@ const compose = (ch) => {
 };
 
 async function launchApp() {
-  await device.shell(`am force-stop ${PKG}`);
-  // 강제 종료하면 같은 앱에 든 시험용 키보드도 기본 키보드로 되돌아가므로 다시 고른다.
-  await device.shell(`ime enable ${PKG}/.TestIme`);
-  await device.shell(`ime set ${PKG}/.TestIme`);
+  // force-stop은 같은 앱에 든 시험용 키보드 선택까지 풀어 버리므로 앱 프로세스만 강제로 끝낸다.
+  await device.shell(`run-as ${PKG} kill -9 $(pidof ${PKG})`);
+  await new Promise((r) => setTimeout(r, 2000));
   await device.shell(`am start -W -n ${PKG}/.MainActivity`);
   const view = await device.webView({ pkg: PKG }, { timeout: 60000 });
   const page = await view.page();
