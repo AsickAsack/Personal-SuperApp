@@ -88,10 +88,10 @@ export const formatDay = (day: Day, withYear = false) => {
   const { y, m, d } = parts(day);
   return `${withYear ? `${y}년 ` : ""}${m}월 ${d}일 (${WEEKDAYS[weekday(day)]})`;
 };
-/** 올해면 "3월 5일", 아니면 "2028년 3월 5일" */
+/** 여섯 달 안이면 "3월 5일", 아니면 "2028년 3월 5일" */
 export const formatShortDay = (day: Day) => {
   const { y, m, d } = parts(day);
-  return `${y === Number(today().slice(0, 4)) ? "" : `${y}년 `}${m}월 ${d}일`;
+  return `${Math.abs(diffDays(today(), day)) < 183 ? "" : `${y}년 `}${m}월 ${d}일`;
 };
 export const minutesToInput = (minutes: number) =>
   `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;

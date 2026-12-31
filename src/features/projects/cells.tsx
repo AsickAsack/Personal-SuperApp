@@ -7,6 +7,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { Priority, ProjectColumn, ProjectItem } from "@/data/projects";
 import { formatShortDay, type Day } from "@/lib/dates";
+import { openExternal } from "@/lib/openExternal";
 import { tagSolid, tagStyle, type TagColor } from "@/lib/tagColors";
 import { cn } from "@/lib/utils";
 import { formatRange, parseNumber, PRIORITIES, safeUrl } from "./model";
@@ -46,6 +47,7 @@ export function TextCell(props: {
   useEffect(() => () => commit(), []);
   return (
     <input
+      size={1}
       value={draft}
       autoFocus={props.autoFocus}
       aria-label={props.label}
@@ -271,9 +273,9 @@ export function CustomCell(props: { column: ProjectColumn; value: string; onChan
         <span className={cn("group/link flex h-full min-w-0 items-center", className)}>
           <TextCell label={label} value={value} onSave={(v) => onChange(v.trim())} />
           {url && (
-            <a href={url} target="_blank" rel="noreferrer" aria-label={`${label} 열기`} className="mr-1.5 shrink-0 text-muted-foreground hover:text-foreground">
+            <button type="button" aria-label={`${label} 열기`} onClick={() => void openExternal(url)} className="mr-1.5 shrink-0 rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
               <ExternalLink className="size-3.5" />
-            </a>
+            </button>
           )}
         </span>
       );

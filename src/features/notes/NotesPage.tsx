@@ -1,43 +1,44 @@
-import { Plus } from "lucide-react";
-import { useEffect, useState } from "react";
-import { PageHeader } from "@/app/PageHeader";
-import { SidebarHeading, SidebarItem, SidebarPanel } from "@/app/Sidebar";
-import { useApp } from "@/app/context";
-import { navigate, openNote, useRoute } from "@/app/router";
-import { Button } from "@/components/ui/button";
-import type { Note } from "@/data/notes";
-import { NoteEditor } from "./NoteEditor";
-import { noteTitle } from "./tree";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRoute } from "@/app/router";
+import { SidebarPanel } from "@/app/Sidebar";
+import { NoteTreeContext } from "./context";
+import { NotesHome } from "./NotesHome";
+import { LoadedNote } from "./NotePane";
+import { PageTree } from "./PageTree";
+import { NoteActionsProvider } from "./useNoteActions";
 import { useNoteTree } from "./useNotes";
 
+const EXPANDED = "notes-expanded";
+
 export function NotesPage() {
-  const { repos, theme } = useApp();
   const [id] = useRoute().params;
   const tree = useNoteTree();
-  const [note, setNote] = useState<Note>();
+  const created = useRef<string>(undefined);
+
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set(JSON.parse(localStorage.getItem(EXPANDED) ?? "[]") as string[]));
+  useEffect(() => localStorage.setItem(EXPANDED, JSON.stringify([...expanded])), [expanded]);
+  const toggle = useCallback((target: string, open?: boolean) => {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (open ?? !prev.has(target)) next.add(target);
+      else next.delete(target);
+      return next;
+    });
+  }, []);
+
+  // 연 페이지가 사이드바에 보이도록 상위 페이지를 펼친다. 사용자가 접은 것은 다음에 열 때까지 그대로 둔다.
+  const ready = tree !== undefined && (!id || tree.byId.has(id));
   useEffect(() => {
-    let live = true;
-    setNote(undefined);
-    if (id) void repos.notes.get(id).then((n) => live && setNote(n));
-    return () => void (live = false);
-  }, [id, repos]);
-  const create = async () => openNote((await repos.notes.create()).id);
+    if (id && ready) tree.ancestors(id).forEach((a) => toggle(a.id, true));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, ready]);
 
   return (
-    <>
-      <SidebarPanel>
-        <SidebarHeading action={<Button variant="ghost" size="icon-xs" aria-label="새 메모" onClick={create}><Plus /></Button>}>페이지</SidebarHeading>
-        {tree?.children.get(null)?.map((n) => (
-          <SidebarItem key={n.id} active={n.id === id} onClick={() => openNote(n.id)}>
-            <span className="truncate">{noteTitle(n)}</span>
-          </SidebarItem>
-        ))}
-      </SidebarPanel>
-      {note ? (
-        <NoteEditor key={note.id} note={note} repo={repos.notes} theme={theme} onDelete={() => repos.notes.trash(note.id).then(() => navigate("notes"))} />
-      ) : (
-        <PageHeader title="메모" />
-      )}
-    </>
+    <NoteTreeContext value={tree}>
+      <NoteActionsProvider tree={tree} onCreated={(note) => (created.current = note.id)}>
+        <SidebarPanel>{tree && <PageTree tree={tree} currentId={id} expanded={expanded} onToggle={toggle} />}</SidebarPanel>
+        {id ? <LoadedNote noteId={id} autoFocus={created.current === id} /> : tree && <NotesHome tree={tree} />}
+      </NoteActionsProvider>
+    </NoteTreeContext>
   );
 }

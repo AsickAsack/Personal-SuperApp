@@ -95,6 +95,13 @@ export function MonthView({ cursor, showLunar, ...view }: ViewProps & { cursor: 
       <div ref={body} className="grid min-h-0 flex-1" style={{ gridAutoRows: "minmax(0, 1fr)" }}>
         {weeks.map((week) => {
           const bars = layoutBars(list, week, 7);
+          // 넘치는 날에 걸친 막대는 마지막 층을 "+n개"에 내준다.
+          const hiddenBars = new Set(
+            bars.filter((b) => {
+              const crowded = bars.some((x) => x.lane >= lanes && x.start < b.start + b.span && x.start + x.span > b.start);
+              return b.lane >= (crowded ? lanes - 1 : lanes);
+            }),
+          );
           return (
             <div key={week} className="relative grid grid-cols-7 overflow-hidden border-b last:border-b-0">
               {dayRange(week, 7).map((day, column) => {
@@ -102,7 +109,7 @@ export function MonthView({ cursor, showLunar, ...view }: ViewProps & { cursor: 
                 const holiday = holidayName(day);
                 const lunar = showLunar ? toLunar(day) : undefined;
                 const total = bars.filter((b) => b.start <= column && b.start + b.span > column);
-                const hidden = total.filter((b) => b.lane >= (total.some((x) => x.lane >= lanes) ? lanes - 1 : lanes)).length;
+                const hidden = total.filter((b) => hiddenBars.has(b)).length;
                 return (
                   <div
                     key={day}
@@ -174,8 +181,7 @@ export function MonthView({ cursor, showLunar, ...view }: ViewProps & { cursor: 
                 );
               })}
               {bars.map((b) => {
-                const crowded = bars.some((x) => x.lane >= lanes && x.start < b.start + b.span && x.start + x.span > b.start);
-                if (b.lane >= (crowded ? lanes - 1 : lanes)) return null;
+                if (hiddenBars.has(b)) return null;
                 return (
                   <EventChip
                     key={b.occurrence.key}

@@ -27,6 +27,8 @@ test("진행률과 마감 지난 작업을 센다. 하위 작업은 세지 않�
   await add("청소", { statusId: done.id, dueDate: "2020-01-01" });
   expect((await projects.list())[0]).toMatchObject({ total: 2, done: 1, overdue: 1 });
   expect((await projects.upcoming("2020-01-02")).map((i) => i.title).sort()).toEqual(["상자 사기", "짐 싸기"]);
+  expect((await projects.search("사기")).map((i) => i.title)).toEqual(["상자 사기"]);
+  expect(await projects.search("%")).toEqual([]);
 });
 
 test("작업을 지우면 하위 작업도 사라지고 되돌릴 수 있다", async () => {

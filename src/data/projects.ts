@@ -76,8 +76,8 @@ export interface ProjectData {
   values: Record<string, string>;
   notes: ProjectNoteLink[];
 }
-/** 여러 프로젝트의 마감을 모아 볼 때 쓰는 작업 */
-export interface UpcomingItem extends ProjectItem {
+/** 여러 프로젝트에서 모은 작업 */
+export interface ProjectTask extends ProjectItem {
   projectId: string;
   projectName: string;
   projectColor: TagColor;
@@ -111,7 +111,9 @@ export type PartPatch<K extends PartKind> = Partial<Omit<Parts[K], "id" | "creat
 export interface ProjectsRepository {
   list(): Promise<ProjectSummary[]>;
   /** 완료하지 않은 작업 중 마감이 until 이전인 것 */
-  upcoming(until: Day): Promise<UpcomingItem[]>;
+  upcoming(until: Day): Promise<ProjectTask[]>;
+  /** 작업 이름과 설명에서 찾는다. */
+  search(query: string): Promise<ProjectTask[]>;
   get(id: string): Promise<ProjectData | undefined>;
   create(name: string, color: TagColor): Promise<string>;
   update(id: string, patch: Partial<Omit<Project, "id">>): Promise<void>;
@@ -191,6 +193,15 @@ export function createProjectsRepository(db: SqlDb, now: () => number = Date.now
     LEFT JOIN project_statuses s ON s.id = i.status_id AND s.deleted = 0`;
   const liveWhere = "i.deleted = 0 AND (i.parent_id IS NULL OR p.deleted = 0)";
 
+  const acrossProjects = (where: string, order: string, limit: number, params: unknown[]) =>
+    db.select<ProjectTask>(
+      `SELECT ${itemColumns}, pr.id AS projectId, pr.name AS projectName, pr.color AS projectColor,
+         s.name AS statusName, s.color AS statusColor
+       FROM project_items i ${live} JOIN projects pr ON pr.id = i.project_id AND pr.deleted = 0
+       WHERE ${liveWhere} AND ${where} ORDER BY ${order} LIMIT ${limit}`,
+      params,
+    );
+
   return {
     subscribe(listener) {
       listeners.add(listener);
@@ -212,14 +223,11 @@ export function createProjectsRepository(db: SqlDb, now: () => number = Date.now
     },
 
     upcoming: (until) =>
-      db.select(
-        `SELECT ${itemColumns}, pr.id AS projectId, pr.name AS projectName, pr.color AS projectColor,
-           s.name AS statusName, s.color AS statusColor
-         FROM project_items i ${live} JOIN projects pr ON pr.id = i.project_id AND pr.deleted = 0 AND pr.archived = 0
-         WHERE ${liveWhere} AND i.due_date <= $1 AND COALESCE(s.is_done, 0) = 0
-         ORDER BY i.due_date, i.priority DESC, i.sort_key LIMIT 200`,
-        [until],
-      ),
+      acrossProjects("pr.archived = 0 AND i.due_date <= $1 AND COALESCE(s.is_done, 0) = 0", "i.due_date, i.priority DESC, i.sort_key", 200, [until]),
+    search(query) {
+      const pattern = `%${query.trim().normalize("NFC").replace(/[\\%_]/g, "\\$&")}%`;
+      return acrossProjects("(i.title LIKE $1 ESCAPE '\\' OR i.description LIKE $1 ESCAPE '\\')", "i.updated_at DESC", 30, [pattern]);
+    },
 
     async get(id) {
       const q = <T>(columns: string, table: string) =>

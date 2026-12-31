@@ -68,8 +68,8 @@ export function BoardView(props: ProjectViewProps) {
           onDragStart={start}
         />
       ))}
-      <Button variant="ghost" size="sm" className="mt-0.5 shrink-0 text-muted-foreground" onClick={() => props.onEditLabels("status")}>
-        <Settings2 /> 상태 편집
+      <Button variant="ghost" size="icon-sm" aria-label="상태 편집" title="상태 편집" className="mt-1 -ml-1.5 shrink-0 text-muted-foreground" onClick={() => props.onEditLabels("status")}>
+        <Settings2 />
       </Button>
       {drag && (
         <div className="pointer-events-none fixed top-0 left-0 z-50 rotate-1 opacity-90 shadow-xl" style={{ width: drag.width, transform: `translate(${drag.x}px, ${drag.y}px)` }}>
@@ -103,7 +103,7 @@ function Column(
   const line = <span className="absolute inset-x-0 -top-[5px] h-0.5 rounded-full bg-primary" />;
 
   return (
-    <section data-status={status?.id ?? ""} aria-label={status?.name ?? "상태 없음"} className="flex w-72 shrink-0 flex-col rounded-lg bg-muted/60">
+    <section data-status={status?.id ?? ""} aria-label={status?.name ?? "상태 없음"} className="flex min-w-60 max-w-80 flex-1 flex-col rounded-lg bg-muted/60">
       <header className="flex h-10 shrink-0 items-center gap-2 px-3 text-sm">
         <span className="size-2.5 rounded-full" style={{ backgroundColor: status ? tagSolid(status.color) : "var(--muted-foreground)" }} />
         <span className="truncate font-medium">{status ? status.name || "이름 없음" : "상태 없음"}</span>
@@ -183,7 +183,7 @@ function Card({ item, data, index }: ProjectViewProps & { item: ProjectItem }) {
             <FileText /> {notes}
           </span>
         )}
-        {group && data.groups.length > 1 && <span className="ml-auto truncate">{group.name}</span>}
+        {group && data.groups.length > 1 && <span className="truncate">{group.name}</span>}
       </span>
     </div>
   );

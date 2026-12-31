@@ -298,7 +298,7 @@ export function StatusBar({ items, data, index, className }: Pick<ProjectViewPro
   return (
     <div role="img" aria-label={label} title={label} className={cn("flex h-2 gap-px overflow-hidden rounded-full bg-muted", className)}>
       {parts.map(({ s, n }) => (
-        <span key={s.id} style={{ flexGrow: n, backgroundColor: tagSolid(s.color) }} />
+        <span key={s.id} style={{ flexGrow: n, backgroundColor: s.color === "gray" ? "color-mix(in oklab, var(--tag-gray) 35%, transparent)" : tagSolid(s.color) }} />
       ))}
       {items.length > parts.reduce((a, p) => a + p.n, 0) && <span style={{ flexGrow: items.length - parts.reduce((a, p) => a + p.n, 0) }} />}
     </div>

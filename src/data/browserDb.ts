@@ -1,6 +1,7 @@
 import initSqlJs, { type Database, type SqlValue } from "sql.js";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 import type { SqlDb } from "./db";
+import type { ByteStore } from "./files";
 
 /** 파일 이름 앞의 번호가 버전이다. 앱(src-tauri/build.rs)도 같은 규칙을 쓴다. */
 const migrations = Object.entries(
@@ -55,7 +56,7 @@ export function wrap(db: Database, persist: () => Promise<void>): SqlDb {
 }
 
 /** 화면 개발용: 메모리 SQLite를 IndexedDB에 통째로 저장한다. */
-export async function openBrowserDb(): Promise<SqlDb> {
+export async function openBrowserDb(): Promise<{ db: SqlDb; files: ByteStore }> {
   const SQL = await initSqlJs({ locateFile: () => wasmUrl });
   const idb = await request(
     Object.assign(indexedDB.open("superapp", 1), {
@@ -69,9 +70,18 @@ export async function openBrowserDb(): Promise<SqlDb> {
   );
   const db = new SQL.Database(saved);
   migrate(db);
-  return wrap(db, async () => {
-    await request(idb.transaction("files", "readwrite").objectStore("files").put(db.export(), "db"));
-  });
+  const files = (mode?: IDBTransactionMode) => idb.transaction("files", mode).objectStore("files");
+  return {
+    db: wrap(db, async () => {
+      await request(files("readwrite").put(db.export(), "db"));
+    }),
+    files: {
+      async write(id, bytes) {
+        await request(files("readwrite").put(bytes, `file:${id}`));
+      },
+      read: (id) => request<Uint8Array | undefined>(files().get(`file:${id}`)),
+    },
+  };
 }
 
 function request<T>(req: IDBRequest<T>): Promise<T> {

@@ -8,7 +8,7 @@ import { ColorPicker } from "@/components/ColorPicker";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import type { ProjectSummary, UpcomingItem } from "@/data/projects";
+import type { ProjectSummary, ProjectTask } from "@/data/projects";
 import { addDays, diffDays, formatDay, startOfWeek, today } from "@/lib/dates";
 import { TAG_COLORS, tagSolid, tagStyle, type TagColor } from "@/lib/tagColors";
 import { cn } from "@/lib/utils";
@@ -19,7 +19,7 @@ export function ProjectsPage() {
   const { projects: repo } = useRepos();
   const [id, ...params] = useRoute().params;
   const [list, setList] = useState<ProjectSummary[]>();
-  const [upcoming, setUpcoming] = useState<UpcomingItem[]>([]);
+  const [upcoming, setUpcoming] = useState<ProjectTask[]>([]);
   const [creating, setCreating] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
 
@@ -97,7 +97,7 @@ export function ProjectsPage() {
   );
 }
 
-function Overview({ projects, upcoming }: { projects: ProjectSummary[]; upcoming: UpcomingItem[] }) {
+function Overview({ projects, upcoming }: { projects: ProjectSummary[]; upcoming: ProjectTask[] }) {
   if (!projects.length) {
     return <p className="px-6 py-4 text-sm text-muted-foreground">아직 프로젝트가 없습니다. 오른쪽 위의 새 프로젝트 버튼으로 첫 프로젝트를 만드세요.</p>;
   }
@@ -111,7 +111,7 @@ function Overview({ projects, upcoming }: { projects: ProjectSummary[]; upcoming
   ].filter((s) => s.items.length);
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-2 pb-10">
+    <div className="min-h-0 flex-1 overflow-y-auto px-4.5 pt-2 pb-10">
       <div className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-3">
         {projects.map((p) => {
           const percent = p.total ? Math.round((p.done / p.total) * 100) : 0;

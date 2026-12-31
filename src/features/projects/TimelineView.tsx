@@ -136,7 +136,11 @@ export function TimelineView(props: ProjectViewProps) {
             {scale === "day" &&
               ticks.map((d) => (weekday(d) === 0 || weekday(d) === 6 || holidayName(d)) && <span key={d} className="absolute inset-y-0 bg-muted/60" style={{ left: x(d), width }} />)}
             {months.map((m) => m >= from && <span key={m} className="absolute inset-y-0 w-px bg-border" style={{ left: x(m) }} />)}
-            <span className="absolute inset-y-0 z-10 w-px bg-primary" style={{ left: x(now) + width / 2 }} />
+            <span className="absolute inset-y-0 w-px bg-primary" style={{ left: x(now) + width / 2 }} />
+          </div>
+
+          <div aria-hidden className="pointer-events-none absolute inset-0">
+            <span className="sticky left-0 block h-full border-r bg-background" style={{ width: NAME }} />
           </div>
 
           <div className="sticky top-0 z-30 flex border-b bg-background" style={{ height: HEAD }}>

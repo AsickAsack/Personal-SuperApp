@@ -1,4 +1,4 @@
-import { FileText, MoreHorizontal, Plus, Send, Trash2, X } from "lucide-react";
+import { MoreHorizontal, Plus, Send, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useRepos } from "@/app/context";
 import { Button } from "@/components/ui/button";
@@ -7,12 +7,13 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { ItemUpdate, ProjectItem } from "@/data/projects";
+import { NoteIcon } from "@/features/notes/NoteIcon";
 import type { NoteTree } from "@/features/notes/tree";
 import { tagSolid } from "@/lib/tagColors";
 import { cn } from "@/lib/utils";
 import { CustomCell, PriorityCell, RangeCell, TextCell } from "./cells";
 import { isOverdue } from "./model";
-import { NotePicker } from "./NoteLinks";
+import { LinkNote } from "./NoteLinks";
 import { AddItem, StatusCell } from "./TableView";
 import type { ProjectViewProps } from "./view";
 
@@ -24,7 +25,7 @@ export function ItemPanel(props: ProjectViewProps & { item: ProjectItem; tree: N
   const links = data.notes.filter((n) => n.itemId === item.id);
   const doneStatus = data.statuses.find((s) => s.isDone);
   const openStatus = data.statuses.find((s) => !s.isDone);
-  const cellClass = "h-8 rounded-md hover:bg-accent/60";
+  const cellClass = "h-8 justify-start rounded-md px-2 text-left hover:bg-accent/60 [&>span:first-child]:w-fit [&>span:first-child]:min-w-16";
 
   return (
     <aside
@@ -139,11 +140,13 @@ export function ItemPanel(props: ProjectViewProps & { item: ProjectItem; tree: N
         <Section
           title="연결한 메모"
           action={
-            <NotePicker tree={tree} exclude={links.map((l) => l.noteId)} newTitle={item.title} onPick={(id) => void actions.linkNote(item.id, id)}>
-              <Button variant="ghost" size="icon-xs" aria-label="메모 연결">
-                <Plus />
-              </Button>
-            </NotePicker>
+            <LinkNote exclude={links.map((l) => l.noteId)} onPick={(id) => void actions.linkNote(item.id, id)}>
+              {(open) => (
+                <Button variant="ghost" size="icon-xs" aria-label="메모 연결" onClick={open}>
+                  <Plus />
+                </Button>
+              )}
+            </LinkNote>
           }
         >
           {links.length ? (
@@ -152,7 +155,7 @@ export function ItemPanel(props: ProjectViewProps & { item: ProjectItem; tree: N
               return (
                 <div key={l.id} className="group/note flex h-8 items-center rounded-md hover:bg-accent/60">
                   <button type="button" onClick={() => props.onOpenDoc(l.noteId)} className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                    {note?.icon ? <span className="w-4 text-center">{note.icon}</span> : <FileText className="size-4 shrink-0 text-muted-foreground" />}
+                    <NoteIcon icon={note?.icon} />
                     <span className="truncate">{note?.title || "제목 없음"}</span>
                   </button>
                   <Button variant="ghost" size="icon-xs" aria-label="연결 끊기" title="연결 끊기" className="mr-1 text-muted-foreground opacity-0 group-hover/note:opacity-100 focus-visible:opacity-100" onClick={() => actions.unlinkNote(l.id)}>
