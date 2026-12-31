@@ -146,7 +146,7 @@ export function TxList() {
         </span>
       </div>
       {rows.length === 0 ? (
-        <Empty action={!filtered && <Button size="sm" variant="outline" onClick={() => editTx({})}>내역 추가</Button>}>
+        <Empty action={!filtered && <Button size="sm" variant="outline" onClick={() => editTx({})}>첫 내역 적기</Button>}>
           {filtered ? "조건에 맞는 내역이 없습니다." : "이 달에는 아직 내역이 없습니다."}
         </Empty>
       ) : (

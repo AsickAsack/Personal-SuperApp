@@ -1,7 +1,7 @@
 import { CalendarDays, ChartColumn, CreditCard, LayoutDashboard, List, MessageSquareText, PiggyBank, Plus, Repeat, Tags, Wallet } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { PageHeader } from "@/app/PageHeader";
-import { navigate, useRoute } from "@/app/router";
+import { navigate, replaceRoute, useRoute } from "@/app/router";
 import { shortcut, useShortcut } from "@/app/shortcut";
 import { SidebarHeading, SidebarItem, SidebarPanel } from "@/app/Sidebar";
 import { Button } from "@/components/ui/button";
@@ -13,13 +13,14 @@ import { CalendarView } from "./CalendarView";
 import { CardsView } from "./CardsView";
 import { CategoriesView } from "./CategoriesView";
 import { isCard } from "./calc";
+import { monthOf } from "./dates";
 import { won } from "./format";
 import { ACCOUNT_KINDS } from "./icons";
 import { Body, MonthPicker } from "./parts";
 import { RecurringPage } from "./RecurringPage";
 import { SmsDialog } from "./SmsDialog";
 import { StatsView } from "./StatsView";
-import { LedgerProvider, useLedger, visibleAccounts } from "./store";
+import { LedgerProvider, NO_FILTER, useLedger, visibleAccounts } from "./store";
 import { SummaryView } from "./SummaryView";
 import { TxDialog } from "./TxDialog";
 import { TxList } from "./TxList";
@@ -44,12 +45,26 @@ export function LedgerPage() {
 }
 
 function Ledger() {
-  const { data, accounts, balances, editTx, draft } = useLedger();
+  const { data, accounts, balances, editTx, draft, setMonth, setFilter } = useLedger();
   const { params } = useRoute();
-  const view = params[0] ?? "summary";
+  const view = params[0] === "tx" ? "list" : (params[0] ?? "summary");
+
   const account = view === "account" ? accounts.get(params[1] ?? "") : undefined;
   const empty = data.accounts.length === 0;
   useShortcut("KeyJ", () => !empty && !draft && editTx({}));
+
+  // 전체 검색에서 고른 내역(#/ledger/tx/<id>)을 그 달의 목록 위에 연다.
+  const wanted = params[0] === "tx" ? params[1] : undefined;
+  useEffect(() => {
+    if (!wanted) return;
+    const tx = data.transactions.find((t) => t.id === wanted);
+    if (tx) {
+      setMonth(monthOf(tx.date));
+      setFilter(NO_FILTER);
+      editTx(tx);
+    }
+    replaceRoute("ledger", "list");
+  }, [wanted, data.transactions, setMonth, setFilter, editTx]);
 
   return (
     <>

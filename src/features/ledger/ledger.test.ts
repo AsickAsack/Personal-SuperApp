@@ -57,6 +57,16 @@ describe("저장", () => {
     expect(await db.select("SELECT deleted FROM ledger_transactions")).toEqual([{ deleted: 1 }]);
   });
 
+  test("두 글자 한글로도 찾고, 지운 내역은 찾지 않는다", async () => {
+    await repo.save("transactions", tx({ id: "a", type: "expense", date: "2026-03-01", amount: 1, payee: "팀 회의비" }));
+    await repo.save("transactions", tx({ id: "b", type: "expense", date: "2026-03-02", amount: 1, memo: "회의 간식 100%" }));
+    await repo.save("transactions", tx({ id: "c", type: "expense", date: "2026-03-03", amount: 1, payee: "회의" }));
+    await repo.remove("transactions", "c");
+    expect((await repo.searchTransactions("회의", 10)).map((t) => t.id)).toEqual(["b", "a"]);
+    expect((await repo.searchTransactions("0%", 10)).map((t) => t.id)).toEqual(["b"]);
+    expect(await repo.searchTransactions(" ", 10)).toEqual([]);
+  });
+
   test("기본 분류가 들어 있고 상위 분류가 모두 존재한다", async () => {
     const { categories } = await repo.load();
     const ids = byId(categories);

@@ -129,6 +129,7 @@
 
 /* Extending Tailwind theme with ShadCN utility classes. */
 @theme inline {
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "D2Coding", "Pretendard Variable", monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -209,12 +210,21 @@
   }
 }
 
-/* BlockNote를 앱 배경과 글꼴에 맞춘다. */
-.note-editor .bn-editor {
+/* BlockNote를 앱 배경과 글꼴, 크기에 맞춘다. */
+.note-editor .bn-root,
+.note-editor .bn-editor,
+.bn-suggestion-menu {
   --bn-font-family: inherit;
-  background: transparent;
   font-family: inherit;
-  padding-inline: 3.375rem 1.5rem;
+}
+.note-editor .bn-editor {
+  background: transparent;
+  color: var(--foreground);
+  line-height: 1.65;
+  padding-inline: 3.375rem;
+}
+.note-preview .bn-editor {
+  padding-inline: 2.5rem;
 }
 @media (max-width: 767px) {
   .note-editor .bn-editor {
@@ -225,7 +235,130 @@
     display: none;
   }
 }
+.note-editor [data-content-type="heading"] {
+  --level: 1.75rem;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+.note-editor [data-content-type="heading"][data-level="2"] {
+  --level: 1.375rem;
+}
+.note-editor [data-content-type="heading"][data-level="3"] {
+  --level: 1.125rem;
+}
+/* 빈 블록 안내 글은 기울이지 않고 옅게 */
+.note-editor .bn-editor .bn-has-placeholder.bn-block-content::after,
+.note-editor .bn-editor .bn-has-placeholder > .bn-block-content::after {
+  font-style: normal;
+  color: color-mix(in oklch, var(--muted-foreground) 65%, transparent);
+}
+/* 이미지 올리기 창 */
+.bn-panel {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--popover);
+  padding: 0.5rem;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+}
+.bn-panel .bn-tab-panel {
+  border: 0;
+  box-shadow: none;
+  padding: 0.25rem;
+}
+.bn-menu-item {
+  white-space: nowrap;
+}
+.note-editor .bn-add-file-button {
+  border-radius: 8px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+.note-editor [data-content-type="quote"] blockquote {
+  border-left: 3px solid var(--foreground);
+  color: inherit;
+}
+.note-editor [data-content-type="checkListItem"] input {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--primary);
+}
+.note-editor .bn-inline-content code {
+  border-radius: 4px;
+  background: var(--muted);
+  padding: 0.1em 0.35em;
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+}
+.note-editor .bn-inline-content a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 
-.note-editor .bn-suggestion-menu {
+/* 코드 블록: 화면 테마를 따른다. */
+.note-editor .bn-block-content[data-content-type="codeBlock"] {
+  background: var(--muted);
+  color: var(--foreground);
+}
+.note-editor .bn-block-content[data-content-type="codeBlock"] > pre {
+  padding: 2.25rem 1.125rem 1rem;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+.note-editor .bn-block-content[data-content-type="codeBlock"] .shiki {
+  color: var(--shiki-light);
+}
+.dark .note-editor .bn-block-content[data-content-type="codeBlock"] .shiki {
+  color: var(--shiki-dark);
+}
+.note-editor .bn-block-content[data-content-type="codeBlock"] > div > select {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  left: 1.125rem;
+  opacity: 1;
+}
+
+/* 콜아웃 배경색 단추는 가리켰을 때만 */
+.note-editor .callout-color {
+  opacity: 0;
+}
+.note-editor .bn-block-content:hover .callout-color,
+.note-editor .callout-color:focus-visible,
+.note-editor .callout-color[data-state="open"] {
+  opacity: 1;
+}
+
+/* / 메뉴와 @ 메뉴: 한눈에 더 많이 보이게 줄인다. */
+.bn-suggestion-menu {
   max-width: calc(100vw - 2.5rem);
+  max-height: min(26rem, 60vh) !important;
+  min-width: 19rem;
+}
+.bn-suggestion-menu .bn-suggestion-menu-label {
+  padding: 0.5rem 0.5rem 0.25rem;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+.bn-suggestion-menu button.bn-suggestion-menu-item {
+  gap: 0.625rem;
+  padding: 0.3rem 0.5rem;
+}
+.bn-suggestion-menu [data-position="left"] {
+  padding: 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--background);
+}
+.bn-suggestion-menu .text-base {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.bn-suggestion-menu .text-xs.block {
+  color: var(--muted-foreground);
+}
+.bn-suggestion-menu [data-position="right"] [data-slot="badge"] {
+  background: none;
+  color: var(--muted-foreground);
+  font-weight: 400;
 }

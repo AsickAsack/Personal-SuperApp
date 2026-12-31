@@ -1,10 +1,12 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Toaster } from "sonner";
+import { Search } from "lucide-react";
+import { CommandPalette } from "@/app/CommandPalette";
 import { AppContext } from "@/app/context";
 import { FEATURES } from "@/app/features";
-import { useRoute } from "@/app/router";
-import { useShortcut } from "@/app/shortcut";
-import { BottomTabs, Sidebar } from "@/app/Sidebar";
+import { openNote, useRoute } from "@/app/router";
+import { shortcut, useShortcut } from "@/app/shortcut";
+import { BottomTabs, Sidebar, SidebarItem } from "@/app/Sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Repositories } from "@/data";
 import { useTheme } from "@/lib/theme";
@@ -23,7 +25,10 @@ export default function App({ repos }: { repos: Repositories }) {
       return !open;
     });
   }, []);
+  const [searching, setSearching] = useState(false);
   useShortcut("Backslash", toggleSidebar);
+  useShortcut("KeyK", () => setSearching((v) => !v));
+  useShortcut("KeyN", () => void repos.notes.create().then((n) => openNote(n.id)));
   // 폰에서는 화면을 옮기면 서랍을 닫는다.
   useEffect(() => {
     if (!isWide()) setSidebarOpen(false);
@@ -40,7 +45,14 @@ export default function App({ repos }: { repos: Repositories }) {
       <TooltipProvider>
         <div className="flex h-full flex-col">
           <div className="flex min-h-0 flex-1">
-            <Sidebar setting={setting} setSetting={setSetting} onPanelSlot={setPanelSlot} />
+            <Sidebar
+              top={
+                <SidebarItem className="mb-1.5 border border-sidebar-border bg-background text-muted-foreground hover:bg-background" onClick={() => setSearching(true)}>
+                  <Search /> 검색
+                  <kbd className="ml-auto font-sans text-xs opacity-70">{shortcut("K")}</kbd>
+                </SidebarItem>
+              }
+              setting={setting} setSetting={setSetting} onPanelSlot={setPanelSlot} />
             <main className="flex min-h-0 min-w-0 flex-1 flex-col">
               <Suspense>
                 <Page />
@@ -49,6 +61,7 @@ export default function App({ repos }: { repos: Repositories }) {
           </div>
           <BottomTabs />
         </div>
+        <CommandPalette open={searching} onOpenChange={setSearching} />
         <Toaster theme={theme} position="bottom-right" toastOptions={{ style: { fontFamily: "inherit" } }} />
       </TooltipProvider>
     </AppContext>

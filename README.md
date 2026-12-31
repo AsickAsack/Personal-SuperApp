@@ -9,7 +9,7 @@ pnpm dev            # 브라우저에서 화면만 (http://localhost:1420, Index
 pnpm tauri dev      # 데스크톱 앱
 pnpm test           # 단위 시험
 ```
-한글 조합 입력 흉내 시험: `pnpm dev`를 켠 채 `CHROME=<크롬 실행 파일> node e2e/hangul.mjs`
+화면 시험(`pnpm dev`를 켠 채): `CHROME=<크롬 실행 파일> node e2e/hangul.mjs`(한글 조합 입력 흉내), `node e2e/notes.mjs`(메모)
 
 ## 설치 파일
 ```
@@ -26,11 +26,14 @@ pnpm tauri android build --apk --target aarch64      # 안드로이드
 - `src/app/`: 공통 화면 틀. 기능 화면은 `features.tsx`에 등록한다.
 - `src/features/<기능>/`: 기능별 화면. BlockNote는 `src/features/notes/`에서만 쓴다.
 - `src/components/ui/`: 공통 컴포넌트(shadcn/ui 방식).
+- `src/features/ledger/`: 가계부. 계산은 `calc.ts`, 반복 내역과 카드 대금 자동 기록은 `autopost.ts`, 문자 읽기는 `sms.ts`.
 - `docs/hangul-test.md`: 폰에서 하는 한글 입력 시험.
 
 ### 기능 화면 만들기
 - 맨 위에 `<PageHeader title actions>`, 기능 안의 메뉴는 `<SidebarPanel>` 안에 `<SidebarItem>`으로 둔다.
 - `useRepos()`로 저장소, `useRoute().params`와 `navigate("projects", id)`로 화면 이동. 메모는 `openNote(id)`로 연다.
+- 다른 화면에 메모를 넣을 때는 `<NotePane noteId>`(편집기 전체), 메모를 고를 때는 `<NotePicker open onOpenChange title onPick onCreate exclude>`를 쓴다.
+- 전체 검색(⌘/Ctrl+K)에 넣으려면 `features.tsx`의 `search`에 `SearchProvider`를 단다.
 - 색은 `src/index.css`의 토큰만 쓴다. 분류 색은 `src/lib/tagColors.ts`, 증감은 `text-positive`와 `text-negative`.
 - 단축키는 `useShortcut("KeyK", ...)`. 글자가 아니라 자판 위치로 비교해 한글 상태에서도 된다.
 

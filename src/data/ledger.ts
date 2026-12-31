@@ -105,6 +105,8 @@ const snake = (key: string) => key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}
 export interface LedgerRepository {
   /** 삭제되지 않은 모든 행. 한 사람의 가계부라 전부 메모리에 올려 계산한다. */
   load(): Promise<LedgerData>;
+  /** 내용, 메모, 태그에 검색어가 들어 있는 최근 내역. 빈 검색어면 아무것도 찾지 않는다. */
+  searchTransactions(query: string, limit: number): Promise<Pick<Tx, "id" | "type" | "date" | "amount" | "payee" | "memo">[]>;
   save<T extends LedgerTable>(table: T, row: LedgerRows[T]): Promise<void>;
   /** 같은 id가 이미 있으면(삭제 표시된 행 포함) 아무것도 하지 않는다. 자동 생성이 삭제를 되살리지 않게 한다. */
   insertIfAbsent<T extends LedgerTable>(table: T, row: LedgerRows[T]): Promise<void>;
@@ -145,6 +147,16 @@ export function createLedgerRepository(db: SqlDb, now: () => number = Date.now):
         read("accounts"), read("categories"), read("transactions"), read("recurring"), read("budgets"),
       ]);
       return { accounts, categories, transactions, recurring, budgets };
+    },
+    async searchTransactions(query, limit) {
+      const text = query.trim();
+      if (!text) return [];
+      return db.select(
+        `SELECT id, type, date, amount, payee, memo FROM ledger_transactions
+         WHERE deleted = 0 AND instr(lower(payee || char(10) || memo || char(10) || tags), lower($1)) > 0
+         ORDER BY date DESC, created_at DESC LIMIT $2`,
+        [text, limit],
+      );
     },
     save(table, row) {
       const set = COLUMNS[table].map((f) => snake(String(f))).filter((c) => c !== "id");
