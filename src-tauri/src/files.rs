@@ -10,7 +10,11 @@ fn path_for(app: &AppHandle, id: &str) -> Result<PathBuf, String> {
     if id.is_empty() || !id.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-') {
         return Err("잘못된 파일 id".into());
     }
-    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?.join("files");
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("files");
     Ok(dir.join(id))
 }
 
@@ -25,7 +29,9 @@ pub async fn write_file(app: AppHandle, request: Request<'_>) -> Result<(), Stri
     let bytes = match request.body() {
         InvokeBody::Raw(bytes) => bytes.clone(),
         // 안드로이드 등 바이너리를 바로 보내지 못하는 웹뷰에서는 숫자 배열로 온다.
-        InvokeBody::Json(value) => serde_json::from_value(value.clone()).map_err(|e| e.to_string())?,
+        InvokeBody::Json(value) => {
+            serde_json::from_value(value.clone()).map_err(|e| e.to_string())?
+        }
     };
     fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
     // 쓰다가 꺼져도 반쪽 파일이 남지 않게 한다.

@@ -19,14 +19,15 @@ function parse(hash: string): Route {
 if (!location.hash) history.replaceState(null, "", localStorage.getItem(LAST) ?? "#/notes");
 let current = parse(location.hash);
 
+const listeners = new Set<() => void>();
+window.addEventListener("hashchange", () => {
+  current = parse(location.hash);
+  localStorage.setItem(LAST, location.hash);
+  listeners.forEach((l) => l());
+});
 const subscribe = (listener: () => void) => {
-  const onChange = () => {
-    current = parse(location.hash);
-    localStorage.setItem(LAST, location.hash);
-    listener();
-  };
-  window.addEventListener("hashchange", onChange);
-  return () => window.removeEventListener("hashchange", onChange);
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
 };
 
 /** 현재 화면. 주소(#/기능/...)가 원본이라 뒤로 가기와 앱 재시작 뒤에도 유지된다. */
