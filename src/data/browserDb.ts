@@ -2,29 +2,48 @@ import initSqlJs, { type Database, type SqlValue } from "sql.js";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 import type { SqlDb } from "./db";
 
+/** 파일 이름 앞의 번호가 버전이다. 앱(src-tauri/build.rs)도 같은 규칙을 쓴다. */
 const migrations = Object.entries(
   import.meta.glob<string>("../../migrations/*.sql", { query: "?raw", import: "default", eager: true }),
 )
-  .sort(([a], [b]) => a.localeCompare(b))
-  .map(([, sql]) => sql);
+  .map(([path, sql]) => ({ version: Number(/(\d+)_[^/]*$/.exec(path)![1]), sql }))
+  .sort((a, b) => a.version - b.version);
 
-export function migrate(db: Database) {
-  const current = Number(db.exec("PRAGMA user_version")[0].values[0][0]);
-  migrations.slice(current).forEach((sql, i) => {
-    db.exec(`BEGIN; ${sql}; PRAGMA user_version = ${current + i + 1}; COMMIT;`);
-  });
+/** 적용한 번호를 기록하므로, 다른 브랜치의 낮은 번호가 나중에 들어와도 빠지지 않는다. */
+export function migrate(db: Database, list = migrations) {
+  db.exec("CREATE TABLE IF NOT EXISTS _migrations (version INTEGER PRIMARY KEY)");
+  // 예전에는 파일 개수를 user_version에 적었다. 그때 있던 파일은 0001뿐이다.
+  if (Number(db.exec("PRAGMA user_version")[0].values[0][0]) > 0) {
+    db.exec("INSERT OR IGNORE INTO _migrations VALUES (1); PRAGMA user_version = 0;");
+  }
+  const applied = new Set(db.exec("SELECT version FROM _migrations")[0]?.values.map(([v]) => Number(v)));
+  for (const { version, sql } of list) {
+    if (applied.has(version)) continue;
+    db.exec("BEGIN");
+    try {
+      db.exec(sql);
+      db.exec(`INSERT INTO _migrations VALUES (${version})`);
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+  }
 }
+
+/** 앱(sqlx)처럼 $1, $2를 나온 순서가 아니라 번호로 연결한다. */
+const named = (params: unknown[]) => Object.fromEntries(params.map((value, i) => [`$${i + 1}`, value as SqlValue]));
 
 export function wrap(db: Database, persist: () => Promise<void>): SqlDb {
   return {
     async execute(sql, params = []) {
-      db.run(sql, params as SqlValue[]);
+      db.run(sql, named(params));
       await persist();
     },
     async select<T>(sql: string, params: unknown[] = []) {
       const stmt = db.prepare(sql);
       try {
-        stmt.bind(params as SqlValue[]);
+        stmt.bind(named(params));
         const rows: T[] = [];
         while (stmt.step()) rows.push(stmt.getAsObject() as T);
         return rows;

@@ -21,9 +21,17 @@ pnpm tauri android build --apk --target aarch64      # 안드로이드
 안드로이드 서명 정보는 `src-tauri/gen/android/keystore.properties`(커밋하지 않음)에 둔다. 서명 키가 바뀌면 앱을 지우고 다시 깔아야 하고, 그때 폰의 데이터도 지워진다.
 
 ## 구조
-- `migrations/`: SQLite 스키마. 앱(Rust)과 브라우저가 같은 파일을 쓴다.
-- `src/data/`: 저장소 인터페이스. 앱은 `tauriDb`, 브라우저는 `browserDb`.
-- `src/features/notes/`: 메모 화면. BlockNote는 `NoteEditor.tsx`에서만 쓴다.
+- `migrations/<번호>_<이름>.sql`: SQLite 스키마. 번호는 겹치면 안 되고, 병합된 파일은 고치지 않는다. 앱은 `src-tauri/build.rs`가, 브라우저는 `browserDb`가 자동으로 모으므로 따로 등록하지 않는다.
+- `src/data/`: 저장소 인터페이스. 앱은 `tauriDb`, 브라우저는 `browserDb`. 새 저장소는 `src/data/<기능>.ts`에 만들고 `index.ts`에 한 줄 더한다.
+- `src/app/`: 공통 화면 틀. 기능 화면은 `features.tsx`에 등록한다.
+- `src/features/<기능>/`: 기능별 화면. BlockNote는 `src/features/notes/`에서만 쓴다.
+- `src/components/ui/`: 공통 컴포넌트(shadcn/ui 방식).
 - `docs/hangul-test.md`: 폰에서 하는 한글 입력 시험.
+
+### 기능 화면 만들기
+- 맨 위에 `<PageHeader title actions>`, 기능 안의 메뉴는 `<SidebarPanel>` 안에 `<SidebarItem>`으로 둔다.
+- `useRepos()`로 저장소, `useRoute().params`와 `navigate("projects", id)`로 화면 이동. 메모는 `openNote(id)`로 연다.
+- 색은 `src/index.css`의 토큰만 쓴다. 분류 색은 `src/lib/tagColors.ts`, 증감은 `text-positive`와 `text-negative`.
+- 단축키는 `useShortcut("KeyK", ...)`. 글자가 아니라 자판 위치로 비교해 한글 상태에서도 된다.
 
 `tauri-plugin-sql`은 연결 풀을 쓰므로 JS에서 BEGIN과 COMMIT을 나눠 호출하면 안 된다. 여러 문장을 묶어야 하는 동기화는 Rust 명령으로 만든다.

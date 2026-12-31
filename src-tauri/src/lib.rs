@@ -1,13 +1,19 @@
 use tauri_plugin_sql::{Migration, MigrationKind};
 
-// 화면 개발용 브라우저 저장소(src/data/browserDb.ts)도 같은 SQL 파일을 사용한다.
+// migrations/<번호>_<이름>.sql을 build.rs가 모아 번호순 목록으로 만든다.
+// 화면 개발용 브라우저 저장소(src/data/browserDb.ts)도 같은 파일을 사용한다.
+include!(concat!(env!("OUT_DIR"), "/migrations.rs"));
+
 fn migrations() -> Vec<Migration> {
-    vec![Migration {
-        version: 1,
-        description: "notes",
-        sql: include_str!("../../migrations/0001_notes.sql"),
-        kind: MigrationKind::Up,
-    }]
+    MIGRATIONS
+        .iter()
+        .map(|&(version, description, sql)| Migration {
+            version,
+            description,
+            sql,
+            kind: MigrationKind::Up,
+        })
+        .collect()
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]

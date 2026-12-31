@@ -7,10 +7,10 @@ import {
   useCreateBlockNote,
 } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/shadcn";
-import { ArrowLeft, Bug, Trash2 } from "lucide-react";
+import { Bug, Trash2 } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import type { Note, NotesRepository, NoteSummary } from "@/data/notes";
+import type { Note, NotesRepository } from "@/data/notes";
 import { hangulIncludes } from "@/lib/hangul";
 import { InputLog } from "./InputLog";
 import { useAutosave, type SaveState } from "./useAutosave";
@@ -28,11 +28,9 @@ export function NoteEditor(props: {
   note: Note;
   repo: NotesRepository;
   theme: "light" | "dark";
-  onSaved: (note: NoteSummary) => void;
-  onBack: () => void;
   onDelete: () => void;
 }) {
-  const { note, repo, theme, onSaved, onBack, onDelete } = props;
+  const { note, repo, theme, onDelete } = props;
   const [title, setTitle] = useState(note.title);
   const titleRef = useRef(note.title);
   const [logging, setLogging] = useState(false);
@@ -42,7 +40,7 @@ export function NoteEditor(props: {
   const editor = useCreateBlockNote({ dictionary: ko, initialContent: parseBlocks(note.content) });
 
   const { state, touch } = useAutosave(async () => {
-    onSaved(await repo.save(note.id, titleRef.current, JSON.stringify(editor.document)));
+    await repo.save(note.id, titleRef.current, JSON.stringify(editor.document));
   });
 
   const slashItems = useCallback(
@@ -58,9 +56,6 @@ export function NoteEditor(props: {
   return (
     <div ref={root} className="flex h-full flex-col">
       <header className="flex h-12 shrink-0 items-center gap-1 px-2">
-        <Button variant="ghost" size="icon" aria-label="목록으로" className="md:hidden" onClick={onBack}>
-          <ArrowLeft />
-        </Button>
         <span role="status" className={state === "error" ? "px-2 text-xs text-destructive" : "px-2 text-xs text-muted-foreground"}>
           {SAVE_LABEL[state]}
         </span>

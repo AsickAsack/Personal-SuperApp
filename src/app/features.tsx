@@ -1,0 +1,21 @@
+import { CalendarDays, KanbanSquare, NotebookPen, WalletCards, type LucideIcon } from "lucide-react";
+import { lazy, type ComponentType } from "react";
+import type { FeatureId } from "./router";
+import { ComingSoon } from "./ComingSoon";
+
+export interface Feature {
+  id: FeatureId;
+  label: string;
+  icon: LucideIcon;
+  /** 본문 화면. 기능 안의 메뉴는 화면에서 <SidebarPanel>로 넣는다. */
+  Page: ComponentType;
+}
+
+const NotesPage = lazy(() => import("@/features/notes/NotesPage").then((m) => ({ default: m.NotesPage })));
+
+export const FEATURES: Feature[] = [
+  { id: "notes", label: "메모", icon: NotebookPen, Page: NotesPage },
+  { id: "calendar", label: "캘린더", icon: CalendarDays, Page: () => <ComingSoon title="캘린더" /> },
+  { id: "projects", label: "프로젝트", icon: KanbanSquare, Page: () => <ComingSoon title="프로젝트" /> },
+  { id: "ledger", label: "가계부", icon: WalletCards, Page: () => <ComingSoon title="가계부" /> },
+];
