@@ -12,10 +12,11 @@ export interface Feature {
 }
 
 const NotesPage = lazy(() => import("@/features/notes/NotesPage").then((m) => ({ default: m.NotesPage })));
+const CalendarPage = lazy(() => import("@/features/calendar/CalendarPage").then((m) => ({ default: m.CalendarPage })));
 
 export const FEATURES: Feature[] = [
   { id: "notes", label: "메모", icon: NotebookPen, Page: NotesPage },
-  { id: "calendar", label: "캘린더", icon: CalendarDays, Page: () => <ComingSoon title="캘린더" /> },
+  { id: "calendar", label: "캘린더", icon: CalendarDays, Page: CalendarPage },
   { id: "projects", label: "프로젝트", icon: KanbanSquare, Page: () => <ComingSoon title="프로젝트" /> },
   { id: "ledger", label: "가계부", icon: WalletCards, Page: () => <ComingSoon title="가계부" /> },
 ];
