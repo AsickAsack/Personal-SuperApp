@@ -21,10 +21,14 @@ const compose = (ch) => {
 
 async function launchApp() {
   await device.shell(`am force-stop ${PKG}`);
+  // 강제 종료하면 같은 앱에 든 시험용 키보드도 기본 키보드로 되돌아가므로 다시 고른다.
+  await device.shell(`ime enable ${PKG}/.TestIme`);
+  await device.shell(`ime set ${PKG}/.TestIme`);
   await device.shell(`am start -W -n ${PKG}/.MainActivity`);
   const view = await device.webView({ pkg: PKG }, { timeout: 60000 });
   const page = await view.page();
   await page.getByLabel("새 메모").or(page.getByLabel("목록으로")).first().waitFor({ timeout: 60000 });
+  console.log("키보드:", (await device.shell("settings get secure default_input_method")).toString().trim());
   return page;
 }
 
