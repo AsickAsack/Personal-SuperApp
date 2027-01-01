@@ -14,6 +14,7 @@ import { TOUCH } from "@/lib/screen";
 import { cn } from "@/lib/utils";
 import { Choice, chip, SavedPhotos, useSaveWithPhotos } from "../parts";
 import { StarsInput } from "../Stars";
+import { CoverField, useCoverDraft } from "./CoverField";
 import { dropDraft, keepDraft } from "./drafts";
 import { WORK_KINDS } from "./kinds";
 import { cleaned, problemOf } from "./model";
@@ -68,16 +69,31 @@ function WorkForm({ editing, used, onClose, onSaved, onChange }: Omit<Props, "on
   const [gone, setGone] = useState<string[]>([]);
   const [tried, setTried] = useState(false);
   const { draft, saving, save } = useSaveWithPhotos();
-  const drop = useImageDrop((files) => void draft.add(files));
   const patch = (next: Partial<WorkInput>) => setWork((w) => ({ ...w, ...next }));
+  const kind = WORK_KINDS[work.kind];
+  const coverDraft = useCoverDraft(kind.portrait ? 2 / 3 : 16 / 9, (cover) => patch({ cover }));
+  const cover = work.cover && (work.cover.file || coverDraft.picked) ? work.cover : null;
+  // 썸네일이 비어 있으면 붙여 넣은 첫 그림은 썸네일이 된다.
+  const drop = useImageDrop((files) => {
+    if (!cover) void coverDraft.take(files);
+    void draft.add(cover ? files : files.slice(1));
+  });
   useEffect(() => onChange(work), [work]);
 
-  const kind = WORK_KINDS[work.kind];
   const problem = problemOf(work);
   const submit = async () => {
     setTried(true);
-    if (problem || saving) return;
-    if (!(await save((newPhotos) => repo.save({ work: cleaned(work), newPhotos, gonePhotos: gone })))) return;
+    if (problem || saving || coverDraft.loading) return;
+    // 링크를 적어 두고 바로 저장을 눌러도 썸네일이 들어가게 한다.
+    const linked = coverDraft.link.trim() ? await coverDraft.takeLink() : undefined;
+    if (coverDraft.link.trim() && !linked) return;
+    const picked = linked?.image ?? coverDraft.picked;
+    const at = linked?.cover ?? cover;
+    const store = (files: string[]) => {
+      const [file, ...rest] = picked ? files : [at?.file, ...files];
+      return repo.save({ work: { ...cleaned(work), cover: at && file ? { ...at, file } : null }, newPhotos: rest as string[], gonePhotos: gone });
+    };
+    if (!(await save(store, picked && [picked.file]))) return;
     dropDraft();
     onSaved(work.id);
   };
@@ -119,6 +135,7 @@ function WorkForm({ editing, used, onClose, onSaved, onChange }: Omit<Props, "on
           </Field>
         )}
       </div>
+      <CoverField portrait={kind.portrait} cover={cover} draft={coverDraft} onChange={(cover) => patch({ cover })} />
       {kind.source && <OpenChoice label={kind.source.label} options={kind.source.options} used={used.source} value={work.source} onChange={(source) => patch({ source })} />}
       <OpenChoice label={kind.category.label} options={kind.category.options} used={used.category} value={work.category} onChange={(category) => patch({ category })} />
       <Tabs value={work.status} onValueChange={(status) => patch({ status: status as Status, ...(status !== "doing" && !work.endedOn && { endedOn: today() }) })}>
@@ -144,13 +161,13 @@ function WorkForm({ editing, used, onClose, onSaved, onChange }: Omit<Props, "on
           <Textarea id={`work-${field}`} placeholder={placeholder} value={work[field]} onChange={(e) => patch({ [field]: e.target.value })} className={cn("leading-relaxed", long ? "min-h-56" : "min-h-20")} />
         </Field>
       ))}
-      <Field label={kind.portrait ? "표지와 사진" : "스크린샷과 사진"}>
+      <Field label="사진">
         <div className={cn("rounded-md border border-dashed border-input px-2 pb-1", drop.over && "border-primary bg-primary/5")}>
           <SavedPhotos photos={editing.photos.filter((p) => !gone.includes(p.id))} onRemove={(id) => setGone((ids) => [...ids, id])} />
           <DraftImages images={draft.images} onRemove={(image) => draft.clear([image])} />
           <div className="mt-1 flex items-center text-xs text-muted-foreground">
             <PickImages label="사진 넣기" onPick={(files) => void draft.add(files)} />
-            <span>{TOUCH ? "첫 사진이 목록에 나옵니다." : "고르거나 붙여 넣으세요. 첫 사진이 목록에 나옵니다."}</span>
+            <span>{kind.portrait ? "장면이나 책 속 사진" : "스크린샷"}</span>
           </div>
         </div>
       </Field>

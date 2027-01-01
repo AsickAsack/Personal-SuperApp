@@ -1,4 +1,4 @@
-import { isTauri } from "../db";
+import { httpFetch, type Fetch } from "../http";
 
 /** server/Api.cs의 Protocol과 같아야 한다. */
 const PROTOCOL = 1;
@@ -74,11 +74,7 @@ export function serverUrl(input: string): string {
   return url.origin + url.pathname.replace(/\/+$/, "");
 }
 
-type Fetch = typeof globalThis.fetch;
-/** 앱은 Rust 쪽으로, 브라우저(화면 개발, 시험)는 그대로 보낸다. */
-const defaultFetch: Fetch = async (input, init) => (isTauri() ? (await import("@tauri-apps/plugin-http")).fetch : fetch)(input, init);
-
-export function createApi(server: string, token?: string, send: Fetch = defaultFetch) {
+export function createApi(server: string, token?: string, send: Fetch = httpFetch) {
   const request = async (method: string, path: string, { body, signal, timeout = 30_000 }: { body?: object | Uint8Array; signal?: AbortSignal; timeout?: number } = {}) => {
     const stop = new AbortController();
     const timer = setTimeout(() => stop.abort(new Error("서버가 제때 답하지 않았습니다.")), timeout);

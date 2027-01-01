@@ -66,12 +66,12 @@ export function PlaceView({ item, onEdit }: { item: PlaceSummary; onEdit: (editi
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-5xl animate-page px-4 pt-4 pb-16 @3xl/main:px-8">
           <h1 className="text-2xl font-semibold tracking-tight">{place.name}</h1>
+          {rating !== null && (
+            <div className="mt-1.5">
+              <Stars rating={rating} size="lg" />
+            </div>
+          )}
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-            {rating !== null && (
-              <span className="text-foreground">
-                <Stars rating={rating} />
-              </span>
-            )}
             {place.kind && <span>{place.kind}</span>}
             <span>{visits.length}번 먹음</span>
             {spent > 0 && <span className="tabular-nums">모두 {won(spent)}원</span>}

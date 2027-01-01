@@ -136,6 +136,50 @@ const checks = {
     await dialog(page).waitFor({ state: "detached" });
     assert.equal(await button(page, "이어 쓰기").count(), 0, "바뀐 것이 없으면 묻지 않는다");
   },
+  async "PC: 썸네일을 링크로 받거나 올리고, 자리에 맞춘다"(page) {
+    const cors = { "access-control-allow-origin": "*" };
+    await page.route("https://store.example/**", (route) =>
+      route.request().url().endsWith("/game")
+        ? route.fulfill({ contentType: "text/html", headers: cors, body: '<meta property="og:image" content="/art.png">' })
+        : route.fulfill({ contentType: "image/png", headers: cors, body: PNG }),
+    );
+    await go(page, "game");
+    await button(page, "첫 게임 기록하기").click();
+    await page.fill("#work-title", "어느 던전");
+    await page.fill("#work-cover-link", "https://store.example/game");
+    await button(page, "가져오기").click();
+    const whole = button(page, "전체 보이기");
+    await whole.waitFor();
+    assert.equal(await whole.getAttribute("aria-pressed"), "true", "넓은 자리에 정사각형 그림이면 전체가 보인다");
+    await page.getByRole("slider", { name: "썸네일 크기" }).fill("2");
+    assert.equal(await whole.getAttribute("aria-pressed"), "false");
+    await save(page);
+    const image = main(page).locator("article img").first();
+    await image.waitFor();
+    assert.match(await image.getAttribute("style"), /scale\(2\)/);
+
+    await go(page, "book");
+    await button(page, "첫 책 기록하기").click();
+    await page.fill("#work-title", "어느 책");
+    await page.getByLabel("썸네일 올리기 파일").setInputFiles({ name: "1.png", mimeType: "image/png", buffer: PNG });
+    const frame = dialog(page).getByRole("group", { name: "썸네일 위치" });
+    const box = await frame.boundingBox();
+    await page.mouse.move(box.x + 60, box.y + 60);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 360, box.y + 60, { steps: 4 });
+    await page.mouse.up();
+    assert.match(await frame.locator("img").getAttribute("style"), /object-position: 0% 50%/, "오른쪽으로 끌면 그림의 왼쪽 끝이 보인다");
+    await save(page);
+    await page.reload();
+    await main(page).locator("article img[style*='object-position: 0% 50%']").waitFor();
+
+    // 링크를 적고 "가져오기" 없이 저장해도 들어간다
+    await button(page, "고치기").click();
+    await button(page, "지우기").click();
+    await page.fill("#work-cover-link", "https://store.example/art.png");
+    await save(page);
+    await main(page).locator("article img[style*='object-position: 50% 50%']").waitFor();
+  },
   async "PC: 지웠다 되돌리고, 전체 검색에서 찾아 연다"(page) {
     await go(page, "book");
     await button(page, "첫 책 기록하기").click();

@@ -94,7 +94,8 @@ export function useImageDrop(onFiles: (files: File[]) => void) {
   return { over, handlers };
 }
 
-export function PickImages({ label, onPick }: { label: string; onPick: (files: File[]) => void }) {
+/** text를 주면 아이콘 대신 글자가 있는 단추가 된다. */
+export function PickImages({ label, text, onPick }: { label: string; text?: string; onPick: (files: File[]) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const original = useRef(false);
   const pick = (asIs: boolean) => {
@@ -105,9 +106,15 @@ export function PickImages({ label, onPick }: { label: string; onPick: (files: F
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon-sm" aria-label={label} title="사진 넣기" className="text-muted-foreground">
-            <ImagePlus />
-          </Button>
+          {text ? (
+            <Button variant="outline" size="sm" aria-label={label}>
+              <ImagePlus /> {text}
+            </Button>
+          ) : (
+            <Button variant="ghost" size="icon-sm" aria-label={label} title="사진 넣기" className="text-muted-foreground">
+              <ImagePlus />
+            </Button>
+          )}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem onSelect={() => pick(false)}>
@@ -200,6 +207,7 @@ export function useDraftImages() {
       const next = (await usable(files)).map((file) => ({ file, url: URL.createObjectURL(file) }));
       next.forEach((i) => made.current.add(i.url));
       setImages((now) => [...now, ...next]);
+      return next;
     },
     clear(gone: DraftImage[]) {
       setImages((now) => now.filter((i) => !gone.includes(i)));

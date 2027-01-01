@@ -16,7 +16,7 @@ export const NO_FILTER: Filter = { query: "", source: null, category: null, stat
 export const isFiltered = (f: Filter) => !!(f.query.trim() || f.source || f.category || f.status);
 
 export const emptyWork = (kind: WorkKind): WorkInput => ({
-  id: crypto.randomUUID(), kind, title: "", creator: "", source: "", category: "", status: "done", startedOn: null, endedOn: today(), rating: null, body: "", good: "", bad: "", insight: "", quotes: "",
+  id: crypto.randomUUID(), kind, title: "", creator: "", source: "", category: "", status: "done", startedOn: null, endedOn: today(), rating: null, body: "", good: "", bad: "", insight: "", quotes: "", cover: null,
 });
 
 const terms = (query: string) => query.trim().split(/\s+/).filter(Boolean);

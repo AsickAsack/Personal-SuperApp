@@ -182,11 +182,11 @@ test("맛집 사진은 기록이나 가게를 지우면 쓰지 않는 것이 된
 
 test("리뷰를 지우면 그 사진은 쓰지 않는 것이 된다", async () => {
   const reviews = createReviewsRepository(db, now);
-  const work = (id: string) => ({ id, kind: "game" as const, title: id, creator: "", source: "", category: "", status: "done" as const, startedOn: null, endedOn: null, rating: null, body: "", good: "", bad: "", insight: "", quotes: "" });
-  const [live, gone] = [await photo(), await photo()];
-  await reviews.save({ work: work("a"), newPhotos: [live] });
+  const work = (id: string) => ({ id, kind: "game" as const, title: id, creator: "", source: "", category: "", status: "done" as const, startedOn: null, endedOn: null, rating: null, body: "", good: "", bad: "", insight: "", quotes: "", cover: null });
+  const [live, gone, cover] = [await photo(), await photo(), await photo()];
+  await reviews.save({ work: { ...work("a"), cover: { file: cover, x: 0.5, y: 0.5, zoom: 1 } }, newPhotos: [live] });
   await reviews.save({ work: work("b"), newPhotos: [gone] });
   await reviews.remove("b");
   await later();
-  expect([live, gone].map(kept)).toEqual([true, false]);
+  expect([live, gone, cover].map(kept)).toEqual([true, false, true]);
 });

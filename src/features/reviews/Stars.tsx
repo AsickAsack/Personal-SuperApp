@@ -12,27 +12,39 @@ function Row({ rating, size }: { rating: number; size: string }) {
       ))}
       <span className="absolute inset-y-0 left-0 flex overflow-hidden" style={{ width: `${rating * 10}%` }}>
         {[0, 1, 2, 3, 4].map((i) => (
-          <Star key={i} className={cn(size, "shrink-0 fill-(--tag-yellow) stroke-none")} />
+          <Star key={i} className={cn(size, "shrink-0 fill-(--star) stroke-none")} />
         ))}
       </span>
     </span>
   );
 }
 
-export function Stars({ rating }: { rating: number }) {
+const SIZES = {
+  sm: { text: "gap-1.5 text-sm font-medium", star: "size-4" },
+  /** 목록의 카드 */
+  md: { text: "gap-1.5 text-base font-bold", star: "size-4.5" },
+  /** 기록 맨 위 */
+  lg: { text: "gap-2.5 text-3xl font-bold tracking-tight", star: "size-7" },
+};
+export function Stars({ rating, size = "sm" }: { rating: number; size?: keyof typeof SIZES }) {
   return (
-    <span role="img" aria-label={`별점 ${score(rating)}`} className="inline-flex items-center gap-1.5 text-sm font-medium tabular-nums">
-      <Row rating={rating} size="size-4" />
+    <span role="img" aria-label={`별점 ${score(rating)}`} className={cn("inline-flex items-center tabular-nums", SIZES[size].text)}>
+      <Row rating={rating} size={SIZES[size].star} />
       {score(rating)}
     </span>
   );
 }
 
+/** 목록에서 제목 아래에 두는 별점. 매기지 않았어도 자리를 지켜 줄이 맞는다. */
+export const CardStars = ({ rating }: { rating: number | null }) => (
+  <span className="flex h-6 items-center">{rating === null ? <span className="text-xs text-muted-foreground">별점 없음</span> : <Stars rating={rating} size="md" />}</span>
+);
+
 /** 좁은 곳에 쓰는 별 하나와 숫자 */
 export function Score({ rating, className }: { rating: number; className?: string }) {
   return (
     <span role="img" aria-label={`별점 ${score(rating)}`} className={cn("inline-flex shrink-0 items-center gap-0.5 text-sm font-medium tabular-nums", className)}>
-      <Star className="size-3.5 fill-(--tag-yellow) stroke-none" />
+      <Star className="size-3.5 fill-(--star) stroke-none" />
       {score(rating)}
     </span>
   );

@@ -1,17 +1,19 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useRef } from "react";
 import type { TextField, Work } from "@/data/reviews";
+import { cn } from "@/lib/utils";
 import { chip } from "../parts";
 import { openSection } from "../sections";
-import { Score } from "../Stars";
+import { CardStars } from "../Stars";
 import { WORK_KINDS } from "./kinds";
+import { WorkCover } from "./WorkList";
 
 /** 재밌었던 점이나 기억에 남는 문장처럼 한 칸만 모아 본다. */
 export function CollectList({ items, field, fields, onField }: { items: Work[]; field: TextField; fields: TextField[]; onField: (field: TextField) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const filled = items.filter((w) => w[field]);
   const label = (f: TextField) => (items[0] ? WORK_KINDS[items[0].kind].texts.find((t) => t.field === f)!.label : "");
-  const rows = useVirtualizer({ count: filled.length, getScrollElement: () => box.current, estimateSize: () => 120, getItemKey: (i) => filled[i].id, overscan: 5 });
+  const rows = useVirtualizer({ count: filled.length, getScrollElement: () => box.current, estimateSize: () => 140, getItemKey: (i) => filled[i].id, overscan: 5 });
   return (
     <div ref={box} className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto w-full max-w-6xl px-4 pb-16 @3xl/main:px-8">
@@ -30,14 +32,14 @@ export function CollectList({ items, field, fields, onField }: { items: Work[]; 
             const work = filled[row.index];
             return (
               <li key={row.key} data-index={row.index} ref={rows.measureElement} className="absolute inset-x-0 top-0 border-b py-4" style={{ transform: `translateY(${row.start}px)` }}>
-                <div className="flex items-center gap-2 text-sm">
-                  <button type="button" onClick={() => openSection(work.kind, work.id)} className="truncate rounded font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
-                    {work.title}
-                  </button>
-                  {work.rating !== null && <Score rating={work.rating} />}
-                  <span className="truncate text-xs text-muted-foreground">{work.creator || work.category}</span>
-                </div>
-                <p className="mt-1.5 text-sm leading-relaxed whitespace-pre-wrap">{work[field]}</p>
+                <button type="button" onClick={() => openSection(work.kind, work.id)} className="group flex max-w-full items-center gap-3 rounded text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <WorkCover work={work} className={cn("rounded", WORK_KINDS[work.kind].portrait ? "aspect-2/3 w-8" : "aspect-video w-18")} />
+                  <span className="min-w-0">
+                    <span className="block truncate font-semibold group-hover:underline">{work.title}</span>
+                    <CardStars rating={work.rating} />
+                  </span>
+                </button>
+                <p className="mt-2 text-sm leading-relaxed whitespace-pre-wrap">{work[field]}</p>
               </li>
             );
           })}

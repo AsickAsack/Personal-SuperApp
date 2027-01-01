@@ -84,7 +84,7 @@
 
 ## 리뷰
 
-맛집, 게임, 영화·드라마, 책을 별점과 사진, 글로 적습니다.
+맛집, 게임, 영화·드라마, 책을 별점과 사진, 글로 적습니다. 썸네일은 이미지를 올리거나 이미지나 페이지의 링크로 넣고, 그림을 끌어 자리에 맞춥니다.
 
 - **게임**은 플랫폼과 장르, 어떻게 플레이했는지, 재밌었던 점, 아쉬웠던 점, 인사이트를 나눠 적고, 한 칸만 모아서 이어 읽습니다.
 - **영화·드라마**는 본 곳과 감상을 적습니다.
@@ -174,6 +174,7 @@ pnpm tauri android build --apk --target aarch64      # 안드로이드
 - `src/features/ledger/`: 가계부. 계산은 `calc.ts`, 반복 내역과 카드 대금 자동 기록은 `autopost.ts`, 문자 읽기는 `sms.ts`. 앱에 적기 전부터 갚던 할부(`installmentsPaid`)는 남은 돈만 담고 통계에서 빼며, 금액이 바뀌는 고정 내역은 `needsConfirm`으로 확인 전인지 가린다. 자산 금액을 보이는 새 화면은 `useLedger().locked`를 지켜야 한다.
 - 카드 알림: 안드로이드의 `CardAlerts.kt`가 고른 앱의 결제 알림을 폰의 임시 파일에 적고(앱이 꺼져 있어도 돈다), 앱이 켜지면 `useCardAlerts`가 `ledger_inbox`로 옮긴다. 금액과 가게는 볼 때마다 원문에서 읽고(`alerts.ts`), 한 결제의 알림 묶기와 취소 짝짓기도 거기서 한다. 원문이 든 `ledger_inbox`는 동기화하지 않는다. 안드로이드 15부터는 인증번호가 든 것 같은 알림의 내용을 시스템이 바꿔서 주는데 결제 알림도 걸릴 수 있어, 그때는 화면에 알린다(`HiddenAlert`). 시험 자료에는 실제 알림의 모양만 쓰고 이름, 카드번호, 금액은 지어낸다.
 - `src/features/reviews/`: 리뷰. 종류는 `sections.ts`에 있다. 게임, 영화·드라마, 책은 `works/`가 함께 그리고 `reviews` 표에 담으며, 종류마다 보이는 칸과 이름은 `works/kinds.ts`가 정한다. 비슷한 종류를 더할 때는 이 둘과 `WorkKind`만 고치면 된다. 이미 공개한 버전은 모르는 종류를 보여 주지 않지만 지우지도 않는다.
+- 리뷰의 썸네일(`reviews.cover`)은 원래 그림을 그대로 저장하고 보이는 위치와 크기만 함께 적는다. 링크는 `src/data/webImage.ts`가 받아 파일로 저장한다. 그릴 때는 `<FramedImage>`를 쓴다.
 - `src/features/reviews/food/`: 맛집. 가게(`food_places`)에 먹은 기록(`food_visits`)이, 기록에 사진(`food_photos`)이 달린다. 평균 별점과 지역은 저장하지 않고 `model.ts`가 계산한다. 네이버, 구글, 카카오의 검색 결과는 저장하면 안 되므로 검색 API를 쓰지 않고, 사용자가 공유한 글과 직접 찍은 핀만 담는다.
 - 지도는 `<FoodMap>`(MapLibre, OpenFreeMap). 지도 서버를 바꾸면 `tauri.conf.json`의 `connect-src`도 고친다. 공유받기는 안드로이드의 `SharedText.kt`가 받아 `src/features/reviews/food/shared.ts`가 폼을 연다.
 - `docs/images/`: 이 문서의 그림. `shots.mjs`가 예시 데이터를 채워 화면을 찍고, `build.mjs`가 그림으로 만든다. 공개 저장소이니 예시 데이터로만 찍는다.

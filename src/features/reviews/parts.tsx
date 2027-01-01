@@ -4,14 +4,31 @@ import { toast } from "sonner";
 import { useFileUrl } from "@/app/useFileUrl";
 import { useDraftImages, useSaveImages, type StoredImage } from "@/components/images";
 import { Button } from "@/components/ui/button";
+import type { CoverImage } from "@/data/reviews";
 import { cn } from "@/lib/utils";
 
+const CENTER = { x: 0.5, y: 0.5, zoom: 1 };
+/** 자리를 채운 그림. 부모는 relative와 overflow-hidden이어야 한다. zoom이 0이면 전체를 보이고 남는 곳은 흐린 같은 그림으로 채운다. */
+export function FramedImage({ url, at: { x, y, zoom } }: { url: string; at: Omit<CoverImage, "file"> }) {
+  const image = { src: url, alt: "", draggable: false };
+  if (!zoom) {
+    return (
+      <>
+        <img {...image} aria-hidden className="absolute inset-0 size-full scale-125 object-cover opacity-50 blur-xl" />
+        <img {...image} className="absolute inset-0 size-full object-contain" />
+      </>
+    );
+  }
+  const spot = `${x * 100}% ${y * 100}%`;
+  return <img {...image} className="absolute inset-0 size-full object-cover" style={{ objectPosition: spot, transformOrigin: spot, transform: `scale(${zoom})` }} />;
+}
+
 /** 대표 사진. 없거나 아직 받지 못했으면 fallback으로 자리를 채운다. */
-export function Cover({ file, fallback, className }: { file: string | undefined; fallback?: ReactNode; className?: string }) {
+export function Cover({ file, at = CENTER, fallback, className }: { file: string | undefined; at?: Omit<CoverImage, "file">; fallback?: ReactNode; className?: string }) {
   const { url } = useFileUrl(file);
   return (
-    <span className={cn("grid shrink-0 place-items-center overflow-hidden bg-muted text-muted-foreground/50 [&>svg]:size-6", className)}>
-      {url ? <img src={url} alt="" draggable={false} className="size-full object-cover" /> : fallback}
+    <span className={cn("relative grid shrink-0 place-items-center overflow-hidden bg-muted text-muted-foreground/50 [&>svg]:size-6", className)}>
+      {url ? <FramedImage url={url} at={at} /> : fallback}
     </span>
   );
 }
@@ -50,15 +67,16 @@ export function SavedPhotos({ photos, onRemove }: { photos: StoredImage[]; onRem
   );
 }
 
-/** 고르는 중인 사진과 함께 저장한다. 저장하지 못하면 알리고 false를 돌려주므로, 쓰던 글과 사진을 그대로 두면 된다. */
+/** 고르는 중인 사진과 함께 저장한다. first는 그 앞에 함께 넣을 파일이고, 저장한 주소는 그 순서대로 온다. 저장하지 못하면 알리고 false를 돌려주므로, 쓰던 글과 사진을 그대로 두면 된다. */
 export function useSaveWithPhotos() {
   const draft = useDraftImages();
   const saveImages = useSaveImages();
   const [saving, setSaving] = useState(false);
-  const save = async (store: (newPhotos: string[]) => Promise<void>) => {
+  const save = async (store: (saved: string[]) => Promise<void>, first: File[] = []) => {
+    const files = [...first, ...draft.images.map((i) => i.file)];
     setSaving(true);
-    const saved = draft.images.length
-      ? await saveImages(draft.images.map((i) => i.file), store)
+    const saved = files.length
+      ? await saveImages(files, store)
       : await store([]).then(() => true, () => (toast.error("저장하지 못했습니다. 다시 시도해 주세요."), false));
     setSaving(false);
     return saved;
