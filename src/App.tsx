@@ -8,17 +8,18 @@ import { FEATURES } from "@/app/features";
 import { openNote, useRoute } from "@/app/router";
 import { shortcut, useShortcut } from "@/app/shortcut";
 import { BottomTabs, Sidebar, SidebarItem } from "@/app/Sidebar";
+import { useAppearance } from "@/app/theme/useAppearance";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Repositories } from "@/data";
 import { useReminders } from "@/features/calendar/useReminders";
 import { useAutoLock } from "@/features/notes/useAutoLock";
-import { useTheme } from "@/lib/theme";
 
 const SIDEBAR = "sidebar-open";
 const isWide = () => window.matchMedia("(min-width: 768px)").matches;
 
 export default function App({ repos }: { repos: Repositories }) {
-  const { theme, setting, setSetting } = useTheme();
+  const appearance = useAppearance();
+  const { theme } = appearance;
   const route = useRoute();
   const [panelSlot, setPanelSlot] = useState<HTMLElement | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(() => isWide() && localStorage.getItem(SIDEBAR) !== "0");
@@ -46,8 +47,8 @@ export default function App({ repos }: { repos: Repositories }) {
   }, [route]);
 
   const context = useMemo(
-    () => ({ repos, theme, sidebarOpen, toggleSidebar, panelSlot }),
-    [repos, theme, sidebarOpen, toggleSidebar, panelSlot],
+    () => ({ repos, theme, appearance, sidebarOpen, toggleSidebar, panelSlot }),
+    [repos, theme, appearance, sidebarOpen, toggleSidebar, panelSlot],
   );
   const { Page } = FEATURES.find((f) => f.id === route.feature)!;
 
@@ -63,7 +64,7 @@ export default function App({ repos }: { repos: Repositories }) {
                   <kbd className="ml-auto font-sans text-xs opacity-70">{shortcut("K")}</kbd>
                 </SidebarItem>
               }
-              setting={setting} setSetting={setSetting} onPanelSlot={setPanelSlot} />
+              onPanelSlot={setPanelSlot} />
             <main className="flex min-h-0 min-w-0 flex-1 flex-col">
               <Suspense>
                 <Page />
