@@ -9,7 +9,7 @@ pnpm dev            # 브라우저에서 화면만 (http://localhost:1420, Index
 pnpm tauri dev      # 데스크톱 앱
 pnpm test           # 단위 시험
 ```
-화면 시험(`pnpm dev`를 켠 채): `CHROME=<크롬 실행 파일> node e2e/hangul.mjs`(한글 조합 입력 흉내), `notes.mjs`(메모), `ledger.mjs`(가계부), `planner.mjs`(캘린더, 프로젝트), `themes.mjs`(테마). 단위 시험과 화면 시험은 main에 올릴 때마다 GitHub Actions가 모두 돌린다.
+화면 시험(`pnpm dev`를 켠 채): `CHROME=<크롬 실행 파일> node e2e/hangul.mjs`(한글 조합 입력 흉내), `notes.mjs`(메모), `ledger.mjs`(가계부), `planner.mjs`(캘린더, 프로젝트), `themes.mjs`(테마), `motion.mjs`(움직임). 단위 시험과 화면 시험은 main에 올릴 때마다 GitHub Actions가 모두 돌린다.
 
 ## 설치 파일
 ```
@@ -35,6 +35,13 @@ pnpm tauri android build --apk --target aarch64      # 안드로이드
 - `src/app/theme/`: 밝기(시스템, 라이트, 다크)와 캐릭터 테마를 따로 고른다. 목록과 선택은 이 기기의 localStorage에, 이미지는 첨부 파일 저장소에 남는다.
 - 캐릭터 테마는 사용자가 앱에서 이미지, 이름, 색, 무늬를 골라 만든다. 색은 `theme.css`가 기준 색상(hue) 하나로 계산하고, 무늬는 `themes.ts`의 `MOTIFS`에 더한다.
 - 화면에 캐릭터를 그릴 때는 `<Character className>`을 쓴다. 기본 테마에서는 아무것도 그리지 않는다.
+
+### 움직임
+시간과 곡선, 이름은 `src/components/motion/motion.css`에 모여 있다. 화면에서 새로 정하지 말고 아래를 쓴다. 운영체제의 "움직임 줄이기"를 켜면 모두 꺼진다.
+- 바뀌는 본문: 처음 나타날 때 `animate-page`, 달이나 탭처럼 앞뒤가 있으면 `<Slide value>`로 감싼다.
+- `{open && <창 />}`처럼 바로 없어지는 것은 `<Exit>`로 감싼다. `Dialog`와 `Popover`는 알아서 닫히고, 직접 만든 패널은 `useLeaving()`을 보고 나가는 움직임과 `inert`를 단다.
+- 접었다 펴는 칸은 `<Collapse open>`, 가상 목록의 줄은 `useGlide(목록 ref, rows)`, 카드 묶음은 `stagger`, 막대는 `animate-grow`.
+- 가상 목록의 줄에 나타나는 움직임을 늘 켜 두지 않는다. 스크롤할 때마다 움직인다.
 
 ### 기능 화면 만들기
 - 맨 위에 `<PageHeader title actions>`, 기능 안의 메뉴는 `<SidebarPanel>` 안에 `<SidebarItem>`으로 둔다.

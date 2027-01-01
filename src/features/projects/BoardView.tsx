@@ -1,6 +1,7 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { CalendarRange, FileText, ListTree, Plus, Settings2 } from "lucide-react";
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useGlide } from "@/components/motion";
 import { Button } from "@/components/ui/button";
 import type { ProjectItem, ProjectStatus } from "@/data/projects";
 import { edgeScroll, elementAt, startDrag } from "@/lib/drag";
@@ -100,6 +101,8 @@ function Column(
     gap: 8,
     overscan: 6,
   });
+  const cards = useRef<HTMLDivElement>(null);
+  useGlide(cards, props.index);
   const line = <span className="absolute inset-x-0 -top-[5px] h-0.5 rounded-full bg-primary" />;
 
   return (
@@ -120,7 +123,7 @@ function Column(
             </Autofocus>
           </div>
         )}
-        <div className="relative" style={{ height: list.getTotalSize() }}>
+        <div ref={cards} className="relative" style={{ height: list.getTotalSize() }}>
           {list.getVirtualItems().map((v) => {
             const item = items[v.index];
             return (
@@ -160,7 +163,7 @@ function Card({ item, data, index }: ProjectViewProps & { item: ProjectItem }) {
   const group = data.groups.find((g) => g.id === item.groupId);
   const done = index.isDone(item);
   return (
-    <div className="flex flex-col gap-2 rounded-md border bg-card p-2.5 text-left text-sm text-card-foreground hover:border-ring/50">
+    <div className="flex flex-col gap-2 rounded-md border bg-card p-2.5 text-left text-sm text-card-foreground transition-[border-color,box-shadow] hover:shadow-sm hover:border-ring/50">
       <span className={cn("line-clamp-3 font-medium", done && "text-muted-foreground")}>{item.title || "제목 없음"}</span>
       <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-muted-foreground tabular-nums [&_svg]:size-3.5">
         {priority && (

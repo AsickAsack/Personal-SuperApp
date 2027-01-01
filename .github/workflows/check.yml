@@ -22,7 +22,7 @@ jobs:
         run: |
           pnpm preview --port 1420 --strictPort > preview.log 2>&1 &
           timeout 60 sh -c 'until curl -sf http://localhost:1420 > /dev/null; do sleep 1; done'
-          for name in hangul notes ledger planner themes; do node e2e/$name.mjs; done
+          for name in hangul notes ledger planner themes motion; do node e2e/$name.mjs; done
         env:
           CHROME: /usr/bin/google-chrome
           JOBS: 1

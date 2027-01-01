@@ -52,7 +52,7 @@ export function CollectionView({ note, autoFocus, embedded }: { note: NoteSummar
         <Breadcrumbs tree={tree} note={note} />
       </PageHeader>
       <TrashBanner tree={tree} note={note} />
-      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
+      <div ref={scroller} key={note.id} className="min-h-0 flex-1 animate-page overflow-y-auto">
         <div className="mx-auto w-full max-w-4xl px-6 pt-6 pb-20">
           <div className="flex items-end gap-6">
             {isGroup && (
@@ -99,9 +99,9 @@ export function CollectionView({ note, autoFocus, embedded }: { note: NoteSummar
           </div>
 
           {folders.length > 0 && (
-            <section aria-label="폴더" className="mt-8 grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-2">
+            <section aria-label="폴더" className="stagger mt-8 grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-2">
               {folders.map((f) => (
-                <button key={f.id} type="button" onClick={() => openNote(f.id)} className="flex h-12 items-center gap-2.5 rounded-lg border bg-card px-3 text-left text-sm outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring">
+                <button key={f.id} type="button" onClick={() => openNote(f.id)} className="flex h-12 items-center gap-2.5 rounded-lg border bg-card px-3 text-left text-sm transition-colors outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring">
                   <NoteIcon icon={f.icon} kind="folder" />
                   <span className="min-w-0 flex-1 truncate font-medium">{noteTitle(f)}</span>
                   <span className="text-xs text-muted-foreground tabular-nums">{tree?.children.get(f.id)?.length ?? 0}</span>

@@ -71,8 +71,8 @@ export function LineChart(props: ChartProps) {
           const last = s.values.length - 1;
           return (
             <g key={s.name}>
-              {!s.quiet && <path d={`${line}L${x(last)},${base}L${x(0)},${base}Z`} fill={s.color} opacity={0.1} />}
-              <path d={line} fill="none" stroke={s.color} strokeWidth={s.quiet ? 1.5 : 2} strokeLinejoin="round" strokeLinecap="round" />
+              {!s.quiet && <path d={`${line}L${x(last)},${base}L${x(0)},${base}Z`} fill={s.color} opacity={0.1} className="animate-fade" />}
+              <path d={line} pathLength={1} className="animate-draw" fill="none" stroke={s.color} strokeWidth={s.quiet ? 1.5 : 2} strokeLinejoin="round" strokeLinecap="round" />
               {!s.quiet && <circle cx={x(last)} cy={y(s.values[last])} r={4} fill={s.color} stroke="var(--background)" strokeWidth={2} />}
             </g>
           );
@@ -94,7 +94,7 @@ export function BarChart(props: ChartProps) {
               const left = x(i) - (n * w + 2 * (n - 1)) / 2 + k * (w + 2);
               const h = Math.max(0, base - y(s.values[i]));
               const r = Math.min(4, h, w / 2);
-              return h > 0 && <path key={s.name} fill={s.color} d={`M${left},${base}v${-(h - r)}q0,${-r} ${r},${-r}h${w - 2 * r}q${r},0 ${r},${r}v${h - r}z`} />;
+              return h > 0 && <path key={s.name} className="origin-bottom animate-bar [transform-box:fill-box]" fill={s.color} d={`M${left},${base}v${-(h - r)}q0,${-r} ${r},${-r}h${w - 2 * r}q${r},0 ${r},${r}v${h - r}z`} />;
             })}
           </g>
         ));

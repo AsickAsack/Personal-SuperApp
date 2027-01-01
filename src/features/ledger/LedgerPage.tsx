@@ -4,6 +4,7 @@ import { PageHeader } from "@/app/PageHeader";
 import { navigate, replaceRoute, useRoute } from "@/app/router";
 import { shortcut, useShortcut } from "@/app/shortcut";
 import { SidebarHeading, SidebarItem, SidebarPanel } from "@/app/Sidebar";
+import { Exit, Slide } from "@/components/motion";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/tooltip";
 import { AccountDialog } from "./AccountDialog";
@@ -45,7 +46,7 @@ export function LedgerPage() {
 }
 
 function Ledger() {
-  const { data, accounts, balances, editTx, draft, setMonth, setFilter } = useLedger();
+  const { data, accounts, balances, editTx, draft, month, setMonth, setFilter } = useLedger();
   const { params } = useRoute();
   const view = params[0] === "tx" ? "list" : (params[0] ?? "summary");
 
@@ -120,7 +121,13 @@ function Ledger() {
       ) : (
         <>
           <MonthHeader title={view === "list" ? "내역" : view === "calendar" ? "달력" : "요약"} />
-          {view === "list" ? <TxList /> : view === "calendar" ? <CalendarView /> : <SummaryView />}
+          {view === "list" || view === "calendar" ? (
+            <Slide key={view} value={month} className="flex min-h-0 flex-1 flex-col">
+              {view === "list" ? <TxList /> : <CalendarView />}
+            </Slide>
+          ) : (
+            <SummaryView />
+          )}
         </>
       )}
       <TxDialog />
@@ -144,7 +151,7 @@ function MonthHeader({ title }: { title: ReactNode }) {
               <Plus /> 내역 추가
             </Button>
           </Hint>
-          {sms && <SmsDialog onClose={() => setSms(false)} />}
+          <Exit>{sms && <SmsDialog onClose={() => setSms(false)} />}</Exit>
         </div>
       }
     >
@@ -168,7 +175,7 @@ function Welcome() {
           <Button variant="outline" onClick={() => setAdding("cash")}>현금 추가</Button>
         </div>
       </Body>
-      {adding && <AccountDialog kind={adding} onClose={() => setAdding(null)} />}
+      <Exit>{adding && <AccountDialog kind={adding} onClose={() => setAdding(null)} />}</Exit>
     </>
   );
 }

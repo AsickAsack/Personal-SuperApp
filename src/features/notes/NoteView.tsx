@@ -133,7 +133,7 @@ export function NoteView({ note, autoFocus, embedded, onReload }: { note: Note; 
 
       <TrashBanner tree={tree} note={info} />
 
-      <div className="note-editor min-h-0 flex-1 overflow-y-auto">
+      <div className="note-editor min-h-0 flex-1 animate-page overflow-y-auto">
         <Cover cover={info.cover} />
         <div className="flex">
           <div className="hidden w-52 shrink @5xl:block" />

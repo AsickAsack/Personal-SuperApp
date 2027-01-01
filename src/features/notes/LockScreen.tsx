@@ -3,6 +3,7 @@ import { useRepos } from "@/app/context";
 import { PageHeader } from "@/app/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import { useTreeContext } from "./context";
 import { BookCover } from "./Cover";
 import { noteTitle } from "./tree";
@@ -24,7 +25,7 @@ export function LockScreen({ groupId, embedded }: { groupId: string; embedded: b
     <>
       {!embedded && <PageHeader title={noteTitle(group)} />}
       <form
-        className="m-auto flex w-72 flex-col items-center gap-3 pb-24"
+        className="m-auto flex w-72 animate-page flex-col items-center gap-3 pb-24"
         onSubmit={async (e) => {
           e.preventDefault();
           if (!secret || state === "checking") return;
@@ -36,7 +37,7 @@ export function LockScreen({ groupId, embedded }: { groupId: string; embedded: b
       >
         <BookCover cover={group?.cover ?? ""} locked className="w-32" />
         <h1 className="mt-2 max-w-full truncate text-lg font-semibold">{noteTitle(group)}</h1>
-        <div className="flex w-full gap-1.5">
+        <div className={cn("flex w-full gap-1.5", state === "wrong" && "animate-shake")}>
           <Input
             type="password"
             autoFocus

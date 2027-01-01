@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
+import { Slide } from "@/components/motion";
 import { Button } from "@/components/ui/button";
 import { holidayName } from "@/lib/holidays";
 import { addMonths, dayRange, formatDay, parts, startOfMonth, startOfWeek, today, WEEKDAYS, weekday, type Day } from "@/lib/dates";
@@ -40,6 +41,8 @@ export function MonthGrid(props: {
             {d}
           </span>
         ))}
+      </div>
+      <Slide value={shown.month} className="grid grid-cols-7 text-center text-xs">
         {dayRange(startOfWeek(shown.month), 42).map((day) => (
           <button
             key={day}
@@ -48,7 +51,7 @@ export function MonthGrid(props: {
             aria-pressed={day === value}
             onClick={() => onSelect(day)}
             className={cn(
-              "mx-auto flex size-7 items-center justify-center rounded-full tabular-nums outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
+              "mx-auto flex size-7 items-center justify-center rounded-full tabular-nums transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
               (weekday(day) === 0 || holidayName(day)) && "text-destructive",
               day.slice(0, 7) !== shown.month.slice(0, 7) && "opacity-35",
               range && day >= range[0] && day <= range[1] && "bg-accent",
@@ -59,7 +62,7 @@ export function MonthGrid(props: {
             {parts(day).d}
           </button>
         ))}
-      </div>
+      </Slide>
     </div>
   );
 }

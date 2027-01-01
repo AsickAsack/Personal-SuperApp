@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
 import { useRepos } from "@/app/context";
 import { navigate, replaceRoute } from "@/app/router";
+import { Exit, Slide } from "@/components/motion";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -118,17 +119,17 @@ export function ProjectView({ id, params }: { id: string; params: string[] }) {
         {view !== "docs" && <Toolbar data={data} filter={filter} onChange={setFilter} />}
       </div>
 
-      <div className="relative flex min-h-0 flex-1">
-        <div className="flex min-w-0 flex-1 flex-col">
+      <div className="relative flex min-h-0 flex-1 overflow-x-clip">
+        <Slide value={VIEWS.findIndex((v) => v.id === view)} className="flex min-w-0 flex-1 flex-col">
           {view === "table" && <TableView {...common} />}
           {view === "board" && <BoardView {...common} />}
           {view === "timeline" && <TimelineView {...common} />}
           {view === "docs" && <DocsView {...common} tree={tree} noteId={openId} onOpenDoc={(noteId) => go("docs", noteId)} />}
-        </div>
-        {item && <ItemPanel {...common} item={item} tree={tree} onOpenDoc={(noteId) => navigate("projects", id, "docs", noteId)} onClose={() => go(view)} />}
+        </Slide>
+        <Exit>{item && <ItemPanel {...common} item={item} tree={tree} onOpenDoc={(noteId) => navigate("projects", id, "docs", noteId)} onClose={() => go(view)} />}</Exit>
       </div>
 
-      {labels && <LabelEditor data={data} actions={actions} target={labels} onClose={() => setLabels(undefined)} />}
+      <Exit>{labels && <LabelEditor data={data} actions={actions} target={labels} onClose={() => setLabels(undefined)} />}</Exit>
       <Dialog open={deleting} onOpenChange={setDeleting}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>

@@ -43,7 +43,7 @@ export function CalendarList(props: {
                 className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
               >
                 <span
-                  className="size-3 shrink-0 rounded-[3px] border-2"
+                  className="size-3 shrink-0 rounded-[3px] border-2 transition-colors"
                   style={{ borderColor: tagSolid(c.color), backgroundColor: shown ? tagSolid(c.color) : "transparent" }}
                 />
                 <span className={cn("truncate", !shown && "text-muted-foreground")}>{c.name}</span>

@@ -56,7 +56,7 @@ export default function App({ repos }: { repos: Repositories }) {
     <AppContext value={context}>
       <TooltipProvider>
         <div className="flex h-full flex-col">
-          <div className="flex min-h-0 flex-1">
+          <div className="flex min-h-0 flex-1 overflow-clip">
             <Sidebar
               top={
                 <SidebarItem className="mb-1.5 border border-sidebar-border bg-background text-muted-foreground hover:bg-background" onClick={() => setSearching(true)}>
@@ -67,7 +67,9 @@ export default function App({ repos }: { repos: Repositories }) {
               onPanelSlot={setPanelSlot} />
             <main className="flex min-h-0 min-w-0 flex-1 flex-col">
               <Suspense>
-                <Page />
+                <div key={route.feature} className="flex min-h-0 min-w-0 flex-1 animate-fade flex-col">
+                  <Page />
+                </div>
               </Suspense>
             </main>
           </div>

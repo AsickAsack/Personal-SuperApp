@@ -1,6 +1,7 @@
 import { MoreHorizontal, Plus, Send, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useRepos } from "@/app/context";
+import { useLeaving } from "@/components/motion";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -20,6 +21,7 @@ import type { ProjectViewProps } from "./view";
 /** 작업 하나를 자세히 보고 고치는 오른쪽 패널 */
 export function ItemPanel(props: ProjectViewProps & { item: ProjectItem; tree: NoteTree | undefined; onOpenDoc: (noteId: string) => void; onClose: () => void }) {
   const { item, data, index, actions, tree } = props;
+  const leaving = useLeaving();
   const parent = data.items.find((i) => i.id === item.parentId);
   const kids = index.children(item.id);
   const links = data.notes.filter((n) => n.itemId === item.id);
@@ -30,8 +32,12 @@ export function ItemPanel(props: ProjectViewProps & { item: ProjectItem; tree: N
   return (
     <aside
       aria-label="작업 상세"
+      inert={leaving}
       onKeyDown={(e) => e.key === "Escape" && !e.defaultPrevented && props.onClose()}
-      className="flex w-105 shrink-0 flex-col border-l bg-background max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-40 max-lg:shadow-xl max-md:w-full"
+      className={cn(
+        "flex w-105 shrink-0 flex-col border-l bg-background max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-40 max-lg:shadow-xl max-md:w-full",
+        leaving ? "animate-panel-out" : "animate-panel-in",
+      )}
     >
       <header className="flex h-11 shrink-0 items-center gap-1 pr-2 pl-5 text-xs text-muted-foreground">
         {parent ? (

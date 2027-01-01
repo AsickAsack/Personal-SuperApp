@@ -1,0 +1,126 @@
+/*
+ * 움직임의 공통 기준. 화면에서는 시간과 곡선을 새로 적지 않고 여기의 이름을 쓴다.
+ * 사라지는 움직임은 Exit.tsx의 LINGER보다 짧아야 끝까지 보인다.
+ */
+@theme {
+  --ease-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-fade: motion-fade 0.18s ease-out;
+  /* 화면이나 본문이 바뀔 때 */
+  --animate-page: motion-page 0.24s var(--ease-soft);
+  /* 막대와 그래프가 처음 그려질 때 */
+  --animate-grow: motion-grow 0.5s var(--ease-soft);
+  --animate-bar: motion-bar 0.5s var(--ease-soft);
+  --animate-draw: motion-draw 0.7s ease-out;
+  /* 오른쪽 상세 패널. 폭은 w-105와 같다. */
+  --animate-panel-in: motion-panel 0.22s var(--ease-soft);
+  --animate-panel-out: motion-panel-out 0.2s ease-in forwards;
+  /* 접었다 펴는 칸 */
+  --animate-expand: motion-expand 0.2s var(--ease-soft);
+  --animate-collapse: motion-collapse 0.18s ease-out forwards;
+  --animate-shake: motion-shake 0.35s ease-in-out;
+}
+
+@keyframes motion-fade {
+  from {
+    opacity: 0;
+  }
+}
+/* transform이 아니라 translate를 쓴다. 자리를 transform으로 정하는 줄에도 겹쳐 쓸 수 있다. */
+@keyframes motion-page {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+@keyframes motion-grow {
+  from {
+    width: 0;
+  }
+}
+@keyframes motion-bar {
+  from {
+    transform: scaleY(0);
+  }
+}
+/* pathLength={1}인 선에 쓴다. */
+@keyframes motion-draw {
+  from {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes motion-panel {
+  from {
+    margin-right: -26.25rem;
+  }
+}
+@keyframes motion-expand {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+/* 나가는 움직임은 이름이 달라야 한다. 같은 이름을 거꾸로 돌리면 이미 끝난 움직임으로 보고 다시 시작하지 않는다. */
+@keyframes motion-panel-out {
+  to {
+    margin-right: -26.25rem;
+  }
+}
+@keyframes motion-collapse {
+  to {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+@keyframes motion-shake {
+  20%,
+  60% {
+    translate: -5px 0;
+  }
+  40%,
+  80% {
+    translate: 5px 0;
+  }
+}
+
+/* 카드 묶음이 앞에서부터 차례로 나타난다. 가상 목록에는 쓰지 않는다(스크롤할 때마다 움직인다). */
+@utility stagger {
+  & > * {
+    animation: motion-page 0.3s var(--ease-soft) backwards;
+  }
+  & > :nth-child(2) {
+    animation-delay: 30ms;
+  }
+  & > :nth-child(3) {
+    animation-delay: 60ms;
+  }
+  & > :nth-child(4) {
+    animation-delay: 90ms;
+  }
+  & > :nth-child(5) {
+    animation-delay: 120ms;
+  }
+  & > :nth-child(6) {
+    animation-delay: 150ms;
+  }
+  & > :nth-child(7) {
+    animation-delay: 180ms;
+  }
+  & > :nth-child(n + 8) {
+    animation-delay: 210ms;
+  }
+}
+
+/* useGlide: 줄이 늘거나 줄 때 나머지 줄이 미끄러져 자리를 옮기고 새 줄은 서서히 나타난다. */
+[data-glide] > * {
+  transition:
+    transform 0.2s var(--ease-soft),
+    opacity 0.2s ease-out;
+  @starting-style {
+    opacity: 0;
+  }
+}

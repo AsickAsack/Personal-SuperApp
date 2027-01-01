@@ -1,26 +1,42 @@
 import * as React from "react"
 import { XIcon } from "lucide-react"
 import { Dialog as DialogPrimitive } from "radix-ui"
+import { useLeaving } from "@/components/motion"
 import { cn } from "@/lib/utils"
 
-export const Dialog = DialogPrimitive.Root
+const OpenContext = React.createContext(true)
+
+/** Exit 안에서 사라지는 중이면 open이 그대로여도 닫히는 움직임을 시작한다. */
+export function Dialog({ open, ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {
+  const shown = useLeaving() ? false : open
+  return (
+    <OpenContext value={shown ?? true}>
+      <DialogPrimitive.Root open={shown} {...props} />
+    </OpenContext>
+  )
+}
 export const DialogTrigger = DialogPrimitive.Trigger
 export const DialogClose = DialogPrimitive.Close
 
 export function DialogContent({ className, children, showCloseButton = true, ...props }: React.ComponentProps<typeof DialogPrimitive.Content> & { showCloseButton?: boolean }) {
+  const open = React.use(OpenContext)
+  // 닫히는 동안에는 마지막 내용을 그대로 보여 주고, 다시 눌리거나 엔터가 한 번 더 먹지 않게 막는다.
+  const shown = React.useRef(children)
+  if (open) shown.current = children
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/30 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 dark:bg-black/55" />
+      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/30 duration-200 data-[state=closed]:pointer-events-none! data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 dark:bg-black/55" />
       <DialogPrimitive.Content
         data-slot="dialog-content"
+        inert={!open}
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-xl border bg-popover p-5 text-popover-foreground shadow-xl outline-none duration-150",
-          "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-98 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-98",
+          "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-xl border bg-popover p-5 text-popover-foreground shadow-xl outline-none duration-200 ease-soft",
+          "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-96 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-96 data-[state=open]:slide-in-from-bottom-2",
           className,
         )}
         {...props}
       >
-        {children}
+        {shown.current}
         {showCloseButton && (
           <DialogPrimitive.Close
             aria-label="닫기"

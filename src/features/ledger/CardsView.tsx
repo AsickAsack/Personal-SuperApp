@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { useState } from "react";
 import { navigate, useRoute } from "@/app/router";
 import { PageHeader } from "@/app/PageHeader";
+import { Exit } from "@/components/motion";
 import { Button } from "@/components/ui/button";
 import type { Account } from "@/data/ledger";
 import { cn } from "@/lib/utils";
@@ -43,7 +44,7 @@ export function CardsView() {
                 <CardTab key={c.id} card={c} active={c.id === card.id} />
               ))}
             </div>
-            <div key={card.id} className="mt-8">
+            <div key={card.id} className="mt-8 animate-page">
               <div className="mb-5 flex items-center gap-2">
                 <h2 className="flex-1 text-lg font-semibold">{card.name}</h2>
                 <AccountMenu account={card} />
@@ -53,7 +54,7 @@ export function CardsView() {
           </>
         )}
       </Body>
-      {adding && <AccountDialog kind="credit" onClose={() => setAdding(false)} />}
+      <Exit>{adding && <AccountDialog kind="credit" onClose={() => setAdding(false)} />}</Exit>
     </>
   );
 }
@@ -75,7 +76,7 @@ function CardTab({ card, active }: { card: Account; active: boolean }) {
       role="tab"
       aria-selected={active}
       onClick={() => navigate("ledger", "cards", card.id)}
-      className={cn("rounded-lg border p-3.5 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring", active && "border-primary bg-primary/6 hover:bg-primary/10")}
+      className={cn("rounded-lg border p-3.5 text-left transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring", active && "border-primary bg-primary/6 hover:bg-primary/10")}
     >
       <span className="flex items-center gap-2 text-sm">
         <Icon className={cn("size-4 shrink-0", active ? "text-primary" : "text-muted-foreground")} />
