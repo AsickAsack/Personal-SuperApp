@@ -43,9 +43,13 @@ export interface Tx {
   memo: string;
   tags: string[];
   installments: number;
+  /** 앱에 적기 전부터 갚던 할부면 그때까지 낸 횟수. amount와 installments에는 남은 것을 적는다. */
+  installmentsPaid: number | null;
   excluded: boolean;
   recurringId: string | null;
   statement: string | null;
+  /** 금액이 매번 다른 고정 내역에서, 예상 금액을 실제 금액으로 확인했는지 */
+  confirmed: boolean;
   createdAt: number;
 }
 
@@ -64,6 +68,8 @@ export interface Recurring {
   endDate: string | null;
   postedThrough: string | null;
   active: boolean;
+  /** 금액이 매번 다르면 그렇게 정한 날. 이날부터 기록한 내역은 amount가 예상 금액이라 확인해야 한다. */
+  variesFrom: string | null;
 }
 
 export interface Budget {
@@ -73,12 +79,19 @@ export interface Budget {
   amount: number;
 }
 
+/** 자산 비밀번호. 한 행만 있다. stored가 비어 있으면 잠그지 않는다. */
+export interface AssetLock {
+  id: string;
+  stored: string;
+}
+
 export interface LedgerRows {
   accounts: Account;
   categories: Category;
   transactions: Tx;
   recurring: Recurring;
   budgets: Budget;
+  lock: AssetLock;
 }
 export type LedgerTable = keyof LedgerRows;
 export type LedgerData = { [T in LedgerTable]: LedgerRows[T][] };
@@ -91,15 +104,16 @@ const COLUMNS: { [T in LedgerTable]: Exclude<keyof LedgerRows[T], "createdAt">[]
   categories: ["id", "kind", "parentId", "name", "icon", "sort"],
   transactions: [
     "id", "type", "date", "amount", "accountId", "toAccountId", "categoryId", "payee", "memo",
-    "tags", "installments", "excluded", "recurringId", "statement",
+    "tags", "installments", "installmentsPaid", "excluded", "recurringId", "statement", "confirmed",
   ],
   recurring: [
     "id", "type", "amount", "accountId", "toAccountId", "categoryId", "payee", "memo",
-    "freq", "every", "startDate", "endDate", "postedThrough", "active",
+    "freq", "every", "startDate", "endDate", "postedThrough", "active", "variesFrom",
   ],
   budgets: ["id", "categoryId", "startMonth", "amount"],
+  lock: ["id", "stored"],
 };
-const BOOLEANS = new Set(["archived", "inTotal", "autoPay", "excluded", "active"]);
+const BOOLEANS = new Set(["archived", "inTotal", "autoPay", "excluded", "active", "confirmed"]);
 const snake = (key: string) => key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
 
 export interface LedgerRepository {
@@ -131,7 +145,7 @@ export function createLedgerRepository(db: SqlDb, now: () => number = Date.now):
     const at = now();
     const values = fields.map((f) => {
       const value = (row as unknown as Record<string, unknown>)[f];
-      return typeof value === "boolean" ? Number(value) : Array.isArray(value) ? JSON.stringify(value) : value;
+      return typeof value === "boolean" ? Number(value) : Array.isArray(value) ? JSON.stringify(value) : (value ?? null);
     });
     const createdAt = (row as Partial<Tx>).createdAt ?? at;
     const columns = [...fields.map(snake), "created_at", "updated_at"];
@@ -143,10 +157,10 @@ export function createLedgerRepository(db: SqlDb, now: () => number = Date.now):
 
   return {
     async load() {
-      const [accounts, categories, transactions, recurring, budgets] = await Promise.all([
-        read("accounts"), read("categories"), read("transactions"), read("recurring"), read("budgets"),
+      const [accounts, categories, transactions, recurring, budgets, lock] = await Promise.all([
+        read("accounts"), read("categories"), read("transactions"), read("recurring"), read("budgets"), read("lock"),
       ]);
-      return { accounts, categories, transactions, recurring, budgets };
+      return { accounts, categories, transactions, recurring, budgets, lock };
     },
     async searchTransactions(query, limit) {
       const text = query.trim().normalize("NFC");

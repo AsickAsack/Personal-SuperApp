@@ -28,7 +28,7 @@ type Filled = Pick<Tx, "payee" | "accountId" | "toAccountId" | "categoryId">;
 export function frequent(transactions: Tx[], type: Tx["type"], now: string, limit = 6): Filled[] {
   const seen = new Map<string, { pick: Filled; count: number; last: string }>();
   for (const t of transactions) {
-    if (t.type !== type || t.recurringId || t.statement || !t.payee || t.amount < 0 || t.date < addDays(now, -90) || t.date > now) continue;
+    if (t.type !== type || t.recurringId || t.statement || t.installmentsPaid || !t.payee || t.amount < 0 || t.date < addDays(now, -90) || t.date > now) continue;
     const key = [t.payee, t.accountId, t.toAccountId].join("\n");
     const known = seen.get(key);
     const newer = !known || t.date >= known.last;

@@ -25,7 +25,7 @@ const account = (id: string, name: string, kind: Account["kind"]): Account => ({
 const data = (transactions: Tx[] = []): LedgerData => ({
   accounts: [account("bank", "국민은행", "bank"), account("kbc", "국민 체크", "debit"), account("kb", "국민카드", "credit"), account("hd", "현대카드", "credit")],
   categories: [{ id: "car", kind: "expense", parentId: null, name: "교통", icon: "", sort: 0 }],
-  transactions, recurring: [], budgets: [],
+  transactions, recurring: [], budgets: [], lock: [],
 });
 const tx = (patch: Partial<Tx>): Tx => ({ ...emptyTx(), id: "t", type: "expense", date: "2027-01-05", amount: 0, ...patch });
 const nothing = learn([], []);

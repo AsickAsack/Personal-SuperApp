@@ -234,12 +234,13 @@ async function seed() {
   const point = await account(4, "포인트카드", "credit", 0, { payAccountId: main, closingDay: 31, payDay: 25, autoPay: true, creditLimit: 3000000, monthlyTarget: 300000 });
   await account(5, "전세자금대출", "loan", -12000000);
   const tx = (type, date, amount, name, payee, accountId, more = {}) =>
-    ledger.save("transactions", { id: id(), type, date, amount, accountId, toAccountId: null, categoryId: category[name] ?? null, payee, memo: "", tags: [], installments: 1, excluded: false, recurringId: null, statement: null, createdAt: Date.now(), ...more });
-  const rule = (type, startDate, amount, name, payee, accountId, toAccountId = null) =>
-    ledger.save("recurring", { id: id(), type, amount, accountId, toAccountId, categoryId: category[name] ?? null, payee, memo: "", freq: "month", every: 1, startDate, endDate: null, postedThrough: null, active: true });
+    ledger.save("transactions", { id: id(), type, date, amount, accountId, toAccountId: null, categoryId: category[name] ?? null, payee, memo: "", tags: [], installments: 1, installmentsPaid: null, excluded: false, recurringId: null, statement: null, confirmed: false, createdAt: Date.now(), ...more });
+  const rule = (type, startDate, amount, name, payee, accountId, toAccountId = null, variesFrom = null) =>
+    ledger.save("recurring", { id: id(), type, amount, accountId, toAccountId, categoryId: category[name] ?? null, payee, memo: "", freq: "month", every: 1, startDate, endDate: null, postedThrough: null, active: true, variesFrom });
   await rule("income", "2026-01-25", 3200000, "급여", "월급", main);
   await rule("expense", "2026-01-05", 13500, "구독", "영상 구독", point);
   await rule("expense", "2026-01-18", 46000, "통신", "휴대폰 요금", card);
+  await rule("expense", "2026-01-20", 50000, "주거·관리비", "도시가스", main, null, "2027-01-01");
   await rule("expense", "2026-01-10", 62000, "보험", "실손보험", main);
   await rule("expense", "2026-01-28", 138000, "주거·관리비", "관리비", main);
   await rule("transfer", "2026-01-26", 500000, "", "비상금 저축", main, savings);
@@ -264,6 +265,7 @@ async function seed() {
   }
   await tx("expense", "2026-08-10", 620000, "여행", "여름휴가 숙소", card, { tags: ["휴가"] });
   await tx("expense", "2026-11-27", 540000, "쇼핑", "겨울 외투", card, { installments: 3 });
+  await tx("expense", "2027-01-01", 720000, "쇼핑", "노트북", card, { installments: 6, installmentsPaid: 6, excluded: true });
   await tx("income", "2027-01-19", 45000, "부수입", "중고 거래", main);
   await storage.settled();
   return { personal: DEFAULT_SPACE, work: workId, trip: trip.id, recipe: recipe.id, launch, task };

@@ -4,10 +4,10 @@ import { toast } from "sonner";
 import { useRepos } from "@/app/context";
 import { MoveToSpace, useCanMoveSpace } from "@/app/MoveToSpace";
 import { navigate, openNote, useRoute } from "@/app/router";
+import { PasswordDialog } from "@/components/lock/PasswordDialog";
 import { canContain, type NoteKind, type NoteSummary } from "@/data/notes";
 import { NewGroupDialog } from "./NewGroupDialog";
 import { NotePicker } from "./NotePicker";
-import { PasswordDialog } from "./PasswordDialog";
 import { noteTitle, type NoteTree } from "./tree";
 
 export interface NoteAction {
@@ -134,7 +134,14 @@ export function NoteActionsProvider({ tree, onCreated, children }: { tree?: Note
         onClose={() => setMovingSpace(undefined)}
       />
       <NewGroupDialog open={grouping} onOpenChange={setGrouping} onCreate={(title, cover) => void notes.create({ kind: "group", title, cover }).then((g) => openNote(g.id))} />
-      <PasswordDialog group={protecting} onClose={() => setProtecting(undefined)} />
+      <PasswordDialog
+        open={protecting !== undefined}
+        changing={protecting?.hasLock ?? false}
+        description={`잠그면 “${noteTitle(protecting)}” 안의 메모가 목록, 검색, 프로젝트에서 모두 가려집니다.`}
+        onSave={(password, hint) => notes.setPassword(protecting!.id, password, hint)}
+        onLock={() => notes.lock(protecting!.id)}
+        onClose={() => setProtecting(undefined)}
+      />
     </Context>
   );
 }

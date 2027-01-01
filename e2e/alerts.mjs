@@ -110,6 +110,10 @@ async function flow(page, size) {
   assert.equal(await page.evaluate(() => localStorage.getItem("fake-alerts")), "[]", "저장소로 옮긴 것은 임시 보관함에서 지운다");
   await shot(page, `${size}-2-확인할 내역`);
 
+  await go(page, "summary");
+  await shot(page, `${size}-0-요약`);
+  await button(page, "카드 결제 3건을 확인해 주세요").click();
+
   // 카드를 알면 바로 저장하고, 모르면 골라야 저장된다
   const emart = row(page, "어느몰수지점");
   await emart.getByRole("button", { name: "분류 고르기" }).click();

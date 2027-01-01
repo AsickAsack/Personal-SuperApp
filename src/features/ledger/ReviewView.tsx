@@ -12,6 +12,7 @@ import { type AlertItem, learn, masked, suggest, type Suggestion, waiting } from
 import { AlertSetup, AlertSetupDialog, isReady, useAlertStatus } from "./AlertSetup";
 import { emptyTx, stableId } from "./autopost";
 import { isCredit } from "./calc";
+import { ConfirmAmounts } from "./ConfirmAmounts";
 import { shortDate } from "./dates";
 import { won } from "./format";
 import { CategoryIcon, TxIcon } from "./icons";
@@ -26,7 +27,7 @@ const timeOf = (item: AlertItem) => new Date(item.alerts[0].postedAt).toLocaleTi
 /** 저장하기 전에 사람이 봐야 하는 것을 한곳에 모은다. */
 export function ReviewView() {
   const { inbox } = useRepos();
-  const { data, accounts, save, remove, editTx } = useLedger();
+  const { data, accounts, pending, save, remove, editTx } = useLedger();
   const items = useAlertItems();
   const [status, setStatus] = useAlertStatus(cardAlertSource);
   const [setup, setSetup] = useState(false);
@@ -93,6 +94,7 @@ export function ReviewView() {
         }
       />
       <Body className="flex max-w-2xl flex-col gap-8">
+        <ConfirmAmounts />
         {cardAlertSource && status && !isReady(status) && (
           <Section title="카드 알림으로 자동 기록하기">
             <p className="mb-4 text-sm text-muted-foreground">카드를 쓰면 결제 알림이 여기에 쌓입니다. 분류만 확인하고 저장하세요. 고른 앱의 결제 알림만 읽고, 알림 원문은 이 폰 밖으로 나가지 않습니다.</p>
@@ -120,7 +122,7 @@ export function ReviewView() {
             </ul>
           </Section>
         ) : (
-          (!cardAlertSource || (status && isReady(status))) && (
+          (cardAlertSource ? status && isReady(status) : pending.size === 0) && (
             <Empty>{cardAlertSource ? "확인할 결제가 없습니다. 카드를 쓰면 여기에 나타납니다." : "카드 결제 알림은 안드로이드 폰의 Dovle에서 읽습니다. 폰에서 저장한 내역은 동기화하면 여기에서도 보입니다."}</Empty>
           )
         )}
@@ -222,13 +224,16 @@ function Row(props: {
   );
 }
 
-const Text = ({ app, text }: { app: string; text: string }) => (
-  <p className="rounded-md bg-muted px-3 py-2 text-xs break-words whitespace-pre-wrap text-muted-foreground">
-    <b className="font-medium text-foreground">{app}</b>
-    {"\n"}
-    {text}
-  </p>
-);
+function Text({ app, text }: { app: string; text: string }) {
+  const { locked } = useLedger();
+  return (
+    <p className="rounded-md bg-muted px-3 py-2 text-xs break-words whitespace-pre-wrap text-muted-foreground">
+      <b className="font-medium text-foreground">{app}</b>
+      {"\n"}
+      {locked ? text.replace(/(잔액|잔고)[^\d\n]*[\d,]+/g, "$1 가림") : text}
+    </p>
+  );
+}
 
 function Original({ item, children }: { item: AlertItem; children: ReactNode }) {
   return (

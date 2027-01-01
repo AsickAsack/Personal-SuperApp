@@ -1,6 +1,7 @@
 import { Trash2 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { DateStepper } from "@/components/DatePicker";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -17,6 +18,7 @@ import { shortDate } from "./dates";
 import { won } from "./format";
 import { CategoryIcon } from "./icons";
 import { AmountSteps, FrequentPicks } from "./QuickFill";
+import { CarryForm, CarryOffer } from "./CarryForm";
 import { AccountSelect, Field, ignoreComposingEnter, MoneyInput } from "./parts";
 import { sortedCategories, type TxDraft, useLedger } from "./store";
 
@@ -28,14 +30,15 @@ export function TxDialog() {
   return (
     <Dialog open={draft !== null} onOpenChange={(open) => !open && closeTx()}>
       <DialogContent className="max-w-xl" aria-describedby={undefined}>
-        {draft && <TxForm key={draft.id ?? "new"} draft={draft} />}
+        {draft && (draft.installmentsPaid != null ? <CarryForm draft={draft} /> : <TxForm key={draft.id ?? "new"} draft={draft} />)}
       </DialogContent>
     </Dialog>
   );
 }
 
 function TxForm({ draft }: { draft: TxDraft }) {
-  const { data, accounts, now, save, savedTx, remove, closeTx } = useLedger();
+  const { data, accounts, now, pending, save, savedTx, remove, editTx, closeTx } = useLedger();
+  const estimated = draft.id !== undefined && pending.has(draft.id);
   const editing = draft.id !== undefined;
   const initial = (): Omit<Tx, "id"> => {
     const last = localStorage.getItem(LAST_ACCOUNT);
@@ -62,9 +65,7 @@ function TxForm({ draft }: { draft: TxDraft }) {
           ? "받는 계좌를 고르세요."
           : tx.type === "transfer" && tx.toAccountId === tx.accountId
             ? "보내는 계좌와 받는 계좌가 같습니다."
-            : !tx.date
-              ? "날짜를 입력하세요."
-              : null;
+            : null;
 
   const submit = async (again: boolean) => {
     setTried(true);
@@ -87,6 +88,8 @@ function TxForm({ draft }: { draft: TxDraft }) {
       memo: tx.memo.trim(),
       tags: [...new Set(tags.split(/[\s,#]+/).filter(Boolean))],
       statement,
+      // 금액을 보고 저장했으니 확인한 것이다.
+      confirmed: tx.recurringId !== null,
       createdAt: draft.createdAt ?? Date.now(),
     };
     if (!(await save("transactions", row))) return;
@@ -133,15 +136,13 @@ function TxForm({ draft }: { draft: TxDraft }) {
         </Tabs>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-[1fr_11rem]">
-        <Field label="금액" htmlFor="tx-amount">
-          <MoneyInput id="tx-amount" ref={amountRef} autoFocus inputMode={TOUCH ? "numeric" : "text"} value={amount} onChange={setAmount} className="h-11 text-xl font-semibold md:text-xl" />
-          {TOUCH && tx.type !== "adjust" && <AmountSteps value={amount} onChange={setAmount} />}
-        </Field>
-        <Field label="날짜" htmlFor="tx-date">
-          <Input id="tx-date" type="date" required value={tx.date} onChange={(e) => set({ date: e.target.value })} className="h-11" />
-        </Field>
-      </div>
+      <Field label={estimated ? "실제 금액" : "금액"} htmlFor="tx-amount" hint={estimated ? "지금은 예상 금액입니다. 저장하면 확인한 금액이 됩니다." : undefined}>
+        <MoneyInput id="tx-amount" ref={amountRef} autoFocus inputMode={TOUCH ? "numeric" : "text"} value={amount} onChange={setAmount} className="h-11 text-xl font-semibold md:text-xl" />
+        {TOUCH && tx.type !== "adjust" && <AmountSteps value={amount} onChange={setAmount} />}
+      </Field>
+      <Field label="날짜" htmlFor="tx-date">
+        <DateStepper id="tx-date" label="날짜" value={tx.date} onChange={(date) => set({ date })} />
+      </Field>
 
       {!editing && tx.type !== "adjust" && !draft.payee && <FrequentPicks type={tx.type} onPick={set} />}
 
@@ -178,7 +179,7 @@ function TxForm({ draft }: { draft: TxDraft }) {
         <Field
           label="할부"
           htmlFor="tx-installments"
-          hint={`${shortDate(dueDate(credit, closingMonth(credit, tx.date || now)))}에 ${won(firstPart)}원${tx.installments > 1 ? `부터 ${tx.installments}번 나눠` : ""} 청구됩니다.`}
+          hint={`${shortDate(dueDate(credit, closingMonth(credit, tx.date)))}에 ${won(firstPart)}원${tx.installments > 1 ? `부터 ${tx.installments}번 나눠` : ""} 청구됩니다.`}
         >
           <Select value={String(tx.installments)} onValueChange={(v) => set({ installments: Number(v) })}>
             <SelectTrigger id="tx-installments" className="w-32">
@@ -217,10 +218,18 @@ function TxForm({ draft }: { draft: TxDraft }) {
         </div>
       )}
 
-      {account && tx.date && tx.date < account.openedOn && (
+      {account && tx.date < account.openedOn && (
         <p className="text-xs text-muted-foreground">
           {account.name}의 기준일({shortDate(account.openedOn)}) 전이라 잔액은 바뀌지 않고 통계에만 들어갑니다.
         </p>
+      )}
+      {credit && !refund && amount && amount > 0 && tx.installments > 1 && tx.date < credit.openedOn && (
+        <CarryOffer
+          card={credit}
+          tx={tx}
+          amount={amount}
+          onPick={(rest) => editTx({ ...tx, id: draft.id, ...rest })}
+        />
       )}
 
       <div className="flex items-center gap-2 border-t pt-4 max-md:sticky max-md:-bottom-5 max-md:z-10 max-md:-mx-5 max-md:-mb-5 max-md:bg-popover max-md:px-5 max-md:py-3">

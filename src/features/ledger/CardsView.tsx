@@ -177,12 +177,12 @@ function CreditDetail({ card }: { card: CreditCard }) {
                   onClick={() => line.tx && editTx(line.tx)}
                   className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm outline-none enabled:hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <span className="w-16 shrink-0 text-xs text-muted-foreground tabular-nums">{line.tx ? shortDate(line.tx.date) : ""}</span>
+                  <span className="w-16 shrink-0 text-xs text-muted-foreground tabular-nums">{line.tx && line.tx.installmentsPaid === null ? shortDate(line.tx.date) : ""}</span>
                   <CategoryIcon id={line.tx?.categoryId ?? null} className="text-muted-foreground" />
                   <span className="min-w-0 flex-1 truncate">{line.tx ? line.tx.payee || categories.get(line.tx.categoryId ?? "")?.name || "내용 없음" : "등록 전 사용액"}</span>
-                  {line.tx && line.tx.installments > 1 && (
+                  {line.tx && (line.tx.installments > 1 || line.tx.installmentsPaid !== null) && (
                     <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                      {won(line.tx.amount)} 할부 {line.part}/{line.tx.installments}
+                      {line.tx.installmentsPaid === null && `${won(line.tx.amount)} `}할부 {(line.tx.installmentsPaid ?? 0) + line.part}/{(line.tx.installmentsPaid ?? 0) + line.tx.installments}
                     </span>
                   )}
                   <span className={cn("w-24 shrink-0 text-right tabular-nums", line.amount < 0 && "text-positive")}>{line.amount < 0 ? signed(-line.amount) : won(line.amount)}</span>

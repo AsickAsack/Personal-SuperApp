@@ -21,4 +21,6 @@ export const dateIn = (month: string, day: number) => `${month}-${pad(Math.min(d
 
 export const monthLabel = (month: string) => `${month.slice(0, 4)}년 ${Number(month.slice(5, 7))}월`;
 export const shortDate = (date: string) => `${Number(date.slice(5, 7))}월 ${dayOf(date)}일`;
+/** 올해가 아니면 연도를 붙인다 */
+export const fullDate = (date: string, now: string) => `${date.slice(0, 4) === now.slice(0, 4) ? "" : `${date.slice(0, 4)}년 `}${shortDate(date)}`;
 export const dateLabel = (date: string) => `${shortDate(date)} ${WEEKDAYS[weekday(date)]}요일`;

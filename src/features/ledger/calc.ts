@@ -1,5 +1,5 @@
 import type { Account, Category, LedgerData, Recurring, Tx } from "@/data/ledger";
-import { addDays, addMonths, dateIn, dayOf, daysIn, monthOf } from "./dates";
+import { addDays, addMonths, dateIn, dayOf, daysBetween, daysIn, monthOf } from "./dates";
 
 type Accounts = Map<string, Account>;
 export const byId = <T extends { id: string }>(rows: T[]) => new Map(rows.map((r) => [r.id, r]));
@@ -63,6 +63,18 @@ export function netWorthSeries(data: LedgerData, until: string, months: number) 
     out.push({ month, ...netWorth(data, balancesAt(data, end < until ? end : until)) });
   }
   return out;
+}
+
+/** 순자산의 흐름. 적기 시작한 지 두 달이 안 되면 하루씩, 그 뒤로는 월말마다. */
+export function netWorthTrend(data: LedgerData, now: string): { daily: boolean; points: { at: string; net: number }[] } {
+  const first = data.accounts.reduce((min, a) => (a.inTotal && a.openedOn < min ? a.openedOn : min), now);
+  const days = daysBetween(first, now);
+  if (days >= 60) return { daily: false, points: netWorthSeries(data, now, 12).map((s) => ({ at: s.month, net: s.net })) };
+  const points = Array.from({ length: days + 1 }, (_, i) => {
+    const at = addDays(first, i);
+    return { at, net: netWorth(data, balancesAt(data, at)).net };
+  });
+  return { daily: true, points };
 }
 
 // ── 통계 ─────────────────────────────────────────
@@ -195,7 +207,7 @@ export function statements(card: CreditCard, txs: Tx[]): Map<string, Statement> 
   const at = (closing: string) => {
     let s = out.get(closing);
     if (!s) {
-      const from = addDays(dateIn(addMonths(closing, -1), card.closingDay), 1);
+      const from = cycleStart(card, closing);
       const to = dateIn(closing, card.closingDay);
       out.set(closing, (s = { closing, from, to, due: dueDate(card, closing), lines: [], total: 0, paid: 0 }));
     }
@@ -226,9 +238,63 @@ export function statements(card: CreditCard, txs: Tx[]): Map<string, Statement> 
   return out;
 }
 
-/** 카드 실적: 달력 월 기준 사용액 */
+/** 청구서 이용기간의 첫날 */
+export const cycleStart = (card: CreditCard, closing: string) => addDays(dateIn(addMonths(closing, -1), card.closingDay), 1);
+
+export interface InstallmentPlan {
+  tx: Tx;
+  card: CreditCard;
+  /** 지금까지 낸 횟수. 앱에 적기 전에 낸 것도 센다. */
+  paid: number;
+  total: number;
+  /** 아직 내지 않은 회차. 비어 있으면 다 갚았다. */
+  rest: { due: string; amount: number }[];
+  left: number;
+  /** 마지막 결제일 */
+  end: string;
+}
+
+/** 카드 할부마다 몇 번 냈고 얼마가 남았는지. 결제일이 된 회차는 낸 것으로 본다. 곧 끝나는 것이 앞에 온다. */
+export function installmentPlans(data: LedgerData, now: string): InstallmentPlan[] {
+  const accounts = byId(data.accounts);
+  const out: InstallmentPlan[] = [];
+  for (const tx of data.transactions) {
+    const card = accounts.get(tx.accountId ?? "");
+    if (!isCredit(card) || tx.type !== "expense" || tx.amount <= 0 || tx.date < card.openedOn) continue;
+    if (tx.installments < 2 && tx.installmentsPaid === null) continue;
+    const first = closingMonth(card, tx.date);
+    const parts = splitInstallments(tx.amount, Math.max(1, tx.installments)).map((amount, i) => ({ due: dueDate(card, addMonths(first, i)), amount }));
+    const rest = parts.filter((p) => p.due > now);
+    const before = tx.installmentsPaid ?? 0;
+    out.push({
+      tx, card, rest, total: before + parts.length, paid: before + parts.length - rest.length,
+      left: rest.reduce((s, p) => s + p.amount, 0), end: parts[parts.length - 1].due,
+    });
+  }
+  return out.sort((a, b) => a.end.localeCompare(b.end) || a.tx.id.localeCompare(b.tx.id));
+}
+
+/**
+ * 쓰던 할부를 적을 때 첫 결제로 고를 수 있는 청구서. 앞으로 결제할 것 가운데 이용기간이 시작된 것만이다.
+ * 카드의 기준일 전 청구서는 등록할 때 적은 사용액에 이미 들어 있다. 적은 사용액도 내역도 없으면 기준일을 앞당길 수 있어 함께 고른다.
+ */
+export function carryChoices(card: CreditCard, txs: Tx[], now: string): string[] {
+  const movable = card.openingBalance === 0 && !txs.some((t) => t.date < card.openedOn && (t.accountId === card.id || t.toAccountId === card.id));
+  let closing = nextStatement(card, now);
+  const opened = closingMonth(card, card.openedOn);
+  if (!movable && closing < opened) closing = opened;
+  // 오늘이 결제일이고 이미 낸 청구서에는 더하지 않는다.
+  const s = statements(card, txs).get(closing);
+  if (s && s.paid > 0 && s.paid >= s.total) closing = addMonths(closing, 1);
+  const last = closingMonth(card, now);
+  const out = [closing];
+  while (out[out.length - 1] < last) out.push(addMonths(out[out.length - 1], 1));
+  return out;
+}
+
+/** 카드 실적: 달력 월 기준 사용액. 전부터 갚던 할부는 새로 쓴 것이 아니다. */
 export const cardUsage = (card: Account, txs: Tx[], month: string) =>
-  inMonth(txs, month).reduce((sum, t) => (t.accountId === card.id && t.type === "expense" ? sum + t.amount : sum), 0);
+  inMonth(txs, month).reduce((sum, t) => (t.accountId === card.id && t.type === "expense" && t.installmentsPaid === null ? sum + t.amount : sum), 0);
 
 // ── 반복 내역 ──────────────────────────────────────
 
@@ -246,6 +312,13 @@ export function occurrences(rule: Recurring, after: string | null, until: string
     if (!after || date > after) out.push(date);
   }
 }
+
+/** 예상 금액으로 기록해 두고 아직 실제 금액을 확인하지 않은 내역인지 */
+export const needsConfirm = (tx: Tx, rule: Recurring | undefined) => !tx.confirmed && !!rule?.variesFrom && tx.date >= rule.variesFrom;
+
+/** 금액이 바뀌는 고정 내역에서 확인한 최근 금액. 새것이 앞에 온다. */
+export const confirmedAmounts = (txs: Tx[], ruleId: string, limit = 3) =>
+  txs.filter((t) => t.recurringId === ruleId && t.confirmed).sort((a, b) => b.date.localeCompare(a.date)).slice(0, limit).map((t) => t.amount);
 
 /** 한 달 평균 금액. 고정 지출 합계를 낼 때 쓴다. */
 export function monthlyAmount(rule: Recurring): number {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { compact, won } from "./format";
 
@@ -15,14 +15,16 @@ function useWidth() {
   return [ref, width] as const;
 }
 
-/** 0을 포함하고 끝이 깔끔한 눈금 */
-export function ticks(min: number, max: number): number[] {
-  const span = Math.max(max, 0) - Math.min(min, 0) || 10_000;
-  const raw = span / 4;
+/** 끝이 깔끔한 눈금. fit이 아니면 0을 포함한다. fit이면 이름표가 겹치지 않을 만큼만 값의 범위로 좁힌다. */
+export function ticks(min: number, max: number, fit = false): number[] {
+  const low = fit ? min : Math.min(min, 0);
+  const span = (fit ? max : Math.max(max, 0)) - low || (fit ? Math.abs(max) / 10 : 0) || 10_000;
+  const raw = fit ? Math.max(span / 3, Math.max(Math.abs(min), Math.abs(max)) / 40) : span / 4;
   const unit = 10 ** Math.floor(Math.log10(raw));
   const step = [1, 2, 2.5, 5, 10].map((m) => m * unit).find((s) => s >= raw)!;
   const out: number[] = [];
-  for (let v = Math.floor(Math.min(min, 0) / step) * step; ; v += step) {
+  for (let i = Math.floor(low / step); ; i++) {
+    const v = Math.round(i * step);
     out.push(v);
     if (v >= max && out.length > 1) return out;
   }
@@ -31,17 +33,20 @@ export function ticks(min: number, max: number): number[] {
 interface Series {
   name: string;
   color: string;
-  values: number[];
+  /** 값이 없는 칸은 undefined. 선은 값이 있는 칸만 잇는다. */
+  values: (number | undefined)[];
   /** 비교용 선은 뒤로 물러나게 그린다. */
   quiet?: boolean;
+  /** 아직 일어나지 않은 예상은 점선으로 그린다. */
+  dashed?: boolean;
 }
 
-export function Legend({ series }: { series: Pick<Series, "name" | "color">[] }) {
+export function Legend({ series }: { series: Pick<Series, "name" | "color" | "dashed">[] }) {
   return (
     <div className="flex gap-3 text-xs text-muted-foreground">
       {series.map((s) => (
         <span key={s.name} className="flex items-center gap-1.5">
-          <span aria-hidden className="size-2 rounded-full" style={{ background: s.color }} />
+          <span aria-hidden className={cn("size-2 rounded-full", s.dashed && "border-[1.5px]")} style={s.dashed ? { borderColor: s.color } : { background: s.color }} />
           {s.name}
         </span>
       ))}
@@ -55,6 +60,8 @@ interface ChartProps {
   /** 툴팁 제목. 없으면 labels를 쓴다. */
   titles?: string[];
   height?: number;
+  /** 눈금을 0부터 시작하지 않고 값의 범위에 맞춘다. 조금씩 변하는 잔액의 흐름을 볼 때 쓴다. */
+  fit?: boolean;
   summary: string;
   reference?: { value: number; name: string };
   onSelect?: (index: number) => void;
@@ -62,18 +69,33 @@ interface ChartProps {
 }
 
 export function LineChart(props: ChartProps) {
+  const id = useId();
   return (
     <Plot {...props}>
       {({ x, y, base }) =>
-        [...props.series].reverse().map((s) => {
-          if (s.values.length === 0) return null;
-          const line = s.values.map((v, i) => `${i ? "L" : "M"}${x(i)},${y(v)}`).join("");
-          const last = s.values.length - 1;
+        [...props.series].reverse().map((s, k) => {
+          const points = s.values.flatMap((v, i) => (v === undefined ? [] : [[x(i), y(v)] as const]));
+          if (points.length === 0) return null;
+          const line = points.map(([px, py], i) => `${i ? "L" : "M"}${px},${py}`).join("");
+          const [endX, endY] = points[points.length - 1];
+          const filled = !s.quiet && !s.dashed;
           return (
             <g key={s.name}>
-              {!s.quiet && <path d={`${line}L${x(last)},${base}L${x(0)},${base}Z`} fill={s.color} opacity={0.1} className="animate-fade" />}
-              <path d={line} pathLength={1} className="animate-draw" fill="none" stroke={s.color} strokeWidth={s.quiet ? 1.5 : 2} strokeLinejoin="round" strokeLinecap="round" />
-              {!s.quiet && <circle cx={x(last)} cy={y(s.values[last])} r={4} fill={s.color} stroke="var(--background)" strokeWidth={2} />}
+              {filled && (
+                <>
+                  <linearGradient id={`${id}${k}`} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stopColor={s.color} stopOpacity={0.28} />
+                    <stop offset="1" stopColor={s.color} stopOpacity={0.02} />
+                  </linearGradient>
+                  <path d={`${line}L${endX},${base}L${points[0][0]},${base}Z`} fill={`url(#${id}${k})`} className="animate-fade" />
+                </>
+              )}
+              {s.dashed ? (
+                <path d={line} className="animate-fade" fill="none" stroke={s.color} strokeWidth={1.5} strokeDasharray="2 5" strokeLinecap="round" />
+              ) : (
+                <path d={line} pathLength={1} className="animate-draw" fill="none" stroke={s.color} strokeWidth={s.quiet ? 1.5 : 2} strokeLinejoin="round" strokeLinecap="round" />
+              )}
+              {!s.quiet && <circle cx={endX} cy={endY} r={s.dashed ? 3 : 4} fill={s.dashed ? "var(--card)" : s.color} stroke={s.dashed ? s.color : "var(--card)"} strokeWidth={s.dashed ? 1.5 : 2} />}
             </g>
           );
         })
@@ -92,7 +114,7 @@ export function BarChart(props: ChartProps) {
           <g key={label + i}>
             {props.series.map((s, k) => {
               const left = x(i) - (n * w + 2 * (n - 1)) / 2 + k * (w + 2);
-              const h = Math.max(0, base - y(s.values[i]));
+              const h = Math.max(0, base - y(s.values[i] ?? 0));
               const r = Math.min(4, h, w / 2);
               return h > 0 && <path key={s.name} className="origin-bottom animate-bar [transform-box:fill-box]" fill={s.color} d={`M${left},${base}v${-(h - r)}q0,${-r} ${r},${-r}h${w - 2 * r}q${r},0 ${r},${r}v${h - r}z`} />;
             })}
@@ -110,11 +132,12 @@ interface Scale {
   slot: number;
 }
 
-function Plot({ series, labels, titles, height = 200, summary, reference, onSelect, selected, band, children }: ChartProps & { band?: boolean; children: (s: Scale) => ReactNode }) {
+function Plot({ series, labels, titles, height = 200, fit, summary, reference, onSelect, selected, band, children }: ChartProps & { band?: boolean; children: (s: Scale) => ReactNode }) {
   const [ref, width] = useWidth();
   const [hover, setHover] = useState<number | null>(null);
-  const all = [...series.flatMap((s) => s.values), reference?.value ?? 0];
-  const grid = ticks(Math.min(...all), Math.max(...all));
+  const all = series.flatMap((s) => s.values).filter((v) => v !== undefined);
+  if (reference || all.length === 0) all.push(reference?.value ?? 0);
+  const grid = ticks(Math.min(...all), Math.max(...all), fit);
   const [lo, hi] = [grid[0], grid[grid.length - 1]];
   const inner = Math.max(0, width - PAD.left - PAD.right);
   const slot = band ? inner / labels.length : inner / Math.max(1, labels.length - 1);
@@ -171,7 +194,7 @@ function Plot({ series, labels, titles, height = 200, summary, reference, onSele
               </text>
             ) : null,
           )}
-          {children({ x, y, base: y(0), slot })}
+          {children({ x, y, base: y(Math.max(0, lo)), slot })}
           {reference && (
             <g>
               <line x1={PAD.left} x2={width - PAD.right} y1={y(reference.value)} y2={y(reference.value)} stroke="var(--muted-foreground)" strokeWidth={1.5} strokeDasharray="6 4" />
@@ -196,7 +219,7 @@ function Plot({ series, labels, titles, height = 200, summary, reference, onSele
                     <span className="h-0.5 w-2.5 rounded-full" style={{ background: s.color }} />
                     {s.name}
                   </span>
-                  <span className="tabular-nums">{won(s.values[hover])}원</span>
+                  <span className="tabular-nums">{won(s.values[hover]!)}원</span>
                 </p>
               ),
           )}
@@ -214,11 +237,55 @@ function Plot({ series, labels, titles, height = 200, summary, reference, onSele
           {labels.map((label, i) => (
             <tr key={i}>
               <th>{titles?.[i] ?? label}</th>
-              {series.map((s) => <td key={s.name}>{s.values[i] === undefined ? "" : won(s.values[i])}</td>)}
+              {series.map((s) => <td key={s.name}>{s.values[i] === undefined ? "" : won(s.values[i]!)}</td>)}
             </tr>
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+export interface Share {
+  name: string;
+  amount: number;
+  color: string;
+}
+
+/** 전체에서 차지하는 몫을 보여주는 고리. 이름과 금액은 옆 목록이 맡고, 가운데에는 합계를 적는다. */
+export function Donut({ shares, summary, children, size = 148 }: { shares: Share[]; summary: string; children?: ReactNode; size?: number }) {
+  const total = shares.reduce((s, c) => s + c.amount, 0);
+  const width = 20;
+  const r = (size - width) / 2;
+  const length = 2 * Math.PI * r;
+  const gap = shares.length > 1 ? 2 : 0;
+  let start = 0;
+  return (
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <svg width={size} height={size} role="img" aria-label={summary} className="-rotate-90 animate-fade">
+        {shares.map((c) => {
+          const part = (c.amount / total) * length;
+          const offset = -start;
+          start += part;
+          return (
+            <circle key={c.name} cx={size / 2} cy={size / 2} r={r} fill="none" stroke={c.color} strokeWidth={width} strokeDasharray={`${Math.max(1, part - gap)} ${length}`} strokeDashoffset={offset}>
+              <title>{`${c.name} ${won(c.amount)}원, ${Math.round((c.amount / total) * 100)}%`}</title>
+            </circle>
+          );
+        })}
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">{children}</div>
+    </div>
+  );
+}
+
+/** 한 줄로 쌓은 몫. max를 같게 주면 여러 줄의 길이를 견줄 수 있다. */
+export function StackedBar({ shares, max, summary }: { shares: Share[]; max: number; summary: string }) {
+  return (
+    <div role="img" aria-label={summary} className="flex h-3 animate-grow gap-0.5 overflow-hidden rounded-[4px]" style={{ width: `${(shares.reduce((s, c) => s + c.amount, 0) / max) * 100}%` }}>
+      {shares.map((c) => (
+        <div key={c.name} title={`${c.name} ${won(c.amount)}원`} className="min-w-0.5" style={{ flexGrow: c.amount, flexBasis: 0, background: c.color }} />
+      ))}
     </div>
   );
 }

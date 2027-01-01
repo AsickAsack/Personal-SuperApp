@@ -9,7 +9,9 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { Account } from "@/data/ledger";
 import { cn } from "@/lib/utils";
+import { accountGroups, Balance, owedLabel } from "./AccountParts";
 import { AccountDialog, AdjustDialog } from "./AccountDialog";
+import { AssetLockMenu } from "./AssetLock";
 import { netWorth, netWorthSeries } from "./calc";
 import { LineChart } from "./charts";
 import { monthLabel, shortDate } from "./dates";
@@ -18,11 +20,6 @@ import { ACCOUNT_KINDS } from "./icons";
 import { Body, Empty, Section } from "./parts";
 import { useLedger, visibleAccounts } from "./store";
 import { newestFirst, TxRow } from "./TxList";
-
-export const accountGroups = (accounts: Account[]) =>
-  [...new Set(Object.values(ACCOUNT_KINDS).map((k) => k.group))]
-    .map((group) => ({ group, accounts: accounts.filter((a) => ACCOUNT_KINDS[a.kind].group === group) }))
-    .filter((g) => g.accounts.length > 0);
 
 export function AssetsView() {
   const { data, balances, now } = useLedger();
@@ -37,9 +34,12 @@ export function AssetsView() {
       <PageHeader
         title="자산"
         actions={
-          <Button size="sm" onClick={() => setAdding(true)}>
-            <Plus /> 자산 추가
-          </Button>
+          <div className="flex gap-1.5">
+            <AssetLockMenu />
+            <Button size="sm" onClick={() => setAdding(true)}>
+              <Plus /> 자산 추가
+            </Button>
+          </div>
         }
       />
       <Body>
@@ -70,7 +70,7 @@ export function AssetsView() {
             )}
             <div className="mt-8 flex flex-col gap-8">
               {accountGroups(visibleAccounts(data)).map(({ group, accounts }) => (
-                <Section key={group} title={group} aside={<span className="tabular-nums">{won(accounts.reduce((s, a) => s + (balances.get(a.id) ?? 0), 0))}원</span>}>
+                <Section key={group} title={group} aside={<GroupTotal accounts={accounts} />}>
                   <AccountRows accounts={accounts} />
                 </Section>
               ))}
@@ -84,6 +84,18 @@ export function AssetsView() {
         )}
       </Body>
       <Exit>{adding && <AccountDialog onClose={() => setAdding(false)} />}</Exit>
+    </>
+  );
+}
+
+function GroupTotal({ accounts }: { accounts: Account[] }) {
+  const { balances } = useLedger();
+  // 체크카드는 연결 계좌에서 빠지므로 셀 금액이 없다.
+  const own = accounts.filter((a) => a.kind !== "debit");
+  if (own.length === 0) return null;
+  return (
+    <>
+      <Balance account={own[0]} value={own.reduce((s, a) => s + (balances.get(a.id) ?? 0), 0)} label />원
     </>
   );
 }
@@ -106,7 +118,7 @@ function AccountRows({ accounts }: { accounts: Account[] }) {
                 </span>
               </span>
               <span className="tabular-nums">
-                {a.kind === "debit" ? <span className="text-xs text-muted-foreground">{all.get(a.payAccountId ?? "")?.name}에서 출금</span> : won(balances.get(a.id) ?? 0)}
+                {a.kind === "debit" ? <span className="text-xs text-muted-foreground">{all.get(a.payAccountId ?? "")?.name}에서 출금</span> : <Balance account={a} value={balances.get(a.id) ?? 0} label />}
               </span>
             </button>
           </li>
@@ -170,18 +182,19 @@ export function AccountView({ account }: { account: Account }) {
   const scroller = useRef<HTMLDivElement>(null);
   const rows = useVirtualizer({ count: txs.length, getScrollElement: () => scroller.current, estimateSize: () => 38, getItemKey: (i) => txs[i].id, overscan: 12 });
   const { label } = ACCOUNT_KINDS[account.kind];
+  const balance = balances.get(account.id) ?? 0;
   return (
     <>
       <PageHeader title={account.name} actions={<AccountMenu account={account} />} />
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-5xl px-4 pt-4 pb-16 @3xl/main:px-8">
-          <p className="text-sm text-muted-foreground">{label}</p>
+          <p className="text-sm text-muted-foreground">{owedLabel(account.kind) ? `${label}, ${balance > 0 ? "더 낸 돈" : owedLabel(account.kind)}` : label}</p>
           <p className="mt-1 text-3xl font-semibold tracking-tight">
-            {won(balances.get(account.id) ?? 0)}
+            <Balance account={account} value={balance} />
             <span className="ml-1 text-lg font-medium">원</span>
           </p>
           <p className="mt-1.5 text-sm text-muted-foreground">
-            {shortDate(account.openedOn)}에 {won(account.openingBalance)}원으로 시작{account.memo && `. ${account.memo}`}
+            {shortDate(account.openedOn)}에 <Balance account={account} value={account.openingBalance} />원으로 시작{account.memo && `. ${account.memo}`}
           </p>
           <Section title={`내역 ${won(txs.length)}건`} aside={<Button variant="outline" size="sm" onClick={() => editTx({ accountId: account.id })}><Plus /> 내역 추가</Button>} className="mt-8">
             {txs.length === 0 && <Empty>아직 내역이 없습니다.</Empty>}
