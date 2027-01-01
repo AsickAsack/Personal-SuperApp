@@ -299,7 +299,10 @@ jobs:
   # 시험을 통과한 설치 파일을 초안 릴리스에 올린다. 초안은 저장소 권한이 있는 사람만 본다.
   draft:
     needs: [desktop, old, android, windows-test, macos-test, android-test]
-    if: always() && inputs.platform == 'all' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    # 러너를 배정받지 못한 작업은 failure도 cancelled도 아닐 수 있어서, 시험은 success인지 직접 본다.
+    if: >-
+      always() && inputs.platform == 'all' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      needs.windows-test.result == 'success' && needs.macos-test.result == 'success' && needs.android-test.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write
