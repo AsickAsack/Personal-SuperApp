@@ -102,10 +102,15 @@ const steps = {
     await press("첫 맛집 기록하기");
     await sleep(1000);
     await press("지도에 핀 찍기");
-    await sleep(12000);
+    const read = () => jxa('const texts = []; for (const e of walk(app)) { const text = label(e); if (text) texts.push(text); } texts.join(" | ");');
+    await sleep(15000);
+    // 지도는 창의 맨 아래에 있어 보이게 올린다.
+    jxa('for (const e of walk(app)) if (label(e) === "가게가 있는 곳을 누르세요.") { try { e.actions.byName("AXScrollToVisible").perform(); } catch {} break; }');
+    await sleep(5000);
     shot("4-지도");
-    const texts = jxa('const texts = []; for (const e of walk(app)) if (role(e) === "AXStaticText") texts.push(label(e)); texts.join(" | ");');
-    assert.ok(texts.includes("가게가 있는 곳을 누르세요."), texts);
+    const texts = read();
+    // 출처 표시는 지도 정보를 실제로 받아야 나온다.
+    assert.ok(texts.includes("OpenStreetMap"), texts);
     assert.ok(!/지도를 (받지|그릴)/.test(texts), texts);
     // 앱은 마지막에 보던 화면을 기억한다. 다음 시험이 메모에서 시작하게 돌려 둔다.
     await press("취소");
