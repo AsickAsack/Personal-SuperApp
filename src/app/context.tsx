@@ -1,9 +1,13 @@
 import { createContext, use } from "react";
 import type { Repositories } from "@/data";
+import type { Appearance } from "./theme/useAppearance";
 
 export interface AppContextValue {
   repos: Repositories;
+  /** 지금 화면의 밝기 */
   theme: "light" | "dark";
+  /** 밝기와 캐릭터 테마의 설정 */
+  appearance: Appearance;
   sidebarOpen: boolean;
   toggleSidebar: () => void;
   /** 사이드바에서 기능별 메뉴가 들어갈 자리 (SidebarPanel이 쓴다) */

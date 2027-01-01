@@ -1,21 +1,15 @@
-import { Moon, PanelLeftClose, Sun, SunMoon } from "lucide-react";
+import { Palette, PanelLeftClose } from "lucide-react";
 import { useEffect, useState, type ComponentProps, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Hint } from "@/components/ui/tooltip";
-import type { ThemeSetting } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { useApp } from "./context";
 import { FEATURES } from "./features";
 import { hrefFor, useRoute } from "./router";
 import { shortcut } from "./shortcut";
-
-const THEMES = [
-  { id: "system", label: "시스템 테마", icon: SunMoon },
-  { id: "light", label: "라이트", icon: Sun },
-  { id: "dark", label: "다크", icon: Moon },
-] as const;
+import { Character, Companion } from "./theme/Character";
+import { ThemeDialog } from "./theme/ThemeDialog";
 
 const WIDTH = "sidebar-width";
 const clampWidth = (w: number) => Math.min(420, Math.max(208, w));
@@ -43,12 +37,12 @@ export function SidebarPanel({ children }: { children: ReactNode }) {
   return panelSlot && createPortal(children, panelSlot);
 }
 
-export function Sidebar(props: { top?: ReactNode; setting: ThemeSetting; setSetting: (s: ThemeSetting) => void; onPanelSlot: (el: HTMLElement | null) => void }) {
+export function Sidebar(props: { top?: ReactNode; onPanelSlot: (el: HTMLElement | null) => void }) {
   const { sidebarOpen, toggleSidebar } = useApp();
   const { feature } = useRoute();
   const [width, setWidth] = useState(() => clampWidth(Number(localStorage.getItem(WIDTH)) || 256));
   useEffect(() => localStorage.setItem(WIDTH, String(width)), [width]);
-  const Theme = THEMES.find((t) => t.id === props.setting)!;
+  const [themeOpen, setThemeOpen] = useState(false);
 
   const resize = (e: PointerEvent<HTMLDivElement>) => {
     if (e.currentTarget.hasPointerCapture(e.pointerId)) setWidth(clampWidth(e.clientX));
@@ -61,12 +55,15 @@ export function Sidebar(props: { top?: ReactNode; setting: ThemeSetting; setSett
         aria-label="사이드바"
         style={{ width }}
         className={cn(
-          "relative flex shrink-0 flex-col border-r border-sidebar-border bg-sidebar max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:shadow-xl",
+          "theme-pattern relative flex shrink-0 flex-col border-r border-sidebar-border bg-sidebar max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:shadow-xl",
           !sidebarOpen && "hidden",
         )}
       >
         <div className="flex h-12 shrink-0 items-center justify-between pr-2 pl-4">
-          <span className="text-sm font-semibold text-sidebar-accent-foreground">SuperApp</span>
+          <span className="flex items-center gap-1.5 text-sm font-semibold text-sidebar-accent-foreground">
+            <Character className="-ml-1 size-7" />
+            SuperApp
+          </span>
           <Hint label="사이드바 접기" shortcut={shortcut("\\")}>
             <Button variant="ghost" size="icon-sm" aria-label="사이드바 접기" className="text-muted-foreground hover:bg-sidebar-accent" onClick={toggleSidebar}>
               <PanelLeftClose />
@@ -86,24 +83,12 @@ export function Sidebar(props: { top?: ReactNode; setting: ThemeSetting; setSett
         </div>
         <div className="mx-4 mt-3 h-px shrink-0 bg-sidebar-border" />
         <div ref={props.onPanelSlot} className="flex min-h-0 flex-1 flex-col overflow-hidden px-2 pt-2" />
+        <Companion feature={feature} />
         <div className="shrink-0 p-2">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <SidebarItem className="text-muted-foreground">
-                <Theme.icon />
-                {Theme.label}
-              </SidebarItem>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent side="top">
-              <DropdownMenuRadioGroup value={props.setting} onValueChange={(v) => props.setSetting(v as ThemeSetting)}>
-                {THEMES.map(({ id, label, icon: Icon }) => (
-                  <DropdownMenuRadioItem key={id} value={id}>
-                    <Icon /> {label}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <SidebarItem className="text-muted-foreground" onClick={() => setThemeOpen(true)}>
+            <Palette /> 테마
+          </SidebarItem>
+          <ThemeDialog open={themeOpen} onOpenChange={setThemeOpen} />
         </div>
         <div
           aria-hidden

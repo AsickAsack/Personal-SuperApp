@@ -1,0 +1,123 @@
+/*
+ * 캐릭터 테마의 색. 테마마다 색을 따로 적지 않고 --theme-hue 하나로 모두 계산한다.
+ * 분류 색(--tag-*)과 증감 색은 뜻이 있으므로 테마와 상관없이 그대로 둔다.
+ */
+:root[data-character] {
+  --radius: 0.75rem;
+  --background: oklch(0.993 0.005 var(--theme-hue));
+  --foreground: oklch(0.29 0.03 var(--theme-hue));
+  --card: var(--background);
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.997 0.003 var(--theme-hue));
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.52 0.12 var(--theme-hue));
+  --primary-foreground: oklch(0.99 0.005 var(--theme-hue));
+  --secondary: oklch(0.95 0.022 var(--theme-hue));
+  --secondary-foreground: oklch(0.34 0.04 var(--theme-hue));
+  --muted: oklch(0.962 0.016 var(--theme-hue));
+  --muted-foreground: oklch(0.5 0.035 var(--theme-hue));
+  --accent: oklch(0.946 0.028 var(--theme-hue));
+  --accent-foreground: var(--foreground);
+  --border: oklch(0.905 0.024 var(--theme-hue));
+  --input: oklch(0.86 0.035 var(--theme-hue));
+  --ring: oklch(0.64 0.11 var(--theme-hue));
+  --sidebar: oklch(0.953 0.03 var(--theme-hue));
+  --sidebar-foreground: oklch(0.39 0.045 var(--theme-hue));
+  --sidebar-accent: oklch(0.895 0.056 var(--theme-hue));
+  --sidebar-accent-foreground: oklch(0.29 0.05 var(--theme-hue));
+  --sidebar-border: oklch(0.885 0.04 var(--theme-hue));
+}
+:root.dark[data-character] {
+  --background: oklch(0.215 0.016 var(--theme-hue));
+  --foreground: oklch(0.92 0.012 var(--theme-hue));
+  --card: oklch(0.245 0.019 var(--theme-hue));
+  --popover: oklch(0.26 0.021 var(--theme-hue));
+  --primary: oklch(0.79 0.1 var(--theme-hue));
+  --primary-foreground: oklch(0.22 0.04 var(--theme-hue));
+  --secondary: oklch(0.3 0.026 var(--theme-hue));
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.285 0.023 var(--theme-hue));
+  --muted-foreground: oklch(0.71 0.028 var(--theme-hue));
+  --accent: oklch(0.325 0.032 var(--theme-hue));
+  --border: oklch(0.9 0.06 var(--theme-hue) / 12%);
+  --input: oklch(0.9 0.06 var(--theme-hue) / 19%);
+  --ring: oklch(0.64 0.09 var(--theme-hue));
+  --sidebar: oklch(0.185 0.021 var(--theme-hue));
+  --sidebar-foreground: oklch(0.82 0.025 var(--theme-hue));
+  --sidebar-accent: oklch(0.31 0.045 var(--theme-hue));
+  --sidebar-accent-foreground: oklch(0.95 0.015 var(--theme-hue));
+  --sidebar-border: oklch(0.9 0.06 var(--theme-hue) / 10%);
+}
+
+/* 사이드바와 화면 맨 위에 까는 옅은 무늬. 글자 뒤에 있고 누를 수 없다. */
+[data-character] .theme-pattern {
+  isolation: isolate;
+}
+[data-character] .theme-pattern::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--primary);
+  mask: var(--theme-motif) 0 0 / 48px 48px;
+  opacity: 0.055;
+}
+[data-character] header.theme-pattern {
+  background: color-mix(in oklch, var(--sidebar) 55%, var(--background));
+}
+
+@keyframes character-hop {
+  30% {
+    transform: translateY(-14px) rotate(-5deg);
+  }
+  60% {
+    transform: translateY(0) scale(1.06, 0.92);
+  }
+}
+.character-hop {
+  animation: character-hop 0.5s ease-out;
+  transform-origin: bottom;
+}
+@keyframes character-blink {
+  0%,
+  95%,
+  100% {
+    transform: scaleY(1);
+  }
+  97.5% {
+    transform: scaleY(0.1);
+  }
+}
+.character-eyes {
+  animation: character-blink 5s infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* 고르는 화면 */
+.theme-swatch {
+  background: oklch(0.925 0.05 var(--swatch-hue));
+}
+.dark .theme-swatch {
+  background: oklch(0.36 0.055 var(--swatch-hue));
+}
+.theme-hue-slider {
+  appearance: none;
+  height: 0.75rem;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right in oklch longer hue,
+    oklch(0.75 0.12 0),
+    oklch(0.75 0.12 359)
+  );
+}
+.theme-hue-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 3px solid white;
+  border-radius: 999px;
+  background: var(--primary);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+}

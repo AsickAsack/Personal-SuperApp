@@ -10,7 +10,7 @@ import { shortcut } from "./shortcut";
 export function PageHeader({ title, children, actions, className, sidebarButton = true }: { sidebarButton?: boolean; title?: ReactNode; children?: ReactNode; actions?: ReactNode; className?: string }) {
   const { sidebarOpen, toggleSidebar } = useApp();
   return (
-    <header className={cn("flex h-12 shrink-0 items-center gap-1 px-3", className)}>
+    <header className={cn("theme-pattern relative flex h-12 shrink-0 items-center gap-1 px-3", className)}>
       {sidebarButton && <Hint label="사이드바 열기" shortcut={shortcut("\\")}>
         <Button variant="ghost" size="icon-sm" aria-label="사이드바 열기" className={cn("text-muted-foreground", sidebarOpen && "md:hidden")} onClick={toggleSidebar}>
           <PanelLeft />
