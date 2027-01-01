@@ -1,7 +1,8 @@
-import { CopyPlus, CornerUpRight, FilePlus2, FolderPlus, KeyRound, Lock, LockOpen, Star, StarOff, Trash2, type LucideIcon } from "lucide-react";
+import { ArrowRightLeft, CopyPlus, CornerUpRight, FilePlus2, FolderPlus, KeyRound, Lock, LockOpen, Star, StarOff, Trash2, type LucideIcon } from "lucide-react";
 import { createContext, use, useCallback, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { useRepos } from "@/app/context";
+import { MoveToSpace, useCanMoveSpace } from "@/app/MoveToSpace";
 import { navigate, openNote, useRoute } from "@/app/router";
 import { canContain, type NoteKind, type NoteSummary } from "@/data/notes";
 import { NewGroupDialog } from "./NewGroupDialog";
@@ -35,7 +36,9 @@ export const useNoteActions = () => use(Context)!;
 export function NoteActionsProvider({ tree, onCreated, children }: { tree?: NoteTree; onCreated?: (note: NoteSummary) => void; children: ReactNode }) {
   const { notes } = useRepos();
   const [currentId] = useRoute().params;
+  const canMoveSpace = useCanMoveSpace();
   const [moving, setMoving] = useState<NoteSummary>();
+  const [movingSpace, setMovingSpace] = useState<NoteSummary>();
   const [grouping, setGrouping] = useState(false);
   const [protecting, setProtecting] = useState<NoteSummary>();
 
@@ -46,6 +49,14 @@ export function NoteActionsProvider({ tree, onCreated, children }: { tree?: Note
       openNote(note.id);
     },
     [notes, onCreated],
+  );
+
+  /** 보고 있던 페이지나 그 상위가 사라지기 전에 메모 첫 화면으로 간다. */
+  const leave = useCallback(
+    (note: NoteSummary) => {
+      if (currentId && (currentId === note.id || tree?.ancestors(currentId).some((a) => a.id === note.id))) navigate("notes");
+    },
+    [currentId, tree],
   );
 
   const actionsFor = useCallback(
@@ -76,11 +87,11 @@ export function NoteActionsProvider({ tree, onCreated, children }: { tree?: Note
           { id: "move", label: "옮기기", icon: CornerUpRight, run: () => setMoving(note) },
         );
       }
+      if (canMoveSpace) actions.push({ id: "space", label: "다른 공간으로 옮기기", icon: ArrowRightLeft, run: () => setMovingSpace(note) });
       actions.push({
         id: "trash", label: "휴지통으로", icon: Trash2, destructive: true, separated: true,
         run: async () => {
-          // 보고 있던 페이지나 그 상위를 지우면 메모 첫 화면으로 간다.
-          if (currentId && (currentId === note.id || tree?.ancestors(currentId).some((a) => a.id === note.id))) navigate("notes");
+          leave(note);
           await notes.trash(note.id);
           toast(`“${noteTitle(note)}”을(를) 휴지통으로 옮겼습니다.`, {
             action: { label: "되돌리기", onClick: () => void notes.restore(note.id) },
@@ -89,7 +100,7 @@ export function NoteActionsProvider({ tree, onCreated, children }: { tree?: Note
       });
       return actions;
     },
-    [notes, createNote, currentId, tree],
+    [notes, createNote, leave, canMoveSpace],
   );
 
   const exclude = useCallback(
@@ -111,6 +122,16 @@ export function NoteActionsProvider({ tree, onCreated, children }: { tree?: Note
         containers
         exclude={exclude}
         onPick={(parentId) => moving && void notes.move(moving.id, parentId)}
+      />
+      <MoveToSpace
+        name={movingSpace && noteTitle(movingSpace)}
+        description="안에 있는 것까지 모두 함께 옮깁니다. 이 공간에 남는 메모나 프로젝트와의 연결은 보이지 않게 됩니다."
+        onMove={async (spaceId) => {
+          if (!movingSpace) return;
+          leave(movingSpace);
+          await notes.moveToSpace(movingSpace.id, spaceId);
+        }}
+        onClose={() => setMovingSpace(undefined)}
       />
       <NewGroupDialog open={grouping} onOpenChange={setGrouping} onCreate={(title, cover) => void notes.create({ kind: "group", title, cover }).then((g) => openNote(g.id))} />
       <PasswordDialog group={protecting} onClose={() => setProtecting(undefined)} />

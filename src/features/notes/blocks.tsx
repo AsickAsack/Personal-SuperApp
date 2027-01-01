@@ -38,7 +38,7 @@ const createPageBlock = createReactBlockSpec(
         >
           <NoteIcon icon={icon} className="size-5 text-lg" />
           <span className={cn("truncate font-medium underline decoration-border underline-offset-4", gone && "text-muted-foreground line-through")}>{title}</span>
-          {gone && <span className="shrink-0 text-xs text-muted-foreground">휴지통에 있거나 지워짐</span>}
+          {gone && <span className="shrink-0 text-xs text-muted-foreground">지워졌거나 이 공간에 없음</span>}
         </button>
       );
     },

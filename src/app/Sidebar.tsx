@@ -8,6 +8,7 @@ import { useApp } from "./context";
 import { FEATURES } from "./features";
 import { hrefFor, useRoute } from "./router";
 import { shortcut } from "./shortcut";
+import { SpaceSwitcher } from "./SpaceSwitcher";
 import { Character, Companion } from "./theme/Character";
 import { ThemeDialog } from "./theme/ThemeDialog";
 
@@ -61,11 +62,9 @@ export function Sidebar(props: { top?: ReactNode; onPanelSlot: (el: HTMLElement 
           !sidebarOpen && "invisible",
         )}
       >
-        <div className="flex h-12 shrink-0 items-center justify-between pr-2 pl-4">
-          <span className="flex items-center gap-1.5 text-sm font-semibold text-sidebar-accent-foreground">
-            <Character className="-ml-1 size-7" />
-            SuperApp
-          </span>
+        <div className="flex h-12 shrink-0 items-center gap-1 px-2">
+          <SpaceSwitcher />
+          <Character className="size-7" />
           <Hint label="사이드바 접기" shortcut={shortcut("\\")}>
             <Button variant="ghost" size="icon-sm" aria-label="사이드바 접기" className="text-muted-foreground hover:bg-sidebar-accent" onClick={toggleSidebar}>
               <PanelLeftClose />

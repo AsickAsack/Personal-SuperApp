@@ -1,7 +1,8 @@
-import { Archive, ArchiveRestore, ChartNoAxesGantt, FileText, MoreHorizontal, SquareKanban, Table2, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowRightLeft, ChartNoAxesGantt, FileText, MoreHorizontal, SquareKanban, Table2, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
 import { useRepos } from "@/app/context";
+import { MoveToSpace, useCanMoveSpace } from "@/app/MoveToSpace";
 import { navigate, replaceRoute } from "@/app/router";
 import { Exit, Slide } from "@/components/motion";
 import { Button } from "@/components/ui/button";
@@ -37,6 +38,8 @@ export function ProjectView({ id, params }: { id: string; params: string[] }) {
   const [filter, setFilter] = useState(NO_FILTER);
   const [labels, setLabels] = useState<string>();
   const [deleting, setDeleting] = useState(false);
+  const canMoveSpace = useCanMoveSpace();
+  const [moving, setMoving] = useState(false);
   const view: View = VIEWS.find((v) => v.id === (params[0] ?? localStorage.getItem(LAST_VIEW)))?.id ?? "table";
   const openId = params[1];
 
@@ -51,7 +54,7 @@ export function ProjectView({ id, params }: { id: string; params: string[] }) {
     return (
       <>
         <PageHeader title="프로젝트" />
-        <p className="px-6 py-4 text-sm text-muted-foreground">이 프로젝트는 삭제되었습니다.</p>
+        <p className="px-6 py-4 text-sm text-muted-foreground">이 프로젝트는 삭제되었거나 이 공간에 없습니다.</p>
       </>
     );
   }
@@ -82,6 +85,11 @@ export function ProjectView({ id, params }: { id: string; params: string[] }) {
                 {project.archived ? <ArchiveRestore /> : <Archive />}
                 {project.archived ? "보관에서 꺼내기" : "보관하기"}
               </DropdownMenuItem>
+              {canMoveSpace && (
+                <DropdownMenuItem onSelect={() => setMoving(true)}>
+                  <ArrowRightLeft /> 다른 공간으로 옮기기
+                </DropdownMenuItem>
+              )}
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(true)}>
                 <Trash2 /> 프로젝트 삭제
@@ -130,6 +138,15 @@ export function ProjectView({ id, params }: { id: string; params: string[] }) {
       </div>
 
       <Exit>{labels && <LabelEditor data={data} actions={actions} target={labels} onClose={() => setLabels(undefined)} />}</Exit>
+      <MoveToSpace
+        name={moving ? project.name || "이름 없음" : undefined}
+        description="작업까지 모두 함께 옮깁니다. 연결한 메모는 이 공간에 남고, 메모도 같은 공간으로 옮기면 연결이 다시 보입니다."
+        onMove={async (spaceId) => {
+          replaceRoute("projects");
+          await repo.moveToSpace(id, spaceId);
+        }}
+        onClose={() => setMoving(false)}
+      />
       <Dialog open={deleting} onOpenChange={setDeleting}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>

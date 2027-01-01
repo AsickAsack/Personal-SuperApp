@@ -1,16 +1,16 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
-import { openRepositories } from "./data";
+import { openStorage } from "./data";
 import "./index.css";
 
 const root = createRoot(document.getElementById("root")!);
 
-openRepositories().then(
-  (repos) =>
+openStorage().then(
+  (storage) =>
     root.render(
       <StrictMode>
-        <App repos={repos} />
+        <App storage={storage} />
       </StrictMode>,
     ),
   (error) =>

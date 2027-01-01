@@ -15,6 +15,8 @@ export interface Feature {
   Page: ComponentType;
   /** 전체 검색에 결과를 넣는다. */
   search?: SearchProvider;
+  /** 공간과 상관없이 하나뿐인 기능. 검색 결과는 기본 공간이나 그 기능을 보고 있을 때만 나온다. */
+  shared?: boolean;
 }
 
 const NotesPage = lazy(() => import("@/features/notes/NotesPage").then((m) => ({ default: m.NotesPage })));
@@ -26,5 +28,5 @@ export const FEATURES: Feature[] = [
   { id: "notes", label: "메모", icon: NotebookPen, Page: NotesPage, search: searchNotes },
   { id: "calendar", label: "캘린더", icon: CalendarDays, Page: CalendarPage, search: searchEvents },
   { id: "projects", label: "프로젝트", icon: KanbanSquare, Page: ProjectsPage, search: searchProjects },
-  { id: "ledger", label: "가계부", icon: WalletCards, Page: LedgerPage, search: searchLedger },
+  { id: "ledger", label: "가계부", icon: WalletCards, Page: LedgerPage, search: searchLedger, shared: true },
 ];
