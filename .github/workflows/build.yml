@@ -77,7 +77,7 @@ jobs:
           $policy = "HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
           New-Item -Path $policy -Force | Out-Null
           New-ItemProperty -Path $policy -Name superapp.exe -Value "--remote-debugging-port=9222" -PropertyType String -Force | Out-Null
-          Start-Process (Get-Item installer/*.exe).FullName -ArgumentList "/S" -Wait
+          Start-Process (Get-ChildItem installer -Recurse -Filter *.exe).FullName -ArgumentList "/S" -Wait
           New-Item -ItemType Directory -Force shots | Out-Null
           node e2e/windows.mjs "$env:LOCALAPPDATA\SuperApp\superapp.exe" shots
       - if: always()
@@ -113,7 +113,7 @@ jobs:
           tag="v$(jq -r .version package.json)"
           (cd shots && zip -q -r ../windows-test-shots.zip .)
           gh release view "$tag" > /dev/null 2>&1 || gh release create "$tag" --draft --target "$GITHUB_SHA" --title "SuperApp $tag" --notes "윈도우 설치 파일"
-          gh release upload "$tag" installer/*.exe windows-test-shots.zip --clobber
+          gh release upload "$tag" installer/nsis/*.exe windows-test-shots.zip --clobber
 
   android:
     if: inputs.platform == 'android' || inputs.platform == 'all'
