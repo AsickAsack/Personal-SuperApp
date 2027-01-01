@@ -10,17 +10,20 @@ export function beforeClose(task: () => Promise<unknown>) {
   return () => void tasks.delete(task);
 }
 
+/** 쓰던 내용을 모두 저장한다. 창을 닫거나 업데이트로 앱이 꺼지기 전에 부른다. */
+export async function finishWork(repos: Repositories) {
+  // 입력 칸은 벗어날 때 저장한다.
+  (document.activeElement as HTMLElement | null)?.blur();
+  await Promise.allSettled([...tasks].map((task) => task()));
+  await repos.settled();
+}
+
 /** 창을 닫을 때 쓰던 내용을 모두 저장한 뒤 닫는다. */
 export function useSafeClose(repos: Repositories) {
   useEffect(() => {
     if (!isTauri()) return;
     const listening = import("@tauri-apps/api/window").then(({ getCurrentWindow }) =>
-      getCurrentWindow().onCloseRequested(async () => {
-        // 입력 칸은 벗어날 때 저장한다.
-        (document.activeElement as HTMLElement | null)?.blur();
-        await Promise.allSettled([...tasks].map((task) => task()));
-        await repos.settled();
-      }),
+      getCurrentWindow().onCloseRequested(() => finishWork(repos)),
     );
     return () => void listening.then((stop) => stop());
   }, [repos]);

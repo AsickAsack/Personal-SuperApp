@@ -16,7 +16,16 @@ pnpm test           # 단위 시험
 pnpm tauri build --bundles dmg                       # 맥
 pnpm tauri android build --apk --target aarch64      # 안드로이드
 ```
-윈도우는 GitHub의 Actions > build > Run workflow에서 만든다. 만든 설치 파일로 설치해 `e2e/windows.mjs`로 실제 앱까지 시험한다.
+윈도우는 GitHub의 Actions > build > Run workflow에서 만든다. 만든 설치 파일로 설치해 `e2e/windows.mjs`로 실제 앱까지 시험하고, 통과하면 초안 릴리스에 올린다.
+
+### 새 버전 내기
+앱은 공개된 최신 릴리스의 `latest.json`을 보고 새 버전을 찾고, `tauri.conf.json`에 든 공개 키로 서명을 확인한 뒤에만 설치한다.
+1. `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`의 버전을 올리고 `CHANGELOG.md`에 바뀐 점을 적는다.
+2. Actions의 build를 실행한다. 지난 릴리스 위에 덮어 설치하기와 앱 안 업데이트까지 시험한다.
+3. `scripts/publish.sh <서명 키 폴더> <소유자/저장소>`로 서명하고 공개한다.
+
+- 서명 키를 잃으면 이미 설치된 앱은 더 이상 업데이트를 받지 못한다. 저장소에는 넣지 않는다.
+- 앱 이름(`productName`)을 바꿀 때는 `src-tauri/windows/hooks.nsh`에 예전 이름을 더한다. `identifier`, `mainBinaryName`, `superapp.db`는 바꾸지 않는다. 데이터와 예전 설치를 이 값으로 찾는다.
 
 안드로이드 서명 정보는 `src-tauri/gen/android/keystore.properties`(커밋하지 않음)에 둔다. 서명 키가 바뀌면 앱을 지우고 다시 깔아야 하고, 그때 폰의 데이터도 지워진다.
 

@@ -10,6 +10,7 @@ import { hrefFor, useRoute } from "./router";
 import { shortcut } from "./shortcut";
 import { Character, Companion } from "./theme/Character";
 import { ThemeDialog } from "./theme/ThemeDialog";
+import { UpdateItem } from "./update/UpdateItem";
 
 const WIDTH = "sidebar-width";
 const clampWidth = (w: number) => Math.min(420, Math.max(208, w));
@@ -88,6 +89,7 @@ export function Sidebar(props: { top?: ReactNode; onPanelSlot: (el: HTMLElement 
           <SidebarItem className="text-muted-foreground" onClick={() => setThemeOpen(true)}>
             <Palette /> 테마
           </SidebarItem>
+          <UpdateItem />
           <ThemeDialog open={themeOpen} onOpenChange={setThemeOpen} />
         </div>
         <div

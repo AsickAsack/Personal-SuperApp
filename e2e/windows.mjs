@@ -1,24 +1,40 @@
 // 설치한 윈도우 앱을 실제로 켜서 시험한다. build 워크플로가 설치 파일을 만든 뒤 돌린다.
-// 실행: node e2e/windows.mjs <superapp.exe 경로> <스크린샷 폴더> [fresh|seed|upgraded]
+// 실행: node e2e/windows.mjs <스크린샷 폴더> [fresh|seed|upgraded|update]
 // fresh: 빈 저장소에서 모든 기능. seed: 예전 버전으로 데이터를 적어 둔다. upgraded: 덮어 설치한 뒤 그 데이터가 그대로인지 본다.
+// update: 옛 버전에서 앱 안 업데이트를 누른다. 받을 파일은 update 폴더에 둔다.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { chromium } from "playwright-core";
 
-const [exe, shots, mode = "fresh"] = process.argv.slice(2);
+const [shots, mode = "fresh"] = process.argv.slice(2);
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const powershell = (script) => execFileSync("powershell", ["-NoProfile", "-Command", script], { encoding: "utf8" }).trim();
+/** 설치된 앱들. 이름이 바뀌어도 실행 파일 이름으로 찾는다. */
+const installed = () =>
+  powershell(
+    "[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' | Where-Object MainBinaryName -eq 'superapp.exe' | ForEach-Object { $_.DisplayName + '|' + $_.InstallLocation }",
+  )
+    .split(/\r?\n/)
+    .map((line) => line.split("|"))
+    .map(([name, folder]) => ({ name, folder: folder.replaceAll('"', "") }));
+const pid = () => Number(powershell("(Get-Process superapp -ErrorAction SilentlyContinue | Select-Object -First 1).Id"));
 const running = () => Number(powershell("@(Get-Process superapp -ErrorAction SilentlyContinue).Count"));
 const errors = [];
 let browser;
 let page;
 
 const start = () =>
-  spawn(exe, { detached: true, stdio: "ignore", env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=9222" } }).unref();
+  spawn(`${installed()[0].folder}\\superapp.exe`, { detached: true, stdio: "ignore", env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=9222" } }).unref();
 
 async function launch() {
   start();
+  await connect();
+}
+/** 켜진 앱에 붙어 첫 화면을 기다린다. */
+async function connect() {
   for (let i = 0; ; i++) {
     try {
       browser = await chromium.connectOverCDP("http://127.0.0.1:9222");
@@ -248,6 +264,38 @@ const steps = {
     await page.getByRole("main").getByText("965,000").first().waitFor();
     await page.getByRole("main").getByText("이마트").first().waitFor();
   },
+  async "앱 안에서 새 버전으로 업데이트한다"() {
+    const { version, notes } = JSON.parse(readFileSync("update/latest.json", "utf8"));
+    const server = createServer((req, res) => {
+      const body = readFileSync(`update${req.url}`);
+      res.writeHead(200, { "content-length": body.length }).end(body);
+    }).listen(8787, "127.0.0.1");
+    await go("#/notes");
+    await page.getByRole("main").getByRole("button", { name: "새 페이지" }).click();
+    await title().fill("업데이트 전에 쓴 글");
+    await button(`새 버전 ${version}`).click({ timeout: 30000 });
+    await page.getByText(notes).waitFor();
+    await shot("9-업데이트");
+    await page.keyboard.press("Escape");
+    // 저장되기 전에 업데이트해도 마지막 글자까지 남아야 한다.
+    await title().fill("업데이트 직전까지 쓴 글");
+    await button(`새 버전 ${version}`).click();
+    const old = pid();
+    await button("업데이트하고 다시 켜기").click();
+    for (let i = 0, now = old; !now || now === old; i++) {
+      assert.ok(i < 120, "새 앱이 켜지지 않는다");
+      await sleep(500);
+      now = pid();
+    }
+    await connect();
+    await button(`버전 ${version}`).waitFor();
+    await go("#/notes");
+    await page.getByRole("complementary").getByRole("button", { name: "업데이트 직전까지 쓴 글", exact: true }).waitFor();
+    assert.equal(installed().length, 1, `설치가 둘로 나뉘었다: ${JSON.stringify(installed())}`);
+    await shot("10-업데이트한 뒤");
+    server.closeAllConnections();
+    server.close();
+  },
   async "창을 닫는다"() {
     await close();
   },
@@ -264,8 +312,9 @@ const pick = (...starts) =>
     return name;
   });
 const plans = {
-  fresh: names.filter((name) => !name.startsWith("덮어 설치")),
+  fresh: names.filter((name) => !/^(덮어 설치|앱 안에서 새 버전)/.test(name)),
   seed: pick("앱이 켜지고", "메모: 한글", "캘린더", "프로젝트", "가계부", "창을 닫는다"),
+  update: pick("앱이 켜지고", "앱 안에서 새 버전", "콘솔 오류", "창을 닫는다"),
   upgraded: pick("앱이 켜지고", "덮어 설치", "전체 검색", "콘솔 오류", "창을 닫는다"),
 };
 
