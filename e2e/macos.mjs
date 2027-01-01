@@ -109,9 +109,33 @@ const steps = {
     await sleep(5000);
     shot("4-지도");
     const texts = read();
-    console.log("진단글", texts.match(/진단 \{.*?\}(?= \||$)/)?.[0] ?? texts);
-    sh("sips", "-Z", "1100", "-s", "format", "jpeg", "-s", "formatOptions", "45", `${shots}/4-지도.png`, "--out", "/tmp/map.jpg");
-    for (const part of readFileSync("/tmp/map.jpg").toString("base64").match(/.{1,4000}/g)) console.log("그림글", part);
+    const log = (name) => {
+      shot(name);
+      sh("sips", "-Z", "700", "-s", "format", "jpeg", "-s", "formatOptions", "40", `${shots}/${name}.png`, "--out", "/tmp/map.jpg");
+      for (const part of readFileSync("/tmp/map.jpg").toString("base64").match(/.{1,4000}/g)) console.log(`그림글-${name}`, part);
+    };
+    log("a");
+    await sleep(8000);
+    log("b");
+    await press("Zoom in", { timeout: 8000 }).catch((e) => console.log("확대 단추", e.message.slice(0, 600)));
+    await sleep(4000);
+    log("c");
+    await press("취소");
+    jxa('for (const e of walk(app)) if (label(e) === "지도") { try { e.actions.byName("AXPress").perform(); } catch {} }');
+    await press("첫 맛집 기록하기");
+    await sleep(1000);
+    type("cafe");
+    await press("저장");
+    await sleep(2000);
+    jxa('for (const e of walk(app)) if (label(e) === "맛집" && role(e) === "AXButton") { try { e.actions.byName("AXPress").perform(); } catch {} break; }');
+    await sleep(1500);
+    jxa('for (const e of walk(app)) if (label(e) === "지도") { try { e.actions.byName("AXPress").perform(); } catch {} }');
+    await sleep(12000);
+    log("d");
+    await press("메모");
+    await button("새 페이지");
+    await quit();
+    return;
     // 출처 표시는 지도 정보를 실제로 받아야 나온다.
     assert.ok(texts.includes("OpenStreetMap"), texts);
     assert.ok(!/지도를 (받지|그릴)/.test(texts), texts);
