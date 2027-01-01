@@ -200,11 +200,11 @@ jobs:
       - timeout-minutes: 15
         run: |
           mkdir -p shots update
-          cp installer/macos/*.app.tar.gz update/app.tar.gz
+          cp "$(find installer -name '*.app.tar.gz')" update/app.tar.gz
           version=$(jq -r .version package.json)
           pnpm tauri signer sign -f old/test.key -p test --app-version "$version" update/app.tar.gz > /dev/null
           jq -n --arg version "$version" --arg signature "$(cat update/app.tar.gz.sig)" '{version: $version, notes: "시험용 안내", platforms: {"darwin-aarch64": {url: "http://127.0.0.1:8787/app.tar.gz", signature: $signature}}}' > update/latest.json
-          node e2e/macos.mjs shots installer/dmg/*.dmg old/SuperApp.app.tar.gz
+          node e2e/macos.mjs shots "$(find installer -name '*.dmg')" old/SuperApp.app.tar.gz
       - if: always()
         uses: actions/upload-artifact@v7
         with:

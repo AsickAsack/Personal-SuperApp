@@ -47,6 +47,8 @@ async function tap(text) {
   shell(`input tap ${x} ${y}`);
   await sleep(800);
 }
+/** 우리 앱이 맨 앞에 있는지 */
+const focused = () => shell("dumpsys window | grep mCurrentFocus").includes(identifier);
 const launch = () => shell(`am start -W -n ${identifier}/.MainActivity`);
 
 const steps = {
@@ -81,6 +83,31 @@ const steps = {
     await tap("사이드바 열기");
     await see(`버전 ${version}`);
     shot("3-새 버전");
+  },
+  async "뒤로 가기는 열린 서랍부터 닫고, 첫 화면에서는 앱을 나간다"() {
+    shell("input keyevent BACK");
+    await see("사이드바 열기");
+    assert.ok(focused(), "서랍만 닫혀야 한다");
+    for (let i = 0; focused(); i++) {
+      assert.ok(i < 5, "앱을 나가지 않는다");
+      shell("input keyevent BACK");
+      await sleep(1500);
+    }
+  },
+  async "폴드처럼 펼쳤다 접어도 다시 시작하지 않는다"() {
+    launch();
+    await see("kept");
+    const pid = shell(`pidof ${identifier}`);
+    const logs = () => shell("logcat -d | grep -cE 'wm_on_create_called.*MainActivity|Displayed.*MainActivity' || true");
+    const before = logs();
+    shell("wm size 1856x2160 && wm density 360"); // 폴드6을 펼친 크기
+    await see("kept");
+    await sleep(1500);
+    shot("4-펼친 화면");
+    shell("wm size reset && wm density reset");
+    await see("kept");
+    assert.equal(shell(`pidof ${identifier}`), pid);
+    assert.equal(logs(), before, "화면이 새로 만들어졌다");
   },
 };
 
