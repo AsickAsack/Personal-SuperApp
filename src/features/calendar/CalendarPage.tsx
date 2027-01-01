@@ -17,7 +17,7 @@ import { AgendaView } from "./AgendaView";
 import { CalendarList } from "./CalendarList";
 import { defaultReminders, EventForm } from "./EventForm";
 import { MonthView, monthRange } from "./MonthView";
-import { shiftRule } from "./recurrence";
+import { shiftRule } from "@/lib/recurrence";
 import { TimeGrid } from "./TimeGrid";
 import type { ViewProps } from "./views";
 

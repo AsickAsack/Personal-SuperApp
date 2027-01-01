@@ -39,8 +39,11 @@ export function ProjectView({ id, params }: { id: string; params: string[] }) {
   const view: View = VIEWS.find((v) => v.id === (params[0] ?? localStorage.getItem(LAST_VIEW)))?.id ?? "table";
   const openId = params[1];
 
-  // 휴지통에 간 메모는 연결을 남겨 두고 보이지만 않게 한다. 되살리면 다시 나타난다.
-  const data = useMemo(() => raw && { ...raw, notes: raw.notes.filter((n) => !tree?.isTrashed(n.noteId)) }, [raw, tree]);
+  // 휴지통에 간 메모는 연결을 남겨 두고 보이지만 않게 한다. 되살리면 다시 나타난다. 완전히 지운 메모도 보이지 않는다.
+  const data = useMemo(
+    () => raw && { ...raw, notes: raw.notes.filter((n) => !tree || (tree.byId.has(n.noteId) && !tree.isTrashed(n.noteId))) },
+    [raw, tree],
+  );
   const index = useMemo(() => data && indexProject(data, filter), [data, filter]);
   if (data === undefined) return <PageHeader />;
   if (!data || !index) {
@@ -90,7 +93,7 @@ export function ProjectView({ id, params }: { id: string; params: string[] }) {
         <h1 className="grid min-w-0 text-sm font-semibold">
           <span aria-hidden className="invisible col-start-1 row-start-1 min-w-24 truncate px-1.5 whitespace-pre">{project.name}</span>
           <span className="col-start-1 row-start-1 min-w-0">
-            <TextCell label="프로젝트 이름" value={project.name} onSave={(name) => name.trim() && actions.updateProject({ name: name.trim() })} className="h-7 rounded px-1.5 font-semibold" />
+            <TextCell label="프로젝트 이름" value={project.name} required onSave={(name) => actions.updateProject({ name })} className="h-7 rounded px-1.5 font-semibold" />
           </span>
         </h1>
         {project.archived && <span className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">보관됨</span>}

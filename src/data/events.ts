@@ -1,5 +1,5 @@
 import { generateKeyBetween, generateNKeysBetween } from "fractional-indexing";
-import { occurrences, type Recurrence } from "@/features/calendar/recurrence";
+import { occurrences, type Recurrence } from "@/lib/recurrence";
 import { addDays, diffDays, fromWall, toWall, type Day } from "@/lib/dates";
 import type { TagColor } from "@/lib/tagColors";
 import { uuidFrom } from "@/lib/uuid";
@@ -187,6 +187,9 @@ export function createEventsRepository(db: SqlDb, now: () => number = Date.now):
     );
   }
 
+  const exceptionsOf = (eventId: string) =>
+    db.select<{ id: string; date: Day }>("SELECT id, date FROM event_exceptions WHERE event_id = $1 AND deleted = 0", [eventId]);
+
   /** 반복을 date 전날에서 끝낸다. 남은 횟수가 있으면 돌려준다. */
   async function endBefore(event: CalendarEvent, date: Day) {
     const rule = event.recurrence!;
@@ -286,7 +289,7 @@ export function createEventsRepository(db: SqlDb, now: () => number = Date.now):
     },
 
     async search(query) {
-      const pattern = `%${query.trim().replace(/[\\%_]/g, "\\$&")}%`;
+      const pattern = `%${query.trim().normalize("NFC").replace(/[\\%_]/g, "\\$&")}%`;
       const rows = await db.select<EventRow>(
         `SELECT * FROM events WHERE deleted = 0
            AND (title LIKE $1 ESCAPE '\\' OR location LIKE $2 ESCAPE '\\' OR memo LIKE $3 ESCAPE '\\')
@@ -313,7 +316,10 @@ export function createEventsRepository(db: SqlDb, now: () => number = Date.now):
           input.recurrence && rest && input.recurrence.count === event.recurrence.count
             ? { ...input.recurrence, count: rest }
             : input.recurrence;
-        await create({ ...input, recurrence });
+        const id = await create({ ...input, recurrence });
+        // 뒤쪽에서 이미 지우거나 따로 고친 날이 되살아나지 않게 빠진 날도 넘긴다.
+        const shift = diffDays(date, anchorDay(input));
+        for (const x of await exceptionsOf(event.id)) if (x.date >= date) await exclude(id, addDays(x.date, shift));
         return;
       }
       // 전체 수정: 이 회차에서 옮긴 만큼 첫 일정도 옮긴다.
@@ -321,10 +327,7 @@ export function createEventsRepository(db: SqlDb, now: () => number = Date.now):
       await overwrite(event.id, { ...input, ...moveTo(input, addDays(anchorDay(event), shift)) });
       // 날짜를 옮겼으면 빠진 날도 함께 옮긴다.
       if (shift) {
-        const old = await db.select<{ id: string; date: string }>(
-          "SELECT id, date FROM event_exceptions WHERE event_id = $1 AND deleted = 0",
-          [event.id],
-        );
+        const old = await exceptionsOf(event.id);
         for (const x of old) {
           await db.execute("UPDATE event_exceptions SET deleted = 1, updated_at = $1 WHERE id = $2", [now(), x.id]);
         }

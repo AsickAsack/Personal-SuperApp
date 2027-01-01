@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { holidayName } from "@/features/calendar/holidays";
+import { holidayName } from "@/lib/holidays";
 import { addMonths, dayRange, formatDay, parts, startOfMonth, startOfWeek, today, WEEKDAYS, weekday, type Day } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 

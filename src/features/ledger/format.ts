@@ -12,13 +12,13 @@ export function compact(n: number): string {
   return won(n);
 }
 
-/** "12,000", "12000+3500", "3만"을 원 단위 정수로 읽는다. 읽을 수 없으면 null. */
+/** "12,000", "12000+3500", "3만", "3만5000"을 원 단위 정수로 읽는다. 읽을 수 없으면 null. */
 export function evalAmount(text: string): number | null {
   const source = text
     .replace(/[,\s원]/g, "")
     .replace(/×/g, "*")
     .replace(/÷/g, "/")
-    .replace(/(\d+(?:\.\d+)?)만/g, (_, n: string) => String(Number(n) * 10_000));
+    .replace(/(\d+(?:\.\d+)?)만(\d*)/g, (_, n: string, rest: string) => String(Math.round(Number(n) * 10_000) + Number(rest)));
   if (!/^-?\d+(\.\d+)?([+\-*/]\d+(\.\d+)?)*$/.test(source)) return null;
   const tokens = source.match(/(^-)?\d+(\.\d+)?|[+\-*/]/g)!;
   let sum = 0;

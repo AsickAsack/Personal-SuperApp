@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { beforeClose } from "@/app/closing";
 
 export type SaveState = "saved" | "pending" | "error";
 
@@ -44,7 +45,9 @@ export function useAutosave(save: () => Promise<void>, delay = 400) {
     const onPageHide = () => void flush();
     document.addEventListener("visibilitychange", onHide);
     window.addEventListener("pagehide", onPageHide);
+    const stop = beforeClose(flush);
     return () => {
+      stop();
       document.removeEventListener("visibilitychange", onHide);
       window.removeEventListener("pagehide", onPageHide);
       void flush();

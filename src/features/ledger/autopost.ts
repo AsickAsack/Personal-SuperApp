@@ -1,17 +1,9 @@
 import type { LedgerData, LedgerRepository, Tx } from "@/data/ledger";
+import { uuidFrom } from "@/lib/uuid";
 import { type CreditCard, isCredit, occurrences, statements } from "./calc";
 
-/**
- * 이름이 같으면 항상 같은 UUID(v8)를 만든다.
- * 두 기기가 오프라인에서 같은 반복 내역을 각자 만들어도 동기화하면 한 건이 된다.
- */
-export async function stableId(name: string): Promise<string> {
-  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`ledger:${name}`)));
-  hash[6] = (hash[6] & 0x0f) | 0x80;
-  hash[8] = (hash[8] & 0x3f) | 0x80;
-  const hex = [...hash.slice(0, 16)].map((b) => b.toString(16).padStart(2, "0")).join("");
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
+/** 같은 이름이면 같은 id. 두 기기가 오프라인에서 같은 반복 내역을 각자 만들어도 동기화하면 한 건이 된다. */
+export const stableId = (name: string) => uuidFrom(`ledger:${name}`);
 
 export const emptyTx = (): Omit<Tx, "id" | "date" | "amount" | "type"> => ({
   accountId: null,

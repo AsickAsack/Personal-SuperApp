@@ -11,7 +11,7 @@ import { addDays, diffDays, fromWall, inputToMinutes, localTz, minutesToInput, p
 import { toLunar } from "@/lib/lunar";
 import { tagSolid } from "@/lib/tagColors";
 import { cn } from "@/lib/utils";
-import { describe, shiftRule, type Recurrence } from "./recurrence";
+import { describe, shiftRule, type Recurrence } from "@/lib/recurrence";
 
 const TIMED_REMINDERS = [
   [0, "시작할 때"], [5, "5분 전"], [10, "10분 전"], [30, "30분 전"], [60, "1시간 전"], [1440, "하루 전"], [10080, "일주일 전"],

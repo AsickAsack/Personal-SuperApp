@@ -74,6 +74,7 @@ async function session(options) {
   const context = device ? undefined : await browser.newContext({ locale: "ko-KR", ...options });
   const page = device ? await launchApp() : await context.newPage();
   page.setDefaultTimeout(device ? 20000 : 4000);
+  page.setDefaultNavigationTimeout(30000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));

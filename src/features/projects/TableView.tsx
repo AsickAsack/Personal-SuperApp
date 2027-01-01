@@ -121,7 +121,7 @@ export function TableView(props: ProjectViewProps) {
                   <div
                     key={v.key}
                     style={place}
-                    data-drop={JSON.stringify({ groupId: row.group.id, before: first?.id ?? null } satisfies Drop)}
+                    data-drop={JSON.stringify({ groupId: row.group.id, before: first?.id ?? null, next: first?.id } satisfies Drop)}
                     className="absolute inset-x-0 top-0 flex items-end pb-1.5"
                   >
                     <GroupHead {...props} group={row.group} items={row.items} open={open} onToggle={() => setCollapsed(toggle(collapsed, row.group.id))} autoFocus={newGroup === row.group.id} />
@@ -368,7 +368,8 @@ function GroupHead(props: ProjectViewProps & { group: ProjectGroup; items: Proje
             label="묶음 이름"
             autoFocus={props.autoFocus}
             value={group.name}
-            onSave={(name) => name.trim() && actions.patch("group", group.id, { name: name.trim() })}
+            required
+            onSave={(name) => actions.patch("group", group.id, { name })}
             className="rounded px-1.5 text-base font-semibold"
           />
         </span>
@@ -411,7 +412,7 @@ function GroupHead(props: ProjectViewProps & { group: ProjectGroup; items: Proje
 function ColumnHead({ column, first, last, actions, onEditLabels }: ProjectViewProps & { column: ProjectColumn; first: boolean; last: boolean }) {
   return (
     <div className="group/col flex min-w-0 items-center">
-      <TextCell label="열 이름" value={column.name} onSave={(name) => name.trim() && actions.patch("column", column.id, { name: name.trim() })} className="px-1 text-center text-xs" />
+      <TextCell label="열 이름" value={column.name} required onSave={(name) => actions.patch("column", column.id, { name })} className="px-1 text-center text-xs" />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="icon-xs" aria-label={`${column.name} 열 메뉴`} className="-ml-6 opacity-0 group-hover/col:bg-background group-hover/col:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100">

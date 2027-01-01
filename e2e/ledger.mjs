@@ -6,6 +6,7 @@ const shots = process.argv[2];
 const browser = await chromium.launch({ executablePath: process.env.CHROME });
 const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "ko-KR" })).newPage();
 page.setDefaultTimeout(5000);
+page.setDefaultNavigationTimeout(30000);
 await page.clock.setFixedTime(new Date("2026-12-31T12:00:00"));
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));

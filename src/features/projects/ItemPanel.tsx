@@ -197,8 +197,16 @@ function Section({ title, action, children }: { title: string; action?: ReactNod
 /** 바깥을 누르거나 패널을 닫을 때 저장하는 여러 줄 입력 */
 function useDraft(value: string, onSave: (value: string) => void) {
   const [draft, setDraft] = useState(value);
-  const [state] = useState({ draft: value, saved: value, onSave });
+  const [state] = useState({ draft: value, saved: value, shown: value, onSave });
   state.onSave = onSave;
+  // 표에서 고친 값을 따라간다. 여기서 고치던 중이면 쓰던 글을 지킨다.
+  if (state.shown !== value) {
+    state.shown = value;
+    if (state.draft === state.saved) {
+      state.draft = state.saved = value;
+      setDraft(value);
+    }
+  }
   const commit = useCallback(() => {
     if (state.draft === state.saved) return;
     state.saved = state.draft;

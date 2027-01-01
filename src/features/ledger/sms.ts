@@ -29,7 +29,8 @@ function parseOne(source: string, now: string): ParsedSms | null {
   const value = money && Number(money[1].replaceAll(",", ""));
   if (!money || !value) return null;
 
-  const when = body.match(/(?:(\d{4})[-/.])?(\d{1,2})[/.-](\d{1,2})(?:\s*\(?[일월화수목금토]?\)?\s*\d{1,2}:\d{2}(?::\d{2})?)?/);
+  // 앞뒤가 숫자나 붙임표로 이어지면 계좌번호다.
+  const when = body.match(/(?:^|[^\d*-])(?:(\d{4})[-/.])?(\d{1,2})[/.-](\d{1,2})(?![\d*-])(?:\s*\(?[일월화수목금토]?\)?\s*\d{1,2}:\d{2}(?::\d{2})?)?/);
   let date = now;
   if (when && Number(when[2]) >= 1 && Number(when[2]) <= 12 && Number(when[3]) >= 1 && Number(when[3]) <= 31) {
     const md = `${when[2].padStart(2, "0")}-${when[3].padStart(2, "0")}`;

@@ -5,7 +5,7 @@ import { edgeScroll, elementAt, startDrag } from "@/lib/drag";
 import { tagSolid, tagStyle } from "@/lib/tagColors";
 import { cn } from "@/lib/utils";
 import { EventChip } from "./EventChip";
-import { holidayName } from "./holidays";
+import { holidayName } from "@/lib/holidays";
 import { layoutBars, layoutBlocks } from "./layout";
 import type { ViewProps } from "./views";
 

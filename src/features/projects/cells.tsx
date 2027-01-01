@@ -24,6 +24,8 @@ export function TextCell(props: {
   className?: string;
   inputMode?: "decimal";
   autoFocus?: boolean;
+  /** 비우고 저장하면 원래 값으로 되돌린다. */
+  required?: boolean;
   onEnter?: () => void;
 }) {
   const { value } = props;
@@ -34,13 +36,15 @@ export function TextCell(props: {
     setDraft(value);
   }
   const cancelled = useRef(false);
-  const latest = useRef({ draft, value, save: props.onSave });
+  const latest = useRef({ draft, value, required: props.required, save: props.onSave });
   useEffect(() => {
-    latest.current = { draft, value, save: props.onSave };
+    latest.current = { draft, value, required: props.required, save: props.onSave };
   });
   const commit = () => {
-    const { draft: d, value: v, save } = latest.current;
-    if (!cancelled.current && d !== v) save(d.normalize("NFC"));
+    const { draft: d, value: v, required, save } = latest.current;
+    const next = (required ? d.trim() : d).normalize("NFC");
+    if (required && (!next || next === v)) setDraft(v);
+    else if (!cancelled.current && next !== v) save(next);
     cancelled.current = false;
   };
   // 스크롤로 줄이 사라지거나 화면을 옮겨도 쓰던 내용을 잃지 않는다.

@@ -5,7 +5,7 @@ import type { Occurrence } from "@/data/events";
 import { diffDays, formatDay, formatMinutes, today, toWall, type Day } from "@/lib/dates";
 import { tagSolid } from "@/lib/tagColors";
 import { cn } from "@/lib/utils";
-import { holidayName } from "./holidays";
+import { holidayName } from "@/lib/holidays";
 import type { ViewProps } from "./views";
 
 type Row = { type: "day"; day: Day } | { type: "event"; day: Day; occurrence: Occurrence };

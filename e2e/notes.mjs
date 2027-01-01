@@ -12,6 +12,7 @@ async function open() {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "ko-KR" });
   const page = await context.newPage();
   page.setDefaultTimeout(4000);
+  page.setDefaultNavigationTimeout(30000);
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   await page.goto("http://localhost:1420");

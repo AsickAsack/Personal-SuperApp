@@ -149,7 +149,7 @@ export function createLedgerRepository(db: SqlDb, now: () => number = Date.now):
       return { accounts, categories, transactions, recurring, budgets };
     },
     async searchTransactions(query, limit) {
-      const text = query.trim();
+      const text = query.trim().normalize("NFC");
       if (!text) return [];
       return db.select(
         `SELECT id, type, date, amount, payee, memo FROM ledger_transactions

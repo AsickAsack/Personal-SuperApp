@@ -55,6 +55,15 @@ test("반복 일정: 이후를 고치면 남은 횟수만 이어 간다", async 
   expect(await days("2027-01-01", "2027-01-31")).toHaveLength(3);
 });
 
+test("반복 일정: 이후를 고쳐도 뒤쪽의 지운 날이 되살아나지 않는다", async () => {
+  const recurrence = { freq: "weekly" as const, interval: 1 };
+  await events.create({ ...base, recurrence });
+  const list = await events.between("2027-01-01", "2027-01-31");
+  await events.remove(list[2], "one");
+  await events.update(list[1], { ...base, recurrence, title: "수영", ...timed("2027-01-12", 19) }, "following");
+  expect(await days("2027-01-01", "2027-01-31")).toEqual(["2027-01-04 운동", "2027-01-12 수영", "2027-01-26 수영"]);
+});
+
 test("반복 일정: 전체를 하루 옮기면 빠진 날도 따라간다", async () => {
   await events.create({ ...base, recurrence: { freq: "weekly", interval: 1 } });
   const list = await events.between("2027-01-01", "2027-01-31");

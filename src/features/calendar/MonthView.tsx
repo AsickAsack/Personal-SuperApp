@@ -6,7 +6,7 @@ import { elementAt, startDrag } from "@/lib/drag";
 import { toLunar } from "@/lib/lunar";
 import { cn } from "@/lib/utils";
 import { EventChip } from "./EventChip";
-import { holidayName } from "./holidays";
+import { holidayName } from "@/lib/holidays";
 import { layoutBars } from "./layout";
 import type { ViewProps } from "./views";
 

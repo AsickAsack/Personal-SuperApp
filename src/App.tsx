@@ -1,6 +1,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { Toaster } from "sonner";
+import { toast, Toaster } from "sonner";
 import { Search } from "lucide-react";
+import { useSafeClose } from "@/app/closing";
 import { CommandPalette } from "@/app/CommandPalette";
 import { AppContext } from "@/app/context";
 import { FEATURES } from "@/app/features";
@@ -27,6 +28,13 @@ export default function App({ repos }: { repos: Repositories }) {
     });
   }, []);
   const [searching, setSearching] = useState(false);
+  useSafeClose(repos);
+  useEffect(() => {
+    // 화면에서 따로 처리하지 않은 저장 실패도 조용히 지나가지 않게 한다.
+    const onFail = (e: PromiseRejectionEvent) => void toast.error("처리하지 못한 오류가 생겼습니다.", { id: "unhandled", description: String(e.reason) });
+    window.addEventListener("unhandledrejection", onFail);
+    return () => window.removeEventListener("unhandledrejection", onFail);
+  }, []);
   useShortcut("Backslash", toggleSidebar);
   useShortcut("KeyK", () => setSearching((v) => !v));
   useShortcut("KeyN", () => void repos.notes.create().then((n) => openNote(n.id)));

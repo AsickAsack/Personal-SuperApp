@@ -42,6 +42,20 @@ jobs:
             src-tauri/target/release/bundle/nsis/*.exe
             src-tauri/target/release/bundle/dmg/*.dmg
           if-no-files-found: error
+      # 방금 만든 설치 파일로 설치해서 실제 앱을 켜 본다.
+      - if: runner.os == 'Windows'
+        name: 설치해서 시험
+        timeout-minutes: 8
+        run: |
+          Start-Process (Get-Item src-tauri/target/release/bundle/nsis/*.exe).FullName -ArgumentList "/S" -Wait
+          New-Item -ItemType Directory -Force shots | Out-Null
+          node e2e/windows.mjs "$env:LOCALAPPDATA\SuperApp\superapp.exe" shots
+      - if: always() && runner.os == 'Windows'
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-test-shots
+          path: shots
+          if-no-files-found: ignore
 
   android:
     if: inputs.platform == 'android' || inputs.platform == 'all'

@@ -7,7 +7,7 @@ import { addDays, addMonths, dayRange, diffDays, formatDay, parts, startOfMonth,
 import { startDrag } from "@/lib/drag";
 import { tagSolid, tagStyle } from "@/lib/tagColors";
 import { cn } from "@/lib/utils";
-import { holidayName } from "@/features/calendar/holidays";
+import { holidayName } from "@/lib/holidays";
 import { formatRange, isOverdue } from "./model";
 import type { ProjectViewProps } from "./view";
 

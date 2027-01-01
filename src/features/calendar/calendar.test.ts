@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 import { addMonths, fromWall, toWall } from "@/lib/dates";
 import { fromLunar, toLunar } from "@/lib/lunar";
-import { holidaysOf } from "./holidays";
+import { holidaysOf } from "@/lib/holidays";
 import { layoutBlocks } from "./layout";
-import { occurrences } from "./recurrence";
+import { occurrences } from "@/lib/recurrence";
 
 test("시간대와 서머타임을 지켜 변환한다", () => {
   expect(fromWall("2027-01-05", 9 * 60, "Asia/Seoul")).toBe(Date.UTC(2027, 0, 5, 0, 0));
