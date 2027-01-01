@@ -8,7 +8,7 @@
 
 ## 1. 서버 켜기
 
-[Docker](https://docs.docker.com/get-started/get-docker/)가 있는 컴퓨터에서 실행합니다. 리눅스, 맥, 윈도우 모두 됩니다.
+[Docker](https://docs.docker.com/get-started/get-docker/)가 있는 컴퓨터에서 실행합니다. 리눅스, 맥, 윈도우 모두 됩니다. 켜 둘 컴퓨터가 없으면 [AWS Lightsail에 서버 올리기](aws-lightsail.md)를 처음부터 따라 하세요. 가입부터 앱 연결, 요금을 멈추는 법까지 있습니다.
 
 ```sh
 git clone https://github.com/AsickAsack/Personal-SuperApp.git

@@ -1,6 +1,7 @@
-/** 배포 가이드(docs/self-hosting.md)가 서버, 구성 파일, 화면과 어긋나면 실패한다. 실패하면 가이드를 함께 고친다. */
+/** 배포 가이드(docs/self-hosting.md, docs/aws-lightsail.md)가 서버, 구성 파일, 화면과 어긋나면 실패한다. 실패하면 가이드를 함께 고친다. */
 import { expect, test } from "vitest";
 import guide from "../../../docs/self-hosting.md?raw";
+import aws from "../../../docs/aws-lightsail.md?raw";
 import example from "../../../server/.env.example?raw";
 import apiServer from "../../../server/Api.cs?raw";
 import backup from "../../../server/Backup.cs?raw";
@@ -22,8 +23,8 @@ test("서버와 구성 파일의 모든 설정을 가이드에 적었다", () =>
 
 test("가이드의 구성과 서비스가 실제로 있다", () => {
   const profiles = all(compose, /profiles: \[(\w+)\]/g);
-  for (const name of all(guide, /--profile (\w+)/g)) expect(profiles).toContain(name);
-  for (const name of all(guide, /docker compose (?:run --rm|logs|stop) ([\w-]+)/g)) expect(compose).toContain(`\n  ${name}:\n`);
+  for (const name of all(guide + aws, /--profile (\w+)/g)) expect(profiles).toContain(name);
+  for (const name of all(guide + aws, /docker compose (?:run --rm|logs|stop) ([\w-]+)/g)) expect(compose).toContain(`\n  ${name}:\n`);
   expect(guide).toContain(`최근 ${/Keep = (\d+)/.exec(backup)![1]}개`);
   expect(guide).toContain(`1분에 ${/PermitLimit, [^=]+= \((\d+)/.exec(program)![1]}번`);
 });
@@ -33,6 +34,13 @@ test("가이드에서 말하는 화면 글자가 앱에 있다", () => {
   for (const text of ["이 기기에만 저장", "서버 주소", "처음 설정 코드", "동기화 암호", "암호 바꾸기", "연결 끊기", "빼기", "서버에 닿지 못했습니다", "이 주소에는 동기화 서버가 없습니다", "코드나 암호가 맞지 않습니다", "잠시 뒤에 다시 시도해 주세요"]) {
     expect(guide).toContain(text);
     expect(screen).toContain(text);
+  }
+});
+
+test("AWS 안내에서 말하는 화면 글자가 앱에 있다", () => {
+  for (const text of ["이 기기에만 저장", "서버 주소", "처음 설정 코드", "동기화 암호", "모두 맞춰져 있습니다", "연결 끊기"]) {
+    expect(aws).toContain(text);
+    expect(button + dialog).toContain(text);
   }
 });
 
