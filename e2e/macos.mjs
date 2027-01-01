@@ -107,6 +107,10 @@ const steps = {
     const texts = jxa('const texts = []; for (const e of walk(app)) if (role(e) === "AXStaticText") texts.push(label(e)); texts.join(" | ");');
     assert.ok(texts.includes("가게가 있는 곳을 누르세요."), texts);
     assert.ok(!/지도를 (받지|그릴)/.test(texts), texts);
+    // 앱은 마지막에 보던 화면을 기억한다. 다음 시험이 메모에서 시작하게 돌려 둔다.
+    await press("취소");
+    await press("메모");
+    await button("새 페이지");
     await quit();
   },
   async "옛 버전이 앱 안에서 새 버전으로 바뀌고, 직전까지 쓴 글이 남는다"() {
