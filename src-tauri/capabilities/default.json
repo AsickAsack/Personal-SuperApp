@@ -11,6 +11,10 @@
     "sql:default",
     "sql:allow-execute",
     "notification:default",
-    "opener:default"
+    "opener:default",
+    {
+      "identifier": "http:default",
+      "allow": [{ "url": "http://*:*" }, { "url": "https://*:*" }]
+    }
   ]
 }

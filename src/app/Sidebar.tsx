@@ -8,6 +8,7 @@ import { useApp } from "./context";
 import { FEATURES } from "./features";
 import { hrefFor, useRoute } from "./router";
 import { shortcut } from "./shortcut";
+import { SyncButton } from "./sync/SyncButton";
 import { SpaceSwitcher } from "./SpaceSwitcher";
 import { Character, Companion } from "./theme/Character";
 import { ThemeDialog } from "./theme/ThemeDialog";
@@ -86,6 +87,7 @@ export function Sidebar(props: { top?: ReactNode; onPanelSlot: (el: HTMLElement 
         <div ref={props.onPanelSlot} className="flex min-h-0 flex-1 flex-col overflow-hidden px-2 pt-2 *:animate-fade" />
         <Companion />
         <div className="shrink-0 p-2">
+          <SyncButton />
           <SidebarItem className="text-muted-foreground" onClick={() => setThemeOpen(true)}>
             <Palette /> 테마
           </SidebarItem>

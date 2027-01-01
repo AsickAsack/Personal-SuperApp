@@ -41,6 +41,17 @@ export function wrap(db: Database, persist: () => Promise<void>): SqlDb {
       db.run(sql, named(params));
       await persist();
     },
+    async batch(statements) {
+      db.run("BEGIN");
+      try {
+        for (const [sql, params = []] of statements) db.run(sql, named(params));
+        db.run("COMMIT");
+      } catch (error) {
+        db.run("ROLLBACK");
+        throw error;
+      }
+      await persist();
+    },
     async select<T>(sql: string, params: unknown[] = []) {
       const stmt = db.prepare(sql);
       try {
@@ -80,6 +91,7 @@ export async function openBrowserDb(): Promise<{ db: SqlDb; files: ByteStore }> 
         await request(files("readwrite").put(bytes, `file:${id}`));
       },
       read: (id) => request<Uint8Array | undefined>(files().get(`file:${id}`)),
+      list: async () => (await request(files().getAllKeys())).map(String).filter((k) => k.startsWith("file:")).map((k) => k.slice(5)),
     },
   };
 }

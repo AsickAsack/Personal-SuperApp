@@ -126,7 +126,7 @@ export function createLedgerRepository(db: SqlDb, now: () => number = Date.now):
     return rows as unknown as LedgerRows[T][];
   };
 
-  const insert = async <T extends LedgerTable>(table: T, row: LedgerRows[T], conflict: string) => {
+  const insert = async <T extends LedgerTable>(table: T, row: LedgerRows[T], conflict: string, updatedAt?: number) => {
     const fields = COLUMNS[table].map(String);
     const at = now();
     const values = fields.map((f) => {
@@ -137,7 +137,7 @@ export function createLedgerRepository(db: SqlDb, now: () => number = Date.now):
     const columns = [...fields.map(snake), "created_at", "updated_at"];
     await db.execute(
       `INSERT INTO ledger_${table} (${columns.join(", ")}) VALUES (${columns.map((_, i) => `$${i + 1}`).join(", ")}) ON CONFLICT (id) DO ${conflict}`,
-      [...values, createdAt, at],
+      [...values, createdAt, updatedAt ?? at],
     );
   };
 
@@ -163,7 +163,8 @@ export function createLedgerRepository(db: SqlDb, now: () => number = Date.now):
       const update = [...set, "updated_at"].map((c) => `${c} = excluded.${c}`).join(", ");
       return insert(table, row, `UPDATE SET ${update}, deleted = 0`);
     },
-    insertIfAbsent: (table, row) => insert(table, row, "NOTHING"),
+    // 수정 시각이 0이라, 다른 기기에서 먼저 만들어 고치거나 지운 것이 있으면 언제나 그쪽이 이긴다.
+    insertIfAbsent: (table, row) => insert(table, row, "NOTHING", 0),
     async remove(table, id) {
       await db.execute(`UPDATE ledger_${table} SET deleted = 1, updated_at = $1 WHERE id = $2`, [now(), id]);
     },

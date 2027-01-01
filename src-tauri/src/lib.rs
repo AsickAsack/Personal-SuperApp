@@ -1,4 +1,5 @@
 mod files;
+mod sql;
 
 use tauri_plugin_sql::{Migration, MigrationKind};
 
@@ -34,13 +35,17 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(
             tauri_plugin_sql::Builder::default()
-                .add_migrations("sqlite:superapp.db", migrations())
+                .add_migrations(sql::DATABASE, migrations())
                 .build(),
         )
         .plugin(tauri_plugin_opener::init())
+        // 동기화 서버와의 통신. 웹뷰의 CORS와 혼합 콘텐츠 제한을 받지 않는다.
+        .plugin(tauri_plugin_http::init())
         .invoke_handler(tauri::generate_handler![
             files::write_file,
-            files::read_file
+            files::read_file,
+            files::list_files,
+            sql::sql_batch
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

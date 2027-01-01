@@ -4,6 +4,8 @@ import type { SqlDb } from "./db";
 export interface ByteStore {
   write(id: string, bytes: Uint8Array): Promise<void>;
   read(id: string): Promise<Uint8Array | undefined>;
+  /** 이 기기에 있는 파일의 id */
+  list(): Promise<string[]>;
 }
 
 export interface FilesRepository {

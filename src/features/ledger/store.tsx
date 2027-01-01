@@ -45,7 +45,7 @@ export function useLedger() {
 }
 
 export function LedgerProvider({ children }: { children: ReactNode }) {
-  const repo = useRepos().ledger;
+  const { ledger: repo, sync } = useRepos();
   const [data, setData] = useState<LedgerData>();
   const [error, setError] = useState<unknown>();
   const [now, setNow] = useState(today);
@@ -66,6 +66,13 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       setError(e);
     });
   }, [reload, now]);
+
+  useEffect(
+    () => sync.onRemoteChange((changes) => {
+      if ([...changes.keys()].some((table) => table.startsWith("ledger_"))) void reload(today());
+    }),
+    [sync, reload],
+  );
 
   // 앱을 켜 둔 채 날이 바뀌면 반복 내역을 다시 확인한다.
   useEffect(() => {

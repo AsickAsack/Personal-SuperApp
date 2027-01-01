@@ -1,21 +1,33 @@
-import { isTauri, trackWrites } from "./db";
+import { isTauri, notifyWrites, trackWrites } from "./db";
 import { createEventsRepository } from "./events";
 import { createFilesRepository } from "./files";
 import { createLedgerRepository } from "./ledger";
 import { createNotesRepository } from "./notes";
 import { createProjectsRepository } from "./projects";
 import { createSpacesRepository } from "./spaces";
+import { createClock } from "./sync/clock";
+import { createSync, type Sync } from "./sync/engine";
 
 export async function openStorage() {
   const opened = isTauri()
     ? await (await import("./tauriDb")).openTauriDb()
     : await (await import("./browserDb")).openBrowserDb();
-  const { db, settled } = trackWrites(opened.db);
+  const { db: raw, settled } = trackWrites(opened.db);
+  const clock = createClock();
+  const sync = createSync({ db: raw, files: opened.files, clock });
+  // 다른 기기가 올린 파일은 열어 볼 때 이 기기에 없을 수 있다.
+  const files = { ...opened.files, read: async (id: string) => (await opened.files.read(id)) ?? sync.fetchFile(id) };
+  // 서버에 닿기를 기다리지 않고 화면을 먼저 띄운다.
+  await sync.start();
+
+  const db = notifyWrites(raw, sync.localChange);
+  const { now } = clock;
   /** 공간과 상관없이 하나뿐인 것 */
   const shared = {
-    spaces: createSpacesRepository(db),
-    files: createFilesRepository(db, opened.files),
-    ledger: createLedgerRepository(db),
+    spaces: followingRemote(sync, ["spaces"], createSpacesRepository(db, now)),
+    files: createFilesRepository(db, files, now),
+    ledger: createLedgerRepository(db, now),
+    sync,
     /** 진행 중인 쓰기가 모두 끝나면 이행된다. */
     settled,
   };
@@ -24,10 +36,25 @@ export async function openStorage() {
     /** 한 공간만 보는 저장소. 화면은 이것만 받으므로 다른 공간의 내용을 실수로라도 읽을 수 없다. */
     openSpace: (spaceId: string) => ({
       ...shared,
-      notes: createNotesRepository(db, spaceId),
-      events: createEventsRepository(db, spaceId),
-      projects: createProjectsRepository(db, spaceId),
+      notes: followingRemote(sync, ["notes"], createNotesRepository(db, spaceId, now)),
+      events: followingRemote(sync, ["calendars", "events", "event_exceptions"], createEventsRepository(db, spaceId, now)),
+      projects: followingRemote(
+        sync,
+        ["projects", "project_groups", "project_statuses", "project_items", "project_columns", "project_values", "project_updates", "project_notes", "notes"],
+        createProjectsRepository(db, spaceId, now),
+      ),
     }),
+  };
+}
+
+/** 저장소의 subscribe가 다른 기기에서 온 변경도 알리게 한다. */
+function followingRemote<T extends { subscribe(listener: () => void): () => void }>(sync: Sync, tables: string[], repository: T): T {
+  return {
+    ...repository,
+    subscribe(listener: () => void) {
+      const stops = [repository.subscribe(listener), sync.onRemoteChange((changes) => tables.some((t) => changes.has(t)) && listener())];
+      return () => stops.forEach((stop) => stop());
+    },
   };
 }
 

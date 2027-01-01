@@ -20,6 +20,7 @@ export function useSafeClose(repos: Repositories) {
         (document.activeElement as HTMLElement | null)?.blur();
         await Promise.allSettled([...tasks].map((task) => task()));
         await repos.settled();
+        await repos.sync.flush();
       }),
     );
     return () => void listening.then((stop) => stop());

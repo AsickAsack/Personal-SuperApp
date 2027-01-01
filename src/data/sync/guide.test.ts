@@ -1,0 +1,41 @@
+/** 배포 가이드(docs/self-hosting.md)가 서버, 구성 파일, 화면과 어긋나면 실패한다. 실패하면 가이드를 함께 고친다. */
+import { expect, test } from "vitest";
+import guide from "../../../docs/self-hosting.md?raw";
+import example from "../../../server/.env.example?raw";
+import apiServer from "../../../server/Api.cs?raw";
+import backup from "../../../server/Backup.cs?raw";
+import compose from "../../../server/compose.yaml?raw";
+import program from "../../../server/Program.cs?raw";
+import settings from "../../../server/Settings.cs?raw";
+import button from "../../app/sync/SyncButton.tsx?raw";
+import dialog from "../../app/sync/SyncDialog.tsx?raw";
+import apiApp from "./api.ts?raw";
+
+const all = (text: string, pattern: RegExp) => [...new Set([...text.matchAll(pattern)].map((m) => m[1]))];
+
+test("서버와 구성 파일의 모든 설정을 가이드에 적었다", () => {
+  const names = [...all(settings, /Get\("(\w+)"/g), ...all(compose, /(?<!\$)\$\{(\w+)/g), ...all(example, /^#?([A-Z_]+)=/gm).filter((n) => !n.startsWith("RCLONE_"))];
+  expect(names.length).toBeGreaterThan(5);
+  for (const name of names) expect(guide, name).toContain(`${name}`);
+  for (const [, name, value] of settings.matchAll(/Get\("(\w+)", "([^"]+)"\)/g)) expect(guide, `${name}의 기본값`).toMatch(new RegExp(`${name}\`[^\\n]*${value}`));
+});
+
+test("가이드의 구성과 서비스가 실제로 있다", () => {
+  const profiles = all(compose, /profiles: \[(\w+)\]/g);
+  for (const name of all(guide, /--profile (\w+)/g)) expect(profiles).toContain(name);
+  for (const name of all(guide, /docker compose (?:run --rm|logs|stop) ([\w-]+)/g)) expect(compose).toContain(`\n  ${name}:\n`);
+  expect(guide).toContain(`최근 ${/Keep = (\d+)/.exec(backup)![1]}개`);
+  expect(guide).toContain(`1분에 ${/PermitLimit, [^=]+= \((\d+)/.exec(program)![1]}번`);
+});
+
+test("가이드에서 말하는 화면 글자가 앱에 있다", () => {
+  const screen = button + dialog + apiApp;
+  for (const text of ["이 기기에만 저장", "서버 주소", "처음 설정 코드", "동기화 암호", "암호 바꾸기", "연결 끊기", "빼기", "서버에 닿지 못했습니다", "이 주소에는 동기화 서버가 없습니다", "코드나 암호가 맞지 않습니다", "잠시 뒤에 다시 시도해 주세요"]) {
+    expect(guide).toContain(text);
+    expect(screen).toContain(text);
+  }
+});
+
+test("앱과 서버의 약속 번호가 같다", () => {
+  expect(/PROTOCOL = (\d+)/.exec(apiApp)![1]).toBe(/Protocol = (\d+)/.exec(apiServer)![1]);
+});
