@@ -284,5 +284,5 @@ for (const name of plans[mode]) {
     if (!page) break;
   }
 }
-powershell("Stop-Process -Name superapp -Force -ErrorAction SilentlyContinue");
+if (running()) powershell("Stop-Process -Name superapp -Force");
 process.exit(failed ? 1 : 0);
