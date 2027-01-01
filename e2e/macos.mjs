@@ -96,6 +96,19 @@ const steps = {
     shot("1-맥");
     await quit();
   },
+  async "리뷰의 지도를 받는다"() {
+    launch();
+    await press("리뷰");
+    await press("첫 맛집 기록하기");
+    await sleep(1000);
+    await press("지도에 핀 찍기");
+    await sleep(12000);
+    shot("4-지도");
+    const texts = jxa('const texts = []; for (const e of walk(app)) if (role(e) === "AXStaticText") texts.push(label(e)); texts.join(" | ");');
+    assert.ok(texts.includes("가게가 있는 곳을 누르세요."), texts);
+    assert.ok(!/지도를 (받지|그릴)/.test(texts), texts);
+    await quit();
+  },
   async "옛 버전이 앱 안에서 새 버전으로 바뀌고, 직전까지 쓴 글이 남는다"() {
     reset();
     sh("tar", "-xzf", old, "-C", "/Applications");

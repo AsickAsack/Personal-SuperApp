@@ -185,6 +185,13 @@ const steps = {
     for (let i = 0; i < 3; i++) shell("input swipe 500 1400 500 500 400");
     await see("서울 마포구 어느길 1");
     shot("9-공유받은 주소");
+    await tap("지도에 핀 찍기");
+    await sleep(10000);
+    shell("input swipe 500 1400 500 500 400");
+    await see("가게가 있는 곳을 누르세요.");
+    shot("10-지도");
+    const texts = screen().map((node) => node.text).join(" | ");
+    assert.ok(!texts.includes("지도를 받지 못했습니다"), texts);
   },
 };
 

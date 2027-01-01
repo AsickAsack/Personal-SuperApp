@@ -35,8 +35,9 @@ const errors = [];
 let browser;
 let page;
 
+// 시험 기계에는 그래픽 카드가 없어 지도(WebGL)를 소프트웨어로 그리게 한다.
 const start = () =>
-  spawn(`${installed()[0].folder}\\superapp.exe`, { detached: true, stdio: "ignore", env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=9222" } }).unref();
+  spawn(`${installed()[0].folder}\\superapp.exe`, { detached: true, stdio: "ignore", env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=9222 --enable-unsafe-swiftshader" } }).unref();
 
 async function launch() {
   start();
@@ -225,6 +226,57 @@ const steps = {
     await go("#/ledger/summary");
     await page.getByRole("main").getByText("948,000").first().waitFor();
     await shot("4-가계부");
+  },
+  async "리뷰: 실제 지도를 받아 핀을 찍는다"() {
+    await go("#/reviews/food");
+    await button("첫 맛집 기록하기").click();
+    await page.fill("#food-name", "어느국밥");
+    await button("지도에 핀 찍기").click();
+    const map = page.getByRole("dialog").getByRole("group", { name: "핀 찍을 지도" });
+    // 출처 표시는 지도 정보를 실제로 받아야 나온다.
+    await map.getByText("OpenStreetMap").waitFor({ state: "attached", timeout: 30000 });
+    await sleep(5000);
+    await map.locator("canvas").click({ position: { x: 150, y: 120 } });
+    await map.getByRole("button", { name: "어느국밥" }).waitFor();
+    await map.scrollIntoViewIfNeeded();
+    await shot("11-지도");
+    await button("저장").click();
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    await page.getByRole("main").getByRole("heading", { name: "어느국밥" }).waitFor();
+  },
+  async "리뷰: 실제 페이지 링크에서 썸네일을 받고, 다시 켜도 남는다"() {
+    await go("#/reviews/game");
+    await button("첫 게임 기록하기").click();
+    await page.fill("#work-title", "어느 게임");
+    const link = page.locator("#work-cover-link");
+    const take = page.getByRole("dialog").getByRole("button", { name: "가져오기" });
+    // 사이트마다 막는 방식이 달라 결과를 적어 두고, 스팀만 꼭 되어야 한다. 마지막 것이 저장된다.
+    const results = {};
+    for (const [site, url] of [
+      ["넷플릭스", "https://www.netflix.com/title/81040344"],
+      ["교보문고", "https://product.kyobobook.co.kr/detail/S000000610612"],
+      ["구글 플레이", "https://play.google.com/store/apps/details?id=com.supercell.clashofclans"],
+      ["스팀", "https://store.steampowered.com/app/620/Portal_2/"],
+    ]) {
+      await link.fill(url);
+      await take.click();
+      await page.waitForFunction(() => !document.querySelector("[role=dialog] .animate-spin"), undefined, { timeout: 45000 });
+      // 받으면 링크 칸이 비고, 못 받으면 남는다.
+      results[site] = (await link.inputValue()) === "";
+    }
+    console.log("썸네일 링크:", JSON.stringify(results));
+    assert.ok(results["스팀"], "스팀 상점 링크에서 받지 못했다");
+    await shot("12-썸네일");
+    await button("저장").click();
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    const saved = await page.evaluate(() => location.hash);
+    await close();
+    await launch();
+    await go(saved);
+    const cover = page.getByRole("main").locator("article img").first();
+    await cover.waitFor();
+    assert.ok((await cover.evaluate((e) => e.decode().then(() => e.naturalWidth))) > 100);
+    await shot("13-리뷰");
   },
   async "전체 검색이 모든 기능에서 찾는다"() {
     for (const [query, label] of [["회의", "메모"], ["치과", "캘린더"], ["견적", "프로젝트"], ["이마트", "가계부"]]) {
