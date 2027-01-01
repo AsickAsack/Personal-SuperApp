@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRepos } from "@/app/context";
 import { PageHeader } from "@/app/PageHeader";
 import type { Note } from "@/data/notes";
+import { Breadcrumbs } from "./Breadcrumbs";
 import { CollectionView } from "./CollectionView";
 import { NoteTreeContext, useTreeContext } from "./context";
 import { LockScreen } from "./LockScreen";
@@ -62,7 +63,7 @@ export function LoadedNote({ noteId, autoFocus, embedded = false }: { noteId: st
   }
   return (
     <>
-      {!embedded && <PageHeader />}
+      {!embedded && <PageHeader>{info && <Breadcrumbs tree={tree} note={info} />}</PageHeader>}
       {current && <p className="p-10 text-center text-sm text-muted-foreground">이 페이지는 지워졌거나 이 공간에 없습니다.</p>}
     </>
   );

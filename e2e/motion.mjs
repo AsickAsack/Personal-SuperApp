@@ -44,6 +44,40 @@ const record = (page, selector, run) =>
 const click = (label) => `[...document.querySelectorAll("button")].find((b) => b.ariaLabel === "${label}" || b.textContent.trim() === "${label}").click()`;
 const between = (values, a, b) => values.some((v) => v > Math.min(a, b) && v < Math.max(a, b));
 
+/** 기능을 오가는 동안 그려진 모든 화면에서 맨 윗줄이 또렷하고 그 화면의 단추가 모두 있어야 한다. */
+async function steadyHeader(page) {
+  await page.getByRole("main").getByRole("button", { name: "새 프로젝트" }).click();
+  await page.getByLabel("프로젝트 이름").fill("이사");
+  await button(page, "만들기").click();
+  await button(page, "프로젝트 메뉴").waitFor();
+  const project = new URL(page.url()).hash;
+  const routes = ["#/calendar", project, "#/ledger", "#/notes", "#/projects"];
+  // 처음 열 때는 화면 파일을 읽어야 하므로 한 번씩 열어 둔다.
+  for (const hash of routes) {
+    await page.evaluate((h) => (location.hash = h), hash);
+    await settle(page);
+  }
+  for (const hash of [...routes, "#/calendar", "#/projects"]) {
+    const seen = await page.evaluate(async (h) => {
+      const frames = [];
+      const old = document.querySelector("main header");
+      location.hash = h;
+      const until = performance.now() + 400;
+      while (performance.now() < until) {
+        await new Promise(requestAnimationFrame);
+        const header = document.querySelector("main header");
+        if (header === old) continue;
+        let opacity = header ? 1 : 0;
+        for (let el = header; el; el = el.parentElement) opacity *= Number(getComputedStyle(el).opacity);
+        frames.push(`${opacity} ${header?.querySelectorAll("button").length}`);
+      }
+      return [...new Set(frames)];
+    }, hash);
+    assert.equal(seen.length, 1, `${hash}: ${seen.join(" / ")}`);
+    assert.match(seen[0], /^1 /);
+  }
+}
+
 const checks = {
   async "사이드바: 미끄러져 닫히고 열리며 본문이 그만큼 넓어진다"(page) {
     const closing = await record(page, "aside[aria-label=사이드바]", click("사이드바 접기"));
@@ -136,6 +170,12 @@ const checks = {
     });
     assert.ok(tops.at(-1) < tops[0] && between(tops, tops[0], tops.at(-1)));
     assert.equal(await page.locator("[data-glide]").count(), 0);
+  },
+  async "PC: 기능을 오가도 맨 윗줄과 단추가 깜빡이지 않는다"(page) {
+    await steadyHeader(page);
+  },
+  async "폰: 기능을 오가도 맨 윗줄과 단추가 깜빡이지 않는다"(page) {
+    await steadyHeader(page);
   },
   async "캘린더: 저장하면 창이 사라지고 다시 열리지 않는다"(page) {
     await page.goto("http://localhost:1420/#/calendar");

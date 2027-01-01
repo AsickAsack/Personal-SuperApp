@@ -21,6 +21,7 @@ import { CalendarList } from "./CalendarList";
 import { defaultReminders, EventForm } from "./EventForm";
 import { MonthView, monthRange } from "./MonthView";
 import { shiftRule } from "@/lib/recurrence";
+import { useRemembered } from "@/lib/useRemembered";
 import { useLayout } from "@/lib/screen";
 import { TimeGrid } from "./TimeGrid";
 import type { ViewProps } from "./views";
@@ -46,10 +47,10 @@ export function CalendarPage() {
   const cursor: Day = /^\d{4}-\d{2}-\d{2}$/.test(params[1] ?? "") ? params[1] : today();
   const go = (nextView: View, day: Day) => replaceRoute("calendar", nextView, day);
 
-  const [calendars, setCalendars] = useState<Calendar[]>([]);
+  const [calendars, setCalendars] = useRemembered<Calendar[]>(repo, "calendars", []);
   const [hidden, setHidden] = useStoredSet("calendar-hidden");
   const [showLunar, setShowLunar] = useState(() => localStorage.getItem("calendar-lunar") === "1");
-  const [occurrences, setOccurrences] = useState<Occurrence[]>([]);
+  const [occurrences, setOccurrences] = useRemembered<Occurrence[]>(repo, "occurrences", []);
   const [editing, setEditing] = useState<Editing>();
   const [asking, setAsking] = useState<{ action: "update" | "remove"; run: (scope: EditScope) => void }>();
   const [deleting, setDeleting] = useState<Calendar>();
@@ -74,7 +75,7 @@ export function CalendarPage() {
     if (mine !== turn.current) return;
     setCalendars(cals);
     setOccurrences(list);
-  }, [repo, from, to, query]);
+  }, [repo, from, to, query, setCalendars, setOccurrences]);
   useEffect(() => {
     void load();
     return repo.subscribe(() => void load());
