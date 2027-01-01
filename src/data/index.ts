@@ -1,7 +1,9 @@
 import { isTauri } from "./db";
+import { createEventsRepository } from "./events";
 import { createFilesRepository } from "./files";
 import { createLedgerRepository } from "./ledger";
 import { createNotesRepository } from "./notes";
+import { createProjectsRepository } from "./projects";
 
 export async function openRepositories() {
   const { db, files } = isTauri()
@@ -9,6 +11,8 @@ export async function openRepositories() {
     : await (await import("./browserDb")).openBrowserDb();
   return {
     notes: createNotesRepository(db),
+    events: createEventsRepository(db),
+    projects: createProjectsRepository(db),
     files: createFilesRepository(db, files),
     ledger: createLedgerRepository(db),
   };

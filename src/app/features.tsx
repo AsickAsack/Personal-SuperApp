@@ -1,10 +1,11 @@
 import { CalendarDays, KanbanSquare, NotebookPen, WalletCards, type LucideIcon } from "lucide-react";
 import { lazy, type ComponentType } from "react";
+import { searchEvents } from "@/features/calendar/search";
 import { searchLedger } from "@/features/ledger/search";
 import { searchNotes } from "@/features/notes/search";
+import { searchProjects } from "@/features/projects/search";
 import type { FeatureId } from "./router";
 import type { SearchProvider } from "./search";
-import { ComingSoon } from "./ComingSoon";
 
 export interface Feature {
   id: FeatureId;
@@ -17,11 +18,13 @@ export interface Feature {
 }
 
 const NotesPage = lazy(() => import("@/features/notes/NotesPage").then((m) => ({ default: m.NotesPage })));
+const CalendarPage = lazy(() => import("@/features/calendar/CalendarPage").then((m) => ({ default: m.CalendarPage })));
+const ProjectsPage = lazy(() => import("@/features/projects/ProjectsPage").then((m) => ({ default: m.ProjectsPage })));
 const LedgerPage = lazy(() => import("@/features/ledger/LedgerPage").then((m) => ({ default: m.LedgerPage })));
 
 export const FEATURES: Feature[] = [
   { id: "notes", label: "메모", icon: NotebookPen, Page: NotesPage, search: searchNotes },
-  { id: "calendar", label: "캘린더", icon: CalendarDays, Page: () => <ComingSoon title="캘린더" /> },
-  { id: "projects", label: "프로젝트", icon: KanbanSquare, Page: () => <ComingSoon title="프로젝트" /> },
+  { id: "calendar", label: "캘린더", icon: CalendarDays, Page: CalendarPage, search: searchEvents },
+  { id: "projects", label: "프로젝트", icon: KanbanSquare, Page: ProjectsPage, search: searchProjects },
   { id: "ledger", label: "가계부", icon: WalletCards, Page: LedgerPage, search: searchLedger },
 ];

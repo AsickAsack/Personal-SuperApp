@@ -9,6 +9,7 @@ import { shortcut, useShortcut } from "@/app/shortcut";
 import { BottomTabs, Sidebar, SidebarItem } from "@/app/Sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Repositories } from "@/data";
+import { useReminders } from "@/features/calendar/useReminders";
 import { useTheme } from "@/lib/theme";
 
 const SIDEBAR = "sidebar-open";
@@ -61,9 +62,15 @@ export default function App({ repos }: { repos: Repositories }) {
           </div>
           <BottomTabs />
         </div>
+        <Reminders />
         <CommandPalette open={searching} onOpenChange={setSearching} />
         <Toaster theme={theme} position="bottom-right" toastOptions={{ style: { fontFamily: "inherit" } }} />
       </TooltipProvider>
     </AppContext>
   );
+}
+
+function Reminders() {
+  useReminders();
+  return null;
 }
