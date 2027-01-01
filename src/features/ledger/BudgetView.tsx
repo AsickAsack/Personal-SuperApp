@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
+import { MoneyInput } from "@/components/form";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { stableId } from "./autopost";
 import { budgetsFor, inMonth, sumByCategory, totals } from "./calc";
 import { addMonths, dayOf, daysIn, monthOf } from "./dates";
-import { won } from "./format";
+import { won } from "@/lib/money";
 import { CategoryIcon } from "./icons";
-import { Body, Meter, MoneyInput, MonthPicker, Section } from "./parts";
+import { Body, Meter, MonthPicker, Section } from "./parts";
 import { sortedCategories, useLedger } from "./store";
 
 export function BudgetView() {

@@ -2,7 +2,7 @@ import { WalletCards } from "lucide-react";
 import { navigate } from "@/app/router";
 import type { SearchProvider } from "@/app/search";
 import { shortDate } from "./dates";
-import { won } from "./format";
+import { won } from "@/lib/money";
 
 export const searchLedger: SearchProvider = async (query, { ledger }) =>
   (await ledger.searchTransactions(query, 20)).map((t) => ({

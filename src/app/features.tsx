@@ -1,6 +1,7 @@
-import { CalendarDays, KanbanSquare, NotebookPen, WalletCards, type LucideIcon } from "lucide-react";
+import { CalendarDays, KanbanSquare, NotebookPen, Utensils, WalletCards, type LucideIcon } from "lucide-react";
 import { lazy, type ComponentType } from "react";
 import { searchEvents } from "@/features/calendar/search";
+import { searchFood } from "@/features/food/search";
 import { LedgerBadge } from "@/features/ledger/LedgerBadge";
 import { searchLedger } from "@/features/ledger/search";
 import { searchNotes } from "@/features/notes/search";
@@ -26,10 +27,12 @@ const NotesPage = lazy(() => import("@/features/notes/NotesPage").then((m) => ({
 const CalendarPage = lazy(() => import("@/features/calendar/CalendarPage").then((m) => ({ default: m.CalendarPage })));
 const ProjectsPage = lazy(() => import("@/features/projects/ProjectsPage").then((m) => ({ default: m.ProjectsPage })));
 const LedgerPage = lazy(() => import("@/features/ledger/LedgerPage").then((m) => ({ default: m.LedgerPage })));
+const FoodPage = lazy(() => import("@/features/food/FoodPage").then((m) => ({ default: m.FoodPage })));
 
 export const FEATURES: Feature[] = [
   { id: "notes", label: "메모", icon: NotebookPen, Page: NotesPage, search: searchNotes },
   { id: "calendar", label: "캘린더", icon: CalendarDays, Page: CalendarPage, search: searchEvents },
   { id: "projects", label: "프로젝트", icon: KanbanSquare, Page: ProjectsPage, search: searchProjects },
   { id: "ledger", label: "가계부", icon: WalletCards, Page: LedgerPage, search: searchLedger, shared: true, Badge: LedgerBadge },
+  { id: "food", label: "맛집", icon: Utensils, Page: FoodPage, search: searchFood, shared: true },
 ];

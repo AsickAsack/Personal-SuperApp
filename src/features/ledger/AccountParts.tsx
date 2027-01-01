@@ -1,7 +1,7 @@
 import type { Account } from "@/data/ledger";
 import { cn } from "@/lib/utils";
 import { isDebt } from "./calc";
-import { signed, won } from "./format";
+import { signed, won } from "@/lib/money";
 import { ACCOUNT_KINDS } from "./icons";
 
 /** 통장, 저축, 카드처럼 성격이 같은 계좌끼리 묶는다. 순서는 ACCOUNT_KINDS를 따른다. */

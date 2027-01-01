@@ -11,7 +11,7 @@ import button from "../../app/sync/SyncButton.tsx?raw";
 import dialog from "../../app/sync/SyncDialog.tsx?raw";
 import apiApp from "./api.ts?raw";
 import notesEditor from "../../features/notes/Editor.tsx?raw";
-import projectImages from "../../features/projects/images.tsx?raw";
+import projectImages from "../../components/images.tsx?raw";
 import project from "../../../server/SyncServer.csproj?raw";
 import { KEEP_UNUSED } from "../fileCleanup";
 

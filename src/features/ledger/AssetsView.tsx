@@ -15,7 +15,7 @@ import { AssetLockMenu } from "./AssetLock";
 import { netWorth, netWorthSeries } from "./calc";
 import { LineChart } from "./charts";
 import { monthLabel, shortDate } from "./dates";
-import { signed, won } from "./format";
+import { signed, won } from "@/lib/money";
 import { ACCOUNT_KINDS } from "./icons";
 import { Body, Empty, Section } from "./parts";
 import { useLedger, visibleAccounts } from "./store";

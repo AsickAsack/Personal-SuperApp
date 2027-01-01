@@ -21,6 +21,19 @@ fn migrations() -> Vec<Migration> {
         .collect()
 }
 
+#[cfg(target_os = "android")]
+fn android_plugin(
+    name: &'static str,
+    class: &'static str,
+) -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    tauri::plugin::Builder::new(name)
+        .setup(move |_, api| {
+            api.register_android_plugin("com.junwoo314.superapp", class)?;
+            Ok(())
+        })
+        .build()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default();
@@ -47,16 +60,11 @@ pub fn run() {
                 quit::window_destroyed();
             }
         });
-    // 결제 알림 읽기(CardAlerts.kt). 명령은 모두 코틀린 쪽에 있다.
+    // 결제 알림 읽기(CardAlerts.kt)와 공유받은 글(SharedText.kt). 명령은 모두 코틀린 쪽에 있다.
     #[cfg(target_os = "android")]
-    let builder = builder.plugin(
-        tauri::plugin::Builder::<_, ()>::new("card-alerts")
-            .setup(|_, api| {
-                api.register_android_plugin("com.junwoo314.superapp", "CardAlertsPlugin")?;
-                Ok(())
-            })
-            .build(),
-    );
+    let builder = builder
+        .plugin(android_plugin("card-alerts", "CardAlertsPlugin"))
+        .plugin(android_plugin("shared-text", "SharedTextPlugin"));
     builder
         .plugin(tauri_plugin_notification::init())
         .plugin(

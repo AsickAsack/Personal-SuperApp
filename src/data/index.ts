@@ -2,6 +2,7 @@ import { isTauri, notifyWrites, trackWrites } from "./db";
 import { createEventsRepository } from "./events";
 import { cleanFiles, scheduleCleanup } from "./fileCleanup";
 import { createFilesRepository } from "./files";
+import { createFoodRepository } from "./food";
 import { createInboxRepository } from "./inbox";
 import { shrinkImage } from "@/lib/shrinkImage";
 import { createLedgerRepository } from "./ledger";
@@ -37,6 +38,7 @@ export async function openStorage() {
   const shared = {
     spaces: followingRemote(sync, ["spaces"], createSpacesRepository(db, now)),
     files: createFilesRepository(db, files, now, shrinkImage),
+    food: followingRemote(sync, ["food_places", "food_visits", "food_photos"], createFoodRepository(db, now)),
     ledger: createLedgerRepository(db, now),
     /** 이 폰에서 읽은 결제 알림. 동기화하지 않으므로 동기화를 깨우지 않는 raw에 쓴다. */
     inbox: createInboxRepository(raw),

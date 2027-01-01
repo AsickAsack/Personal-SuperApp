@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Field, ignoreComposingEnter, MoneyInput } from "@/components/form";
 import { DatePicker } from "@/components/DatePicker";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -10,9 +11,9 @@ import { cn } from "@/lib/utils";
 import { emptyTx } from "./autopost";
 import { dueDate, isCredit, isDebt } from "./calc";
 import { dateIn, monthOf, shortDate } from "./dates";
-import { signed, won } from "./format";
+import { signed, won } from "@/lib/money";
 import { ACCOUNT_KINDS } from "./icons";
-import { AccountSelect, Field, ignoreComposingEnter, MoneyInput } from "./parts";
+import { AccountSelect } from "./parts";
 import { useLedger } from "./store";
 
 const OPENING: Partial<Record<AccountKind, string>> = {

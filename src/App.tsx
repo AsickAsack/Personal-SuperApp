@@ -19,6 +19,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Storage } from "@/data";
 import type { Space } from "@/data/spaces";
 import { useReminders } from "@/features/calendar/useReminders";
+import { useSharedPlaces } from "@/features/food/shared";
 import { useCardAlerts } from "@/features/ledger/useAlertItems";
 import { useAutoLock } from "@/features/notes/useAutoLock";
 
@@ -41,6 +42,7 @@ function Workspace({ storage, spaces, space }: { storage: Storage; spaces: Space
   useBackButton(useCallback(() => finishWork(repos), [repos]));
   useAutoLock(repos.notes);
   useCardAlerts(storage.inbox);
+  useSharedPlaces();
   useEffect(() => {
     // 화면에서 따로 처리하지 않은 저장 실패도 조용히 지나가지 않게 한다.
     const onFail = (e: PromiseRejectionEvent) => void toast.error("처리하지 못한 오류가 생겼습니다.", { id: "unhandled", description: String(e.reason) });

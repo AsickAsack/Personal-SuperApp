@@ -5,9 +5,9 @@
 
 # Dovle
 
-**메모, 캘린더, 프로젝트, 가계부를 한곳에서 쓰는 데스크톱 앱**
+**메모, 캘린더, 프로젝트, 가계부, 맛집 기록을 한곳에서 쓰는 데스크톱 앱**
 
-[공간](#공간) · [메모](#메모) · [캘린더](#캘린더) · [프로젝트](#프로젝트) · [가계부](#가계부) · [테마](#테마) · [동기화](#동기화) · [설치](#설치) · [개발](#개발)
+[공간](#공간) · [메모](#메모) · [캘린더](#캘린더) · [프로젝트](#프로젝트) · [가계부](#가계부) · [맛집](#맛집) · [테마](#테마) · [동기화](#동기화) · [설치](#설치) · [개발](#개발)
 
 <img src="docs/images/hero.webp" alt="메모, 프로젝트 타임라인, 가계부 화면" width="100%">
 
@@ -16,7 +16,7 @@
 - **내 컴퓨터에 저장합니다.** 계정도 서버도 필요 없고, 인터넷이 끊겨도 그대로 씁니다.
 - **원하면 내 서버로 동기화합니다.** 작은 서버를 직접 띄워 언제든 연결하면 여러 기기에서 같은 내용을 봅니다. 서버에는 암호문만 남습니다. [서버 띄우기](docs/self-hosting.md)
 - **기능끼리 이어집니다.** 프로젝트 작업에 메모를 붙이고, 메모에서는 연결된 작업이 보입니다.
-- **한 번에 찾습니다.** `Ctrl+K`(맥은 `⌘K`)로 메모, 일정, 작업, 가계부 내역을 함께 검색합니다.
+- **한 번에 찾습니다.** `Ctrl+K`(맥은 `⌘K`)로 메모, 일정, 작업, 가계부 내역, 맛집을 함께 검색합니다.
 - **한국 생활에 맞췄습니다.** 공휴일과 대체공휴일, 음력, 카드 결제일과 실적, 할부, 승인 문자를 압니다.
 - **폰과 폴드에서도 편합니다.** 안드로이드에서는 접은 화면과 펼친 화면에 맞춰 배치가 바뀌고, 접었다 펴도 보던 곳과 쓰던 글이 이어집니다.
 
@@ -24,7 +24,7 @@
 
 <img src="docs/images/spaces.webp" alt="왼쪽 위 메뉴에서 개인과 회사 공간을 바꾸는 화면" width="100%">
 
-메모, 캘린더, 프로젝트를 개인과 회사로 완전히 나눠 씁니다. 왼쪽 위 이름을 눌러 바꾸면 목록과 검색에도 그 공간의 내용만 나옵니다. 가계부는 어느 공간에서든 하나입니다.
+메모, 캘린더, 프로젝트를 개인과 회사로 완전히 나눠 씁니다. 왼쪽 위 이름을 눌러 바꾸면 목록과 검색에도 그 공간의 내용만 나옵니다. 가계부와 맛집은 어느 공간에서든 하나입니다.
 
 ## 메모
 
@@ -82,6 +82,12 @@
 </tr>
 </table>
 
+## 맛집
+
+먹은 곳의 별점, 메뉴, 금액, 코멘트, 사진을 적습니다. 한 가게에 여러 번 적으면 기록이 쌓이고 평균 별점이 나옵니다. 매장과 배달을 나눠 보고, 종류와 지역, "또 갈 곳"으로 골라 봅니다.
+
+위치는 지도에 핀을 찍어 넣습니다. 안드로이드에서는 지도 앱의 공유에서 Dovle을 고르면 가게 이름과 주소, 링크가 채워집니다. 계정이나 API 키는 필요 없습니다. 지도를 볼 때만 보는 곳의 지도를 [OpenFreeMap](https://openfreemap.org)에서 받고, 적은 내용은 보내지 않습니다.
+
 ## 테마
 
 <img src="docs/images/dark.webp" alt="라이트와 다크 화면" width="100%">
@@ -129,7 +135,7 @@ pnpm dev            # 브라우저에서 화면만 (http://localhost:1420, Index
 pnpm tauri dev      # 데스크톱 앱
 pnpm test           # 단위 시험
 ```
-화면 시험(`pnpm dev`를 켠 채): `CHROME=<크롬 실행 파일> node e2e/hangul.mjs`(한글 조합 입력 흉내), `notes.mjs`(메모), `ledger.mjs`(가계부), `alerts.mjs`(카드 알림), `planner.mjs`(캘린더, 프로젝트), `spaces.mjs`(공간), `themes.mjs`(테마), `motion.mjs`(움직임), `mobile.mjs`(폰과 폴드). 단위 시험과 화면 시험은 main에 올릴 때마다 GitHub Actions가 모두 돌린다.
+화면 시험(`pnpm dev`를 켠 채): `CHROME=<크롬 실행 파일> node e2e/hangul.mjs`(한글 조합 입력 흉내), `notes.mjs`(메모), `ledger.mjs`(가계부), `alerts.mjs`(카드 알림), `food.mjs`(맛집), `planner.mjs`(캘린더, 프로젝트), `spaces.mjs`(공간), `themes.mjs`(테마), `motion.mjs`(움직임), `mobile.mjs`(폰과 폴드). 단위 시험과 화면 시험은 main에 올릴 때마다 GitHub Actions가 모두 돌린다.
 
 ### 설치 파일
 ```
@@ -153,12 +159,14 @@ pnpm tauri android build --apk --target aarch64      # 안드로이드
 ### 구조
 - `migrations/<번호>_<이름>.sql`: SQLite 스키마. 번호는 겹치면 안 되고, 병합된 파일은 고치지 않는다. 앱은 `src-tauri/build.rs`가, 브라우저는 `browserDb`가 자동으로 모으므로 따로 등록하지 않는다.
 - `src/data/`: 저장소 인터페이스. 앱은 `tauriDb`, 브라우저는 `browserDb`. 새 저장소는 `src/data/<기능>.ts`에 만들고 `index.ts`에 한 줄 더한다.
-- 공간(개인, 회사1, 회사2): 메모, 캘린더, 프로젝트는 공간마다 완전히 나뉘고 가계부는 하나다. 규칙은 아래 "공간 구조".
+- 공간(개인, 회사1, 회사2): 메모, 캘린더, 프로젝트는 공간마다 완전히 나뉘고 가계부와 맛집은 하나다. 규칙은 아래 "공간 구조".
 - `src/app/`: 공통 화면 틀. 기능 화면은 `features.tsx`에 등록한다.
 - `src/features/<기능>/`: 기능별 화면. BlockNote는 `src/features/notes/`에서만 쓴다.
 - `src/components/ui/`: 공통 컴포넌트(shadcn/ui 방식).
 - `src/features/ledger/`: 가계부. 계산은 `calc.ts`, 반복 내역과 카드 대금 자동 기록은 `autopost.ts`, 문자 읽기는 `sms.ts`. 앱에 적기 전부터 갚던 할부(`installmentsPaid`)는 남은 돈만 담고 통계에서 빼며, 금액이 바뀌는 고정 내역은 `needsConfirm`으로 확인 전인지 가린다. 자산 금액을 보이는 새 화면은 `useLedger().locked`를 지켜야 한다.
 - 카드 알림: 안드로이드의 `CardAlerts.kt`가 고른 앱의 결제 알림을 폰의 임시 파일에 적고(앱이 꺼져 있어도 돈다), 앱이 켜지면 `useCardAlerts`가 `ledger_inbox`로 옮긴다. 금액과 가게는 볼 때마다 원문에서 읽고(`alerts.ts`), 한 결제의 알림 묶기와 취소 짝짓기도 거기서 한다. 원문이 든 `ledger_inbox`는 동기화하지 않는다. 안드로이드 15부터는 인증번호가 든 것 같은 알림의 내용을 시스템이 바꿔서 주는데 결제 알림도 걸릴 수 있어, 그때는 화면에 알린다(`HiddenAlert`). 시험 자료에는 실제 알림의 모양만 쓰고 이름, 카드번호, 금액은 지어낸다.
+- `src/features/food/`: 맛집. 가게(`food_places`)에 먹은 기록(`food_visits`)이, 기록에 사진(`food_photos`)이 달린다. 평균 별점과 지역은 저장하지 않고 `model.ts`가 계산한다. 네이버, 구글, 카카오의 검색 결과는 저장하면 안 되므로 검색 API를 쓰지 않고, 사용자가 공유한 글과 직접 찍은 핀만 담는다.
+- 지도는 `<FoodMap>`(MapLibre, OpenFreeMap). 지도 서버를 바꾸면 `tauri.conf.json`의 `connect-src`도 고친다. 공유받기는 안드로이드의 `SharedText.kt`가 받아 `src/features/food/shared.ts`가 폼을 연다.
 - `docs/images/`: 이 문서의 그림. `shots.mjs`가 예시 데이터를 채워 화면을 찍고, `build.mjs`가 그림으로 만든다. 공개 저장소이니 예시 데이터로만 찍는다.
 - `docs/hangul-test.md`: 폰에서 하는 한글 입력 시험.
 
@@ -182,7 +190,7 @@ pnpm tauri android build --apk --target aarch64      # 안드로이드
 - 공통 틀은 `useLayout()`의 세 가지다. `phone`(폭 600 미만)은 서랍과 아래 탭, `rail`(600 이상의 터치 기기나 768 미만)은 사이드바나 좁은 막대, `desktop`은 사이드바. CSS로는 `md:`와 `rail:`을 쓴다.
 - 본문은 창이 아니라 놓인 칸을 잰다. CSS는 `@lg/main:` 같은 컨테이너 쿼리, 계산이 필요하면 `useNarrow(ref, 폭)`을 쓴다. 사이드바나 상세 패널을 열어도 맞는다.
 - 키보드가 올라온 동안은 `useKeyboard()`가 참이다. 사이드바와 아래쪽 줄은 이때 꼭 필요한 것만 남긴다.
-- 폰에서 기능 안의 보기는 화면 아래에 둔다(가계부의 `ViewBar`). 위쪽은 한 손으로 닿기 어렵다.
+- 폰에서 기능 안의 보기는 화면 아래에 둔다(`<ViewBar>`). 위쪽은 한 손으로 닿기 어렵다.
 - 손가락용 크기는 `touch:`, 코드에서는 `TOUCH`로 준다. 가리켜야 나타나는 단추에는 `touch:opacity-100`을 함께 단다.
 - 머리글에 단추가 많으면 `<PageHeader twoRows>`와 `secondRow`로 좁을 때 두 줄로 나눈다.
 - 끌기는 `startDrag`를 쓴다. 손가락은 길게 눌러야 끌리고, 그 전에는 스크롤이다. 옆으로 밀어 넘기는 화면은 `<Slide swipe>`.
@@ -206,7 +214,7 @@ pnpm tauri android build --apk --target aarch64      # 안드로이드
 - 잠긴 그룹 안의 메모는 `src/data/notes.ts`가 모든 조회에서 뺀다. 메모를 읽는 새 조회를 만들 때도 여기를 거치고, 다른 표에서 `notes`를 바로 읽어 제목을 보여 주지 않는다. 잠금은 화면에서 가리는 것이며 저장 내용을 암호화하지 않는다.
 - 첨부 파일은 `files.add`가 돌려준 주소만 저장하고 `useFileUrl(주소)`로 그린다. 이미지는 넣을 때 `shrinkImage`가 줄인다(`original`이면 그대로).
 - 어디에서도 쓰지 않는 파일은 30일 뒤 `fileCleanup.ts`가 지운다. 동기화하는 모든 표의 모든 열에서 주소를 찾으므로 새 표도 저절로 지켜진다. 주소를 줄여 적거나 나눠 적지 않는다. DB가 아닌 곳에 주소를 두면 `keep`으로 넣고, 그만 쓸 때 `release`를 부른다. 상위만 지우는 표를 만들면 `GONE`에 적는다.
-- 크게 보기는 `<ImageViewer>`. 작업의 사진은 사진마다 `project_images`의 한 행이다.
+- 사진을 고르고 붙여 넣고 보여 주는 것은 `src/components/images.tsx`, 크게 보기는 `<ImageViewer>`, 폼의 칸과 금액은 `src/components/form.tsx`. 작업의 사진은 사진마다 `project_images`의 한 행이다.
 - 전체 검색(⌘/Ctrl+K)에 넣으려면 `features.tsx`의 `search`에 `SearchProvider`를 단다.
 - 색은 `src/index.css`의 토큰만 쓴다. 그래야 캐릭터 테마가 저절로 적용된다. 분류 색은 `src/lib/tagColors.ts`, 증감은 `text-positive`와 `text-negative`.
 - 날짜는 `src/lib/dates.ts`의 'YYYY-MM-DD' 문자열로 다룬다. 달력과 색 고르기는 `src/components/`의 `MonthGrid`, `DatePicker`(하루 전후 단추가 필요하면 `DateStepper`), `ColorPicker`를 쓴다.

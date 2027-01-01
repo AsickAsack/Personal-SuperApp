@@ -2,6 +2,7 @@ import { beforeEach, expect, test } from "vitest";
 import type { SqlDb } from "./db";
 import { cleanFiles, KEEP_UNUSED, type CleanupServer } from "./fileCleanup";
 import { createFilesRepository, type FilesRepository } from "./files";
+import { createFoodRepository } from "./food";
 import { createNotesRepository, type NotesRepository } from "./notes";
 import { createProjectsRepository, type ProjectsRepository } from "./projects";
 import { createSpacesRepository, DEFAULT_SPACE } from "./spaces";
@@ -162,4 +163,18 @@ test("이 버전이 모르는 표를 쓰는 기기가 있으면 정리하지 않
   await db.execute("UPDATE sync_extra SET tbl = 'notes'"); // 앱을 업데이트해 이제 아는 표가 되었다
   await clean();
   expect(kept(url)).toBe(false);
+});
+
+test("맛집 사진은 기록이나 가게를 지우면 쓰지 않는 것이 된다", async () => {
+  const food = createFoodRepository(db, now);
+  const visit = (id: string, placeId: string) => ({ id, placeId, date: "2027-01-01", way: "dine" as const, menu: "", rating: null, comment: "", amount: null, again: null });
+  const place = (id: string) => ({ id, name: id, kind: "", address: "", lat: null, lng: null, mapUrl: "" });
+  const [live, goneVisit, gonePlace] = [await photo(), await photo(), await photo()];
+  await food.save({ place: place("a"), visit: visit("1", "a"), newPhotos: [live] });
+  await food.save({ visit: visit("2", "a"), newPhotos: [goneVisit] });
+  await food.save({ place: place("b"), visit: visit("3", "b"), newPhotos: [gonePlace] });
+  await food.removeVisit("2");
+  await food.removePlace("b");
+  await later();
+  expect([live, goneVisit, gonePlace].map(kept)).toEqual([true, false, false]);
 });

@@ -43,6 +43,9 @@ export const SYNCED: Record<string, SyncedTable> = {
   ledger_recurring: { groups: [["type", "amount", "account_id", "to_account_id", "category_id"], ["freq", "every", "start_date", "end_date"]] },
   ledger_budgets: {},
   ledger_lock: {},
+  food_places: { groups: [["lat", "lng"]] },
+  food_visits: {},
+  food_photos: {},
 };
 export const LOCAL_ONLY = ["sync_state", "sync_outbox", "sync_extra", "ledger_inbox"];
 

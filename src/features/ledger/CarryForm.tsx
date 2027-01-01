@@ -2,6 +2,7 @@ import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { navigate } from "@/app/router";
+import { Field, ignoreComposingEnter, MoneyInput } from "@/components/form";
 import { Exit } from "@/components/motion";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -13,8 +14,8 @@ import { AccountDialog } from "./AccountDialog";
 import { emptyTx } from "./autopost";
 import { carryChoices, closingMonth, type CreditCard, cycleStart, dueDate, isCredit, nextStatement, splitInstallments, statements } from "./calc";
 import { addMonths, fullDate, shortDate } from "./dates";
-import { won } from "./format";
-import { AccountSelect, Field, ignoreComposingEnter, MoneyInput } from "./parts";
+import { won } from "@/lib/money";
+import { AccountSelect } from "./parts";
 import { type TxDraft, useLedger, visibleAccounts } from "./store";
 import { CategoryPicker } from "./TxDialog";
 

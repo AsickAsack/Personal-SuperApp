@@ -1,11 +1,11 @@
 import { useState } from "react";
+import { ignoreComposingEnter, MoneyInput } from "@/components/form";
 import { Button } from "@/components/ui/button";
 import type { Tx } from "@/data/ledger";
 import { confirmedAmounts } from "./calc";
 import { shortDate } from "./dates";
-import { won } from "./format";
+import { won } from "@/lib/money";
 import { TxIcon } from "./icons";
-import { ignoreComposingEnter, MoneyInput } from "./parts";
 import { useLedger } from "./store";
 
 /** 금액이 매번 다른 고정 내역 가운데 실제 금액을 아직 넣지 않은 것. 오래된 것부터 한 줄씩 묻는다. 없으면 아무것도 그리지 않는다. */

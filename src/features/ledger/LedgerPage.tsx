@@ -1,6 +1,7 @@
 import { BellRing, CalendarClock, CalendarDays, ChartColumn, CreditCard, LayoutDashboard, List, Lock, MessageSquareText, PiggyBank, Plus, Repeat, Tags, Wallet } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { PageHeader } from "@/app/PageHeader";
+import { ViewBar } from "@/app/ViewBar";
 import { navigate, replaceRoute, useRoute } from "@/app/router";
 import { shortcut, useShortcut } from "@/app/shortcut";
 import { SidebarHeading, SidebarItem, SidebarPanel } from "@/app/Sidebar";
@@ -30,7 +31,6 @@ import { SummaryView } from "./SummaryView";
 import { TxDialog } from "./TxDialog";
 import { TxList } from "./TxList";
 import { useWaitingCount } from "./useAlertItems";
-import { ViewBar } from "./ViewBar";
 
 const MENU = [
   { id: "summary", label: "요약", icon: LayoutDashboard },
@@ -151,7 +151,7 @@ function Ledger() {
           )}
         </>
       )}
-      <ViewBar views={VIEWS} view={view === "account" ? "assets" : view} onSelect={(id) => navigate("ledger", id)} />
+      <ViewBar name="가계부" views={VIEWS} view={view === "account" ? "assets" : view} onSelect={(id) => navigate("ledger", id)} />
       <TxDialog />
     </>
   );

@@ -171,6 +171,18 @@ const steps = {
     launch();
     await see("어느책방");
   },
+  async "지도 앱에서 공유하면 맛집 기록이 채워져 열린다"() {
+    const share = (name) => shell(`am start -W -a android.intent.action.SEND -t text/plain -n ${identifier}/.MainActivity --es android.intent.extra.TEXT '[네이버 지도]\n${name}\n서울 마포구 어느길 1\nhttps://naver.me/${name.length}'`);
+    shell(`am force-stop ${identifier}`);
+    share("꺼진식당");
+    await see("맛집 기록하기");
+    await see("꺼진식당");
+    shot("8-공유받은 맛집");
+    await tap("취소");
+    share("켜진식당본점");
+    await see("켜진식당본점");
+    await see("서울 마포구 어느길 1");
+  },
 };
 
 const server = createServer((_, res) => {

@@ -12,7 +12,7 @@ import { budgetsFor, cumulativeExpense, inMonth, installmentPlans, isCredit, net
 import { BarChart, Donut, Legend, LineChart, type Share, StackedBar } from "./charts";
 import { ConfirmAmounts } from "./ConfirmAmounts";
 import { addDays, addMonths, dateIn, dayOf, daysBetween, daysIn, monthLabel, monthOf, shortDate } from "./dates";
-import { compact, signed, won } from "./format";
+import { compact, signed, won } from "@/lib/money";
 import { ACCOUNT_KINDS, CategoryIcon, TxIcon } from "./icons";
 import { Plans } from "./InstallmentsView";
 import { Body, Empty, Meter } from "./parts";

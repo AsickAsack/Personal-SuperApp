@@ -10,7 +10,7 @@ import {
 } from "./calc";
 import { ticks } from "./charts";
 import { addDays, addMonths, dateIn } from "./dates";
-import { compact, evalAmount, won } from "./format";
+import { compact, evalAmount, won } from "@/lib/money";
 import { parseSms } from "./sms";
 
 let db: SqlDb;

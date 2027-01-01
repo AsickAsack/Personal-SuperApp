@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { compact, won } from "./format";
+import { compact, won } from "@/lib/money";
 
 const PAD = { top: 18, right: 8, bottom: 22, left: 56 };
 

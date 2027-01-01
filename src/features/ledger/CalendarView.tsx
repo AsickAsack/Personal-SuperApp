@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { inMonth, upcoming } from "./calc";
 import { addDays, dateIn, dateLabel, dayOf, daysIn, monthOf, WEEKDAYS, weekday } from "./dates";
-import { compact, signed, won } from "./format";
+import { compact, signed, won } from "@/lib/money";
 import { TxIcon } from "./icons";
 import { Empty } from "./parts";
 import { useLedger } from "./store";

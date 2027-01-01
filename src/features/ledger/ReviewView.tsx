@@ -14,7 +14,7 @@ import { emptyTx, stableId } from "./autopost";
 import { isCredit } from "./calc";
 import { ConfirmAmounts } from "./ConfirmAmounts";
 import { shortDate } from "./dates";
-import { won } from "./format";
+import { won } from "@/lib/money";
 import { CategoryIcon, TxIcon } from "./icons";
 import { AccountSelect, Body, Empty, Section, TxAmount } from "./parts";
 import { useLedger } from "./store";

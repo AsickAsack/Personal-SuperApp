@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { type InstallmentPlan, installmentPlans, isCredit } from "./calc";
 import { BarChart } from "./charts";
 import { addMonths, fullDate, monthLabel, monthOf, shortDate } from "./dates";
-import { won } from "./format";
+import { won } from "@/lib/money";
 import { CategoryIcon } from "./icons";
 import { Body, Empty, Meter, Section } from "./parts";
 import { useLedger, visibleAccounts } from "./store";

@@ -8,8 +8,16 @@ fn main() {
             "status", "choose", "dismissHidden", "apps", "list", "ack", "watch", "settings", "info",
         ])
         .default_permission(tauri_build::DefaultPermissionRule::AllowAllCommands);
-    tauri_build::try_build(tauri_build::Attributes::new().plugin("card-alerts", card_alerts))
-        .expect("tauri-build");
+    // 안드로이드의 SharedText.kt에 있는 명령
+    let shared_text = tauri_build::InlinedPlugin::new()
+        .commands(&["take", "watch"])
+        .default_permission(tauri_build::DefaultPermissionRule::AllowAllCommands);
+    tauri_build::try_build(
+        tauri_build::Attributes::new()
+            .plugin("card-alerts", card_alerts)
+            .plugin("shared-text", shared_text),
+    )
+    .expect("tauri-build");
 }
 
 /// migrations/0002_note_pages.sql 같은 파일을 (번호, 이름, 내용) 목록으로 만든다.

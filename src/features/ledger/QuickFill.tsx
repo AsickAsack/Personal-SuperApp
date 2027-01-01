@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import type { Tx } from "@/data/ledger";
 import { addDays } from "./dates";
-import { compact } from "./format";
+import { compact } from "@/lib/money";
 import { CategoryIcon } from "./icons";
 import { useLedger } from "./store";
 

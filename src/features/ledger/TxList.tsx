@@ -12,7 +12,7 @@ import { TOUCH } from "@/lib/screen";
 import { cn } from "@/lib/utils";
 import { inMonth, totals } from "./calc";
 import { dateLabel } from "./dates";
-import { signed, won } from "./format";
+import { signed, won } from "@/lib/money";
 import { TxIcon } from "./icons";
 import { AccountSelect, Empty, TxAmount } from "./parts";
 import { type Filter, NO_FILTER, sortedCategories, useLedger } from "./store";

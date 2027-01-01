@@ -13,7 +13,7 @@ import { NoteIcon } from "@/features/notes/NoteIcon";
 import type { NoteTree } from "@/features/notes/tree";
 import { tagSolid } from "@/lib/tagColors";
 import { cn } from "@/lib/utils";
-import { DraftImages, ImageList, PickImages, useDraftImages, useImageDrop, useSaveImages } from "./images";
+import { DraftImages, ImageList, PickImages, useDraftImages, useImageDrop, useSaveImages } from "@/components/images";
 import { CustomCell, PriorityCell, RangeCell, TextCell } from "./cells";
 import { isOverdue } from "./model";
 import { LinkNote } from "./NoteLinks";
@@ -127,7 +127,7 @@ export function ItemPanel(props: ProjectViewProps & { item: ProjectItem; tree: N
         </dl>
 
         <Section title="설명">
-          <WritingBox over={drop.over} images={<ImageList images={images} />} tools={<PickImages label="설명에 사진 넣기" onPick={addImages} />}>
+          <WritingBox over={drop.over} images={<ImageList images={images} onRemove={repo.removeImage} onRestore={repo.restoreImage} />} tools={<PickImages label="설명에 사진 넣기" onPick={addImages} />}>
             <DescriptionArea key={item.id} value={item.description} onSave={(description) => actions.patch("item", item.id, { description })} />
           </WritingBox>
         </Section>
@@ -396,7 +396,7 @@ function Updates({ projectId, itemId }: { projectId: string; itemId: string }) {
               </Button>
             </div>
             {u.body && <p className="whitespace-pre-wrap">{u.body}</p>}
-            <ImageList images={u.images} />
+            <ImageList images={u.images} onRemove={repo.removeImage} onRestore={repo.restoreImage} />
           </li>
         ))}
       </ol>

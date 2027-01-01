@@ -3,10 +3,9 @@ import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from
 import { toast } from "sonner";
 import { useRepos } from "@/app/context";
 import { useFileUrl } from "@/app/useFileUrl";
-import { ImageViewer } from "@/components/ImageViewer";
+import { ImageViewer } from "./ImageViewer";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import type { ProjectImage } from "@/data/projects";
 import { cn } from "@/lib/utils";
 
 const TILE = "overflow-hidden rounded-md border bg-muted outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
@@ -36,6 +35,12 @@ async function usable(files: File[]) {
 
 /** 용량을 줄이지 않고 넣기로 고른 파일 */
 const originals = new WeakSet<File>();
+
+export interface StoredImage {
+  id: string;
+  /** FilesRepository의 주소 */
+  file: string;
+}
 
 /** 이미지를 저장소에 넣고 그 주소들로 save를 부른다. 모두 저장했으면 true */
 export function useSaveImages() {
@@ -134,14 +139,13 @@ export function PickImages({ label, onPick }: { label: string; onPick: (files: F
 }
 
 /** 저장한 사진. 누르면 크게 보고, 거기서 지운다. */
-export function ImageList({ images }: { images: ProjectImage[] }) {
-  const { projects: repo } = useRepos();
+export function ImageList({ images, onRemove, onRestore }: { images: StoredImage[]; onRemove: (id: string) => Promise<void>; onRestore: (id: string) => Promise<void> }) {
   const [open, setOpen] = useState<string>();
-  const remove = (image: ProjectImage) => {
+  const remove = (image: StoredImage) => {
     const at = images.indexOf(image);
     setOpen((images[at + 1] ?? images[at - 1])?.id);
-    repo.removeImage(image.id).then(
-      () => toast("사진을 지웠습니다.", { action: { label: "되돌리기", onClick: () => void repo.restoreImage(image.id) } }),
+    onRemove(image.id).then(
+      () => toast("사진을 지웠습니다.", { action: { label: "되돌리기", onClick: () => void onRestore(image.id) } }),
       () => toast.error("사진을 지우지 못했습니다. 다시 시도해 주세요."),
     );
   };

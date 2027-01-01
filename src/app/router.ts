@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { DEFAULT_SPACE } from "@/data/spaces";
 
-export type FeatureId = "notes" | "calendar" | "projects" | "ledger";
+export type FeatureId = "notes" | "calendar" | "projects" | "ledger" | "food";
 
 export interface Route {
   /** 지금 공간의 id. 주소에 함께 적으므로 뒤로 가기를 누르면 공간도 되돌아간다. */
@@ -12,7 +12,7 @@ export interface Route {
 }
 
 const LAST = "last-route";
-const FEATURE_IDS: FeatureId[] = ["notes", "calendar", "projects", "ledger"];
+const FEATURE_IDS: FeatureId[] = ["notes", "calendar", "projects", "ledger", "food"];
 /** 열어 둔 것이 공간마다 다른 기능. 공간을 바꾸면 그 공간에서 마지막으로 보던 곳을 연다. */
 const REMEMBERED: FeatureId[] = ["notes", "projects"];
 const placeKey = (space: string, feature: FeatureId) => `last-place:${space}:${feature}`;

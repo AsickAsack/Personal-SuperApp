@@ -1,6 +1,7 @@
 import { Trash2 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { Field, ignoreComposingEnter, MoneyInput } from "@/components/form";
 import { DateStepper } from "@/components/DatePicker";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -15,11 +16,11 @@ import { cn } from "@/lib/utils";
 import { emptyTx } from "./autopost";
 import { closingMonth, dueDate, isCredit, nextStatement, splitInstallments } from "./calc";
 import { shortDate } from "./dates";
-import { won } from "./format";
+import { won } from "@/lib/money";
 import { CategoryIcon } from "./icons";
 import { AmountSteps, FrequentPicks } from "./QuickFill";
 import { CarryForm, CarryOffer } from "./CarryForm";
-import { AccountSelect, Field, ignoreComposingEnter, MoneyInput } from "./parts";
+import { AccountSelect } from "./parts";
 import { sortedCategories, type TxDraft, useLedger } from "./store";
 
 const LAST_ACCOUNT = "ledger-last-account";

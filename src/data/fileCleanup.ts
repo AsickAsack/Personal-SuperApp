@@ -19,6 +19,8 @@ export interface CleanupServer {
  * 휴지통의 메모, 잠긴 그룹, 지운 공간, 이전 버전은 모두 되살릴 수 있으므로 쓰는 것이다.
  */
 const GONE: Record<string, string> = {
+  food_photos: `EXISTS (SELECT 1 FROM food_visits v LEFT JOIN food_places p ON p.id = v.place_id
+    WHERE v.id = t.visit_id AND (v.deleted = 1 OR p.deleted = 1))`,
   note_versions: "EXISTS (SELECT 1 FROM notes n WHERE n.id = t.note_id AND n.deleted = 1)",
   project_images: `EXISTS (SELECT 1 FROM projects p WHERE p.id = t.project_id AND p.deleted = 1)
     OR EXISTS (SELECT 1 FROM project_updates u WHERE u.id = t.update_id AND u.deleted = 1)

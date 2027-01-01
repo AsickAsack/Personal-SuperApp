@@ -11,7 +11,7 @@ import { AccountMenu } from "./AssetsView";
 import { cardPayment } from "./autopost";
 import { cardUsage, closingMonth, type CreditCard, dueDate, inMonth, isCard, isCredit, nextStatement, type Statement, statements } from "./calc";
 import { addMonths, dateIn, daysBetween, monthLabel, monthOf, shortDate } from "./dates";
-import { signed, won } from "./format";
+import { signed, won } from "@/lib/money";
 import { ACCOUNT_KINDS, CategoryIcon } from "./icons";
 import { Body, Empty, Meter, Section } from "./parts";
 import { useLedger, visibleAccounts } from "./store";
