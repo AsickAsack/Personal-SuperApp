@@ -3,7 +3,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useRepos } from "@/app/context";
 import { PageHeader } from "@/app/PageHeader";
-import { hrefFor, openNote } from "@/app/router";
+import { hrefFor } from "@/app/router";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Hint } from "@/components/ui/tooltip";
@@ -19,6 +19,7 @@ import { HistoryDialog } from "./HistoryDialog";
 import { InputLog } from "./InputLog";
 import { NoteIcon } from "./NoteIcon";
 import { Outline } from "./Outline";
+import { Related } from "./Related";
 import { noteTitle } from "./tree";
 import { useAutosave, type SaveState } from "./useAutosave";
 import { useNoteActions } from "./useNoteActions";
@@ -221,7 +222,7 @@ export function NoteView({ note, autoFocus, embedded, onReload }: { note: Note; 
               className="field-sizing-content block w-full resize-none bg-transparent px-5 pt-1 pb-3 text-3xl leading-tight font-bold outline-none placeholder:text-muted-foreground/40 md:px-[3.375rem] md:text-[2.125rem]"
             />
             <Editor editor={editor} noteId={note.id} onChange={touch} flush={flush} />
-            <Related noteId={note.id} editor={editor} />
+            <Related noteId={note.id} editor={editor} showProjects={!embedded} />
           </div>
           <div className="hidden w-52 shrink-0 pt-24 pr-4 @5xl:block">
             <Outline editor={editor} />
@@ -232,48 +233,5 @@ export function NoteView({ note, autoFocus, embedded, onReload }: { note: Note; 
       {logging && <InputLog target={root} readDocument={() => editor.document} />}
       <HistoryDialog noteId={note.id} open={historyOpen} onOpenChange={setHistoryOpen} onRestore={restore} />
     </div>
-  );
-}
-
-/** 본문에 블록으로 넣지 않은 하위 페이지와, 이 페이지를 언급한 페이지 */
-function Related({ noteId, editor }: { noteId: string; editor: ReturnType<typeof useNotesEditor> }) {
-  const { notes } = useRepos();
-  const tree = useTreeContext();
-  const [backlinks, setBacklinks] = useState<NoteSummary[]>([]);
-  const [shown, setShown] = useState<ReadonlySet<string>>(new Set());
-  useEffect(() => {
-    let live = true;
-    void notes.backlinks(noteId).then((list) => live && setBacklinks(list));
-    const ids = new Set<string>();
-    editor.forEachBlock((b) => {
-      if (b.type === "page") ids.add(b.props.pageId);
-      return true;
-    });
-    setShown(ids);
-    return () => void (live = false);
-    // tree는 저장할 때마다 바뀌므로 저장 뒤에 다시 모은다.
-  }, [tree, notes, noteId, editor]);
-
-  const children = (tree?.children.get(noteId) ?? []).filter((n) => !shown.has(n.id));
-  return (
-    <div className="space-y-6 px-5 pt-8 md:px-[3.375rem]">
-      <PageLinks title="하위 페이지" notes={children} />
-      <PageLinks title="이 페이지를 언급한 페이지" notes={backlinks} />
-    </div>
-  );
-}
-
-function PageLinks({ title, notes }: { title: string; notes: NoteSummary[] }) {
-  if (notes.length === 0) return null;
-  return (
-    <section aria-label={title}>
-      <h2 className="mb-1 border-t pt-3 text-xs font-medium text-muted-foreground">{title}</h2>
-      {notes.map((n) => (
-        <button key={n.id} type="button" onClick={() => openNote(n.id)} className="flex h-8 w-full items-center gap-2 rounded-md px-1 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
-          <NoteIcon icon={n.icon} />
-          <span className="truncate">{noteTitle(n)}</span>
-        </button>
-      ))}
-    </section>
   );
 }
