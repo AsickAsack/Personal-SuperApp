@@ -2,9 +2,8 @@
 // 주의: 이 기계의 앱과 데이터를 지운다. 빌려 쓰는 시험 기계에서만 돌린다.
 // 실행: node e2e/macos.mjs <스크린샷 폴더> <새 버전 .dmg> <옛 버전 .app.tar.gz>   (update/에 latest.json과 새 버전 파일)
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
-import { createServer } from "node:http";
 import { homedir } from "node:os";
 
 const [shots, dmg, old] = process.argv.slice(2);
@@ -101,12 +100,17 @@ const steps = {
   async "옛 버전이 앱 안에서 새 버전으로 바뀌고, 직전까지 쓴 글이 남는다"() {
     reset();
     sh("tar", "-xzf", old, "-C", "/Applications");
-    const server = createServer((req, res) => {
-      const body = readFileSync(`update${req.url}`);
-      res.writeHead(200, { "content-length": body.length }).end(body);
-    }).listen(8787, "127.0.0.1");
+    // 화면을 읽는 동안 이 프로세스가 멈추므로 서버는 따로 띄운다.
+    server = spawn("python3", ["-m", "http.server", "8787", "--bind", "127.0.0.1", "--directory", "update"], { stdio: "inherit" });
+    await sleep(1500);
     launch();
-    await button(`새 버전 ${version}`);
+    await button(`새 버전 ${version}`, { timeout: 40000 }).catch(async (e) => {
+      // 왜 못 찾았는지 창에 나온 말을 남긴다.
+      await press("버전 0.0.1");
+      await sleep(18000);
+      console.log("확인 창:", jxa('const texts = []; for (const e of walk(app)) if (role(e) === "AXStaticText") texts.push(label(e)); texts.join(" | ");'));
+      throw e;
+    });
     await write("before update");
     await press(`새 버전 ${version}`);
     const before = pid();
@@ -122,12 +126,11 @@ const steps = {
     shot("3-업데이트한 뒤");
     assert.equal(installedVersion(), version);
     sh("codesign", "--verify", "--deep", "--strict", appPath());
-    server.closeAllConnections();
-    server.close();
     await quit();
   },
 };
 
+let server;
 let failed = 0;
 for (const [name, run] of Object.entries(steps)) {
   try {
@@ -144,4 +147,5 @@ for (const [name, run] of Object.entries(steps)) {
     } catch {}
   }
 }
+server?.kill();
 process.exit(failed ? 1 : 0);
