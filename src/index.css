@@ -1,82 +1,135 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "pretendard/dist/web/variable/pretendardvariable.css";
 @source "../node_modules/@blocknote/shadcn";
 
 @custom-variant dark (&:is(.dark *));
 
-/* Light theme ShadCN CSS variables. */
+/* 색 토큰. 화면에서는 색 값을 직접 쓰지 말고 이 이름을 쓴다. */
 :root {
-  --radius: 0.625rem;
+  --radius: 0.5rem;
   --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  --foreground: oklch(0.25 0.012 250);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: oklch(0.25 0.012 250);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --popover-foreground: oklch(0.25 0.012 250);
+  --primary: oklch(0.47 0.08 200);
+  --primary-foreground: oklch(0.99 0.003 200);
+  --secondary: oklch(0.955 0.004 250);
+  --secondary-foreground: oklch(0.3 0.012 250);
+  --muted: oklch(0.96 0.004 250);
+  --muted-foreground: oklch(0.52 0.014 250);
+  --accent: oklch(0.955 0.005 250);
+  --accent-foreground: oklch(0.25 0.012 250);
+  --destructive: oklch(0.55 0.19 27);
+  --border: oklch(0.915 0.005 250);
+  --input: oklch(0.88 0.007 250);
+  --ring: oklch(0.6 0.08 200);
+  --sidebar: oklch(0.977 0.004 250);
+  --sidebar-foreground: oklch(0.38 0.012 250);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: oklch(0.935 0.007 250);
+  --sidebar-accent-foreground: oklch(0.25 0.012 250);
+  --sidebar-border: oklch(0.925 0.005 250);
+  --sidebar-ring: var(--ring);
+  /* 돈의 증감, 상태의 좋고 나쁨 */
+  --positive: oklch(0.5 0.11 155);
+  --negative: oklch(0.55 0.17 25);
+  /* 분류 색: 원색 / 옅은 배경 / 그 위의 글자 (src/lib/tagColors.ts) */
+  --tag-gray: oklch(0.55 0.015 250);
+  --tag-gray-bg: oklch(0.945 0.005 250);
+  --tag-gray-fg: oklch(0.42 0.015 250);
+  --tag-red: oklch(0.57 0.13 25);
+  --tag-red-bg: oklch(0.945 0.032 25);
+  --tag-red-fg: oklch(0.41 0.095 25);
+  --tag-orange: oklch(0.57 0.13 52);
+  --tag-orange-bg: oklch(0.945 0.032 52);
+  --tag-orange-fg: oklch(0.41 0.095 52);
+  --tag-yellow: oklch(0.62 0.13 85);
+  --tag-yellow-bg: oklch(0.945 0.032 85);
+  --tag-yellow-fg: oklch(0.41 0.095 85);
+  --tag-green: oklch(0.57 0.13 150);
+  --tag-green-bg: oklch(0.945 0.032 150);
+  --tag-green-fg: oklch(0.41 0.095 150);
+  --tag-teal: oklch(0.57 0.13 195);
+  --tag-teal-bg: oklch(0.945 0.032 195);
+  --tag-teal-fg: oklch(0.41 0.095 195);
+  --tag-blue: oklch(0.57 0.13 250);
+  --tag-blue-bg: oklch(0.945 0.032 250);
+  --tag-blue-fg: oklch(0.41 0.095 250);
+  --tag-purple: oklch(0.57 0.13 300);
+  --tag-purple-bg: oklch(0.945 0.032 300);
+  --tag-purple-fg: oklch(0.41 0.095 300);
+  --tag-pink: oklch(0.57 0.13 350);
+  --tag-pink-bg: oklch(0.945 0.032 350);
+  --tag-pink-fg: oklch(0.41 0.095 350);
+  --chart-1: var(--tag-teal);
+  --chart-2: var(--tag-orange);
+  --chart-3: var(--tag-blue);
+  --chart-4: var(--tag-yellow);
+  --chart-5: var(--tag-purple);
 }
 
-/* Dark theme ShadCN CSS variables. */
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
+  --background: oklch(0.21 0.006 262);
+  --foreground: oklch(0.91 0.005 262);
+  --card: oklch(0.24 0.007 262);
+  --card-foreground: oklch(0.91 0.005 262);
+  --popover: oklch(0.255 0.008 262);
+  --popover-foreground: oklch(0.91 0.005 262);
+  --primary: oklch(0.76 0.085 195);
+  --primary-foreground: oklch(0.2 0.02 200);
+  --secondary: oklch(0.29 0.008 262);
+  --secondary-foreground: oklch(0.91 0.005 262);
+  --muted: oklch(0.28 0.008 262);
+  --muted-foreground: oklch(0.68 0.012 262);
+  --accent: oklch(0.31 0.009 262);
+  --accent-foreground: oklch(0.94 0.005 262);
+  --destructive: oklch(0.7 0.16 24);
+  --border: oklch(1 0 0 / 9%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --ring: oklch(0.62 0.07 195);
+  --sidebar: oklch(0.185 0.006 262);
+  --sidebar-foreground: oklch(0.8 0.008 262);
+  --sidebar-accent: oklch(0.265 0.009 262);
+  --sidebar-accent-foreground: oklch(0.94 0.005 262);
+  --sidebar-border: oklch(1 0 0 / 7%);
+  --positive: oklch(0.77 0.12 155);
+  --negative: oklch(0.73 0.13 25);
+  --tag-gray: oklch(0.6 0.012 262);
+  --tag-gray-bg: oklch(0.33 0.01 262);
+  --tag-gray-fg: oklch(0.87 0.008 262);
+  --tag-red: oklch(0.62 0.13 25);
+  --tag-red-bg: oklch(0.33 0.055 25);
+  --tag-red-fg: oklch(0.87 0.07 25);
+  --tag-orange: oklch(0.62 0.13 52);
+  --tag-orange-bg: oklch(0.33 0.055 52);
+  --tag-orange-fg: oklch(0.87 0.07 52);
+  --tag-yellow: oklch(0.68 0.13 85);
+  --tag-yellow-bg: oklch(0.33 0.055 85);
+  --tag-yellow-fg: oklch(0.87 0.07 85);
+  --tag-green: oklch(0.62 0.13 150);
+  --tag-green-bg: oklch(0.33 0.055 150);
+  --tag-green-fg: oklch(0.87 0.07 150);
+  --tag-teal: oklch(0.62 0.13 195);
+  --tag-teal-bg: oklch(0.33 0.055 195);
+  --tag-teal-fg: oklch(0.87 0.07 195);
+  --tag-blue: oklch(0.62 0.13 262);
+  --tag-blue-bg: oklch(0.33 0.055 262);
+  --tag-blue-fg: oklch(0.87 0.07 262);
+  --tag-purple: oklch(0.62 0.13 300);
+  --tag-purple-bg: oklch(0.33 0.055 300);
+  --tag-purple-fg: oklch(0.87 0.07 300);
+  --tag-pink: oklch(0.62 0.13 350);
+  --tag-pink-bg: oklch(0.33 0.055 350);
+  --tag-pink-fg: oklch(0.87 0.07 350);
 }
 
 /* Extending Tailwind theme with ShadCN utility classes. */
 @theme inline {
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "D2Coding", "Liberation Mono", "Pretendard Variable", monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -92,7 +145,8 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
+  --color-positive: var(--positive);
+  --color-negative: var(--negative);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -134,7 +188,7 @@
   body {
     @apply bg-background text-foreground antialiased;
     font-family:
-      system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", sans-serif;
+      "Pretendard Variable", system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", sans-serif;
     overscroll-behavior: none;
     word-break: keep-all;
     overflow-wrap: anywhere;
@@ -142,14 +196,35 @@
   button {
     cursor: default;
   }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklch, var(--muted-foreground) 35%, transparent) transparent;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 }
 
-/* BlockNote를 앱 배경과 글꼴에 맞춘다. */
-.note-editor .bn-editor {
+/* BlockNote를 앱 배경과 글꼴, 크기에 맞춘다. */
+.note-editor .bn-root,
+.note-editor .bn-editor,
+.bn-suggestion-menu {
   --bn-font-family: inherit;
-  background: transparent;
   font-family: inherit;
-  padding-inline: 3.375rem 1.5rem;
+}
+.note-editor .bn-editor {
+  background: transparent;
+  color: var(--foreground);
+  line-height: 1.65;
+  padding-inline: 3.375rem;
+}
+.note-preview .bn-editor {
+  padding-inline: 2.5rem;
 }
 @media (max-width: 767px) {
   .note-editor .bn-editor {
@@ -160,7 +235,138 @@
     display: none;
   }
 }
+.note-editor [data-content-type="heading"] {
+  --level: 1.75rem;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+.note-editor [data-content-type="heading"][data-level="2"] {
+  --level: 1.375rem;
+}
+.note-editor [data-content-type="heading"][data-level="3"] {
+  --level: 1.125rem;
+}
+/* 빈 블록 안내 글은 기울이지 않고 옅게 */
+.note-editor .bn-editor .bn-has-placeholder.bn-block-content::after,
+.note-editor .bn-editor .bn-has-placeholder > .bn-block-content::after {
+  font-style: normal;
+  color: color-mix(in oklch, var(--muted-foreground) 65%, transparent);
+}
+/* 이미지 올리기 창 */
+.bn-panel {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--popover);
+  padding: 0.5rem;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+}
+.bn-panel .bn-tab-panel {
+  border: 0;
+  box-shadow: none;
+  padding: 0.25rem;
+}
+.bn-menu-item {
+  white-space: nowrap;
+}
+.note-editor .bn-add-file-button {
+  border-radius: 8px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+.note-editor [data-content-type="quote"] blockquote {
+  border-left: 3px solid var(--foreground);
+  color: inherit;
+}
+.note-editor [data-content-type="checkListItem"] input {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--primary);
+}
+.note-editor .bn-inline-content code {
+  border-radius: 4px;
+  background: var(--muted);
+  padding: 0.1em 0.35em;
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+}
+.note-editor .bn-inline-content a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 
-.note-editor .bn-suggestion-menu {
+.note-editor .bn-block-content:is([data-content-type="codeBlock"], [data-content-type="callout"], [data-content-type="quote"]) {
+  margin-block: 0.25rem;
+}
+
+.note-editor .bn-editor [data-content-type="table"] :is(td, th) {
+  border-color: var(--input);
+}
+
+/* 코드 블록: 화면 테마를 따른다. */
+.note-editor .bn-block-content[data-content-type="codeBlock"] {
+  background: var(--muted);
+  color: var(--foreground);
+}
+.note-editor .bn-block-content[data-content-type="codeBlock"] > pre {
+  padding: 2.25rem 1.125rem 1rem;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+.note-editor .bn-block-content[data-content-type="codeBlock"] .shiki {
+  color: var(--shiki-light);
+}
+.dark .note-editor .bn-block-content[data-content-type="codeBlock"] .shiki {
+  color: var(--shiki-dark);
+}
+.note-editor .bn-block-content[data-content-type="codeBlock"] > div > select {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  left: 1.125rem;
+  opacity: 1;
+}
+
+/* 콜아웃 배경색 단추는 가리켰을 때만 */
+.note-editor .callout-color {
+  opacity: 0;
+}
+.note-editor .bn-block-content:hover .callout-color,
+.note-editor .callout-color:focus-visible,
+.note-editor .callout-color[data-state="open"] {
+  opacity: 1;
+}
+
+/* / 메뉴와 @ 메뉴: 한눈에 더 많이 보이게 줄인다. */
+.bn-suggestion-menu {
   max-width: calc(100vw - 2.5rem);
+  max-height: min(26rem, 60vh) !important;
+  min-width: 19rem;
+}
+.bn-suggestion-menu .bn-suggestion-menu-label {
+  padding: 0.5rem 0.5rem 0.25rem;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+.bn-suggestion-menu button.bn-suggestion-menu-item {
+  gap: 0.625rem;
+  padding: 0.3rem 0.5rem;
+}
+.bn-suggestion-menu [data-position="left"] {
+  padding: 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--background);
+}
+.bn-suggestion-menu .text-base {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.bn-suggestion-menu .text-xs.block {
+  color: var(--muted-foreground);
+}
+.bn-suggestion-menu [data-position="right"] [data-slot="badge"] {
+  background: none;
+  color: var(--muted-foreground);
+  font-weight: 400;
 }

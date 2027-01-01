@@ -1,23 +1,47 @@
+mod files;
+
 use tauri_plugin_sql::{Migration, MigrationKind};
 
-// 화면 개발용 브라우저 저장소(src/data/browserDb.ts)도 같은 SQL 파일을 사용한다.
+// migrations/<번호>_<이름>.sql을 build.rs가 모아 번호순 목록으로 만든다.
+// 화면 개발용 브라우저 저장소(src/data/browserDb.ts)도 같은 파일을 사용한다.
+include!(concat!(env!("OUT_DIR"), "/migrations.rs"));
+
 fn migrations() -> Vec<Migration> {
-    vec![Migration {
-        version: 1,
-        description: "notes",
-        sql: include_str!("../../migrations/0001_notes.sql"),
-        kind: MigrationKind::Up,
-    }]
+    MIGRATIONS
+        .iter()
+        .map(|&(version, description, sql)| Migration {
+            version,
+            description,
+            sql,
+            kind: MigrationKind::Up,
+        })
+        .collect()
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // 두 번 실행하면 이미 켜진 창을 앞으로 가져온다. 두 창이 같은 메모를 서로 덮어쓰지 않게 한다.
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| {
+        use tauri::Manager;
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.unminimize();
+            let _ = window.set_focus();
+        }
+    }));
+    builder
+        .plugin(tauri_plugin_notification::init())
         .plugin(
             tauri_plugin_sql::Builder::default()
                 .add_migrations("sqlite:superapp.db", migrations())
                 .build(),
         )
+        .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![
+            files::write_file,
+            files::read_file
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

@@ -9,21 +9,36 @@ pnpm dev            # 브라우저에서 화면만 (http://localhost:1420, Index
 pnpm tauri dev      # 데스크톱 앱
 pnpm test           # 단위 시험
 ```
-한글 조합 입력 흉내 시험: `pnpm dev`를 켠 채 `CHROME=<크롬 실행 파일> node e2e/hangul.mjs`
+화면 시험(`pnpm dev`를 켠 채): `CHROME=<크롬 실행 파일> node e2e/hangul.mjs`(한글 조합 입력 흉내), `notes.mjs`(메모), `ledger.mjs`(가계부), `planner.mjs`(캘린더, 프로젝트). 단위 시험과 화면 시험은 PR마다 GitHub Actions가 모두 돌린다.
 
 ## 설치 파일
 ```
 pnpm tauri build --bundles dmg                       # 맥
 pnpm tauri android build --apk --target aarch64      # 안드로이드
 ```
-윈도우는 GitHub의 Actions > build > Run workflow에서 만든다.
+윈도우는 GitHub의 Actions > build > Run workflow에서 만든다. 만든 설치 파일로 설치해 `e2e/windows.mjs`로 실제 앱까지 시험한다.
 
 안드로이드 서명 정보는 `src-tauri/gen/android/keystore.properties`(커밋하지 않음)에 둔다. 서명 키가 바뀌면 앱을 지우고 다시 깔아야 하고, 그때 폰의 데이터도 지워진다.
 
 ## 구조
-- `migrations/`: SQLite 스키마. 앱(Rust)과 브라우저가 같은 파일을 쓴다.
-- `src/data/`: 저장소 인터페이스. 앱은 `tauriDb`, 브라우저는 `browserDb`.
-- `src/features/notes/`: 메모 화면. BlockNote는 `NoteEditor.tsx`에서만 쓴다.
+- `migrations/<번호>_<이름>.sql`: SQLite 스키마. 번호는 겹치면 안 되고, 병합된 파일은 고치지 않는다. 앱은 `src-tauri/build.rs`가, 브라우저는 `browserDb`가 자동으로 모으므로 따로 등록하지 않는다.
+- `src/data/`: 저장소 인터페이스. 앱은 `tauriDb`, 브라우저는 `browserDb`. 새 저장소는 `src/data/<기능>.ts`에 만들고 `index.ts`에 한 줄 더한다.
+- `src/app/`: 공통 화면 틀. 기능 화면은 `features.tsx`에 등록한다.
+- `src/features/<기능>/`: 기능별 화면. BlockNote는 `src/features/notes/`에서만 쓴다.
+- `src/components/ui/`: 공통 컴포넌트(shadcn/ui 방식).
+- `src/features/ledger/`: 가계부. 계산은 `calc.ts`, 반복 내역과 카드 대금 자동 기록은 `autopost.ts`, 문자 읽기는 `sms.ts`.
 - `docs/hangul-test.md`: 폰에서 하는 한글 입력 시험.
+
+- `src/lib/`: 화면과 저장소가 함께 쓰는 계산(날짜, 반복 규칙, 공휴일, 한글 검색). `src/data/`와 `src/lib/`는 `src/features/`를 가져다 쓰지 않는다.
+
+### 기능 화면 만들기
+- 맨 위에 `<PageHeader title actions>`, 기능 안의 메뉴는 `<SidebarPanel>` 안에 `<SidebarItem>`으로 둔다.
+- `useRepos()`로 저장소, `useRoute().params`와 `navigate("projects", id)`로 화면 이동. 메모는 `openNote(id)`로 연다.
+- 다른 화면에 메모를 넣을 때는 `<NotePane noteId>`(편집기 전체), 메모를 고를 때는 `<NotePicker open onOpenChange title onPick onCreate exclude>`를 쓴다.
+- 전체 검색(⌘/Ctrl+K)에 넣으려면 `features.tsx`의 `search`에 `SearchProvider`를 단다.
+- 색은 `src/index.css`의 토큰만 쓴다. 분류 색은 `src/lib/tagColors.ts`, 증감은 `text-positive`와 `text-negative`.
+- 날짜는 `src/lib/dates.ts`의 'YYYY-MM-DD' 문자열로 다룬다. 달력과 색 고르기는 `src/components/`의 `MonthGrid`, `DatePicker`, `ColorPicker`를 쓴다.
+- 미뤄 둔 저장이 있으면 `src/app/closing.ts`의 `beforeClose`에 등록한다. 창을 닫기 전에 끝낸다.
+- 단축키는 `useShortcut("KeyK", ...)`. 글자가 아니라 자판 위치로 비교해 한글 상태에서도 된다.
 
 `tauri-plugin-sql`은 연결 풀을 쓰므로 JS에서 BEGIN과 COMMIT을 나눠 호출하면 안 된다. 여러 문장을 묶어야 하는 동기화는 Rust 명령으로 만든다.

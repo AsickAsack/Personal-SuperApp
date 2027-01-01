@@ -26,7 +26,7 @@ async function launchApp() {
   await device.shell(`am start -W -n ${PKG}/.MainActivity`);
   const view = await device.webView({ pkg: PKG }, { timeout: 60000 });
   const page = await view.page();
-  await page.getByLabel("새 메모").or(page.getByLabel("목록으로")).first().waitFor({ timeout: 60000 });
+  await page.getByRole("navigation", { name: "주 메뉴" }).filter({ visible: true }).waitFor({ timeout: 60000 });
   console.log("키보드:", (await device.shell("settings get secure default_input_method")).toString().trim());
   return page;
 }
@@ -73,15 +73,16 @@ async function session(options) {
   const context = device ? undefined : await browser.newContext({ locale: "ko-KR", ...options });
   const page = device ? await launchApp() : await context.newPage();
   page.setDefaultTimeout(device ? 20000 : 4000);
+  page.setDefaultNavigationTimeout(30000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   if (!device) await page.goto("http://localhost:1420");
   const ime = device ? deviceIme() : await cdpIme(page);
   const newNote = async () => {
-    const back = page.getByLabel("목록으로");
-    if (await back.isVisible()) await back.click();
-    await page.getByLabel("새 메모").click();
+    await page.evaluate(() => (location.hash = "#/notes"));
+    await page.getByRole("main").getByRole("button", { name: "새 페이지" }).click();
+    await page.getByLabel("제목", { exact: true }).waitFor();
     await page.locator(".bn-editor").click();
   };
   const blocks = () => page.locator(".bn-editor .bn-inline-content").allTextContents();
@@ -179,7 +180,9 @@ for (const [label, options] of device ? [["안드로이드", { isMobile: true }]
     await page.getByText("저장됨").waitFor();
     if (device) page = await launchApp();
     else await page.reload();
-    await page.getByText("장보기 목록").first().click();
+    // 마지막으로 보던 페이지가 그대로 열린다.
+    await page.locator(".bn-editor").waitFor();
+    assert.equal(await page.getByLabel("제목", { exact: true }).inputValue(), "장보기 목록");
     assert.equal(await page.locator(".bn-editor .bn-inline-content").first().textContent(), "우유와 달걀");
     if (shots) {
       await page.emulateMedia({ colorScheme: "dark" });
@@ -187,8 +190,8 @@ for (const [label, options] of device ? [["안드로이드", { isMobile: true }]
       await page.emulateMedia({ colorScheme: "light" });
     }
     if (shots && options.isMobile) {
-      await page.goBack();
-      await page.getByLabel("새 메모").waitFor();
+      await page.evaluate(() => (location.hash = "#/notes"));
+      await page.getByText("최근에 고친 페이지").waitFor();
       await page.screenshot({ path: `${shots}/${label}-목록.png` });
     }
   });
