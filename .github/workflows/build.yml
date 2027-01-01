@@ -1,5 +1,5 @@
 # 윈도우, 맥, 안드로이드 설치 파일 빌드와 시험. 손으로 실행할 때만 돈다.
-# GitHub의 Actions 탭 > build > Run workflow. 시험까지 통과하면 비공개 초안 릴리스(Releases)에 올라간다.
+# GitHub의 Actions 탭 > build > Run workflow. all로 돌려 시험까지 통과하면 비공개 초안 릴리스(Releases)에 올라간다.
 # 공개는 scripts/publish.sh로 한다. 릴리스 서명 키는 여기에 없다.
 name: build
 on:
@@ -299,7 +299,7 @@ jobs:
   # 시험을 통과한 설치 파일을 초안 릴리스에 올린다. 초안은 저장소 권한이 있는 사람만 본다.
   draft:
     needs: [desktop, old, android, windows-test, macos-test, android-test]
-    if: always() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    if: always() && inputs.platform == 'all' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
     runs-on: ubuntu-latest
     permissions:
       contents: write
