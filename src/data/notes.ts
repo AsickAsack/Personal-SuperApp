@@ -1,6 +1,6 @@
 import { generateKeyBetween } from "fractional-indexing";
 import type { SqlDb } from "./db";
-import { createLock, lockHint, opensLock } from "./noteLock";
+import { createLock, lockHint, opensLock } from "./lock";
 import { extractText, normalizeText } from "./noteText";
 
 /** 그룹(최상위) > 폴더 > 페이지. 그룹과 폴더에는 본문이 없다. */

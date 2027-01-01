@@ -1,7 +1,9 @@
 import { Pause, Play, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
+import { DatePicker } from "@/components/DatePicker";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -9,8 +11,8 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Hint } from "@/components/ui/tooltip";
 import type { Freq, Recurring } from "@/data/ledger";
 import { cn } from "@/lib/utils";
-import { monthlyAmount, occurrences } from "./calc";
-import { addDays, addMonths, dateIn, dayOf, daysBetween, monthOf, shortDate, weekday, WEEKDAYS } from "./dates";
+import { confirmedAmounts, monthlyAmount, occurrences } from "./calc";
+import { addDays, addMonths, dateIn, dayOf, daysBetween, fullDate, monthOf, shortDate, weekday, WEEKDAYS } from "./dates";
 import { signed, won } from "./format";
 import { TxIcon } from "./icons";
 import { AccountSelect, Body, Empty, Field, ignoreComposingEnter, MoneyInput, Section } from "./parts";
@@ -71,14 +73,14 @@ export function RecurringPage() {
                             <span className="block truncate font-medium">{r.payee || "이름 없음"}</span>
                             <span className="block truncate text-xs text-muted-foreground">
                               {next && <span className="@md/main:hidden">{shortDate(next)}, </span>}
-                              {describeRule(r)}, {accounts.get(r.accountId ?? "")?.name ?? "계좌 없음"}
+                              {describeRule(r)}, {r.endDate === null ? "계속 반복" : `${fullDate(r.endDate, now)}까지`}, {accounts.get(r.accountId ?? "")?.name ?? "계좌 없음"}
                               {r.type === "transfer" && ` → ${accounts.get(r.toAccountId ?? "")?.name ?? "계좌 없음"}`}
                             </span>
                           </span>
                           <span className="shrink-0 text-xs text-muted-foreground tabular-nums @max-md/main:hidden">
                             {next ? `${shortDate(next)}, ${daysBetween(now, next)}일 뒤` : r.active ? "끝남" : "멈춤"}
                           </span>
-                          <span className={cn("w-28 @max-md/main:w-auto shrink-0 text-right tabular-nums", type === "income" && next && "text-positive")}>{type === "income" ? signed(r.amount) : won(r.amount)}</span>
+                          <span className={cn("w-28 @max-md/main:w-auto shrink-0 text-right tabular-nums", type === "income" && next && "text-positive")}>{r.variesFrom && <span className="text-muted-foreground">약 </span>}{type === "income" ? signed(r.amount) : won(r.amount)}</span>
                         </button>
                         <Hint label={r.active ? "잠시 멈추기" : "다시 시작"}>
                           <Button
@@ -110,13 +112,18 @@ export function RecurringPage() {
   );
 }
 
+/** n번째로 기록하는 날 */
+const nthDate = (rule: Recurring, n: number) => occurrences({ ...rule, endDate: null }, null, dateIn(addMonths(monthOf(rule.startDate), n * rule.every * (rule.freq === "year" ? 12 : 1)), 31))[n - 1];
+
 function RecurringForm({ rule, onClose }: { rule?: Recurring; onClose: () => void }) {
-  const { now, save, remove } = useLedger();
+  const { data, now, save, remove } = useLedger();
+  const recent = rule ? confirmedAmounts(data.transactions, rule.id) : [];
+  const average = recent.length ? Math.round(recent.reduce((s, n) => s + n, 0) / recent.length / 100) * 100 : null;
   const [row, setRow] = useState<Recurring>(
     () =>
       rule ?? {
         id: crypto.randomUUID(), type: "expense", amount: 0, accountId: null, toAccountId: null, categoryId: null, payee: "", memo: "",
-        freq: "month", every: 1, startDate: now, endDate: null, postedThrough: null, active: true,
+        freq: "month", every: 1, startDate: now, endDate: null, postedThrough: null, active: true, variesFrom: null,
       },
   );
   const [tried, setTried] = useState(false);
@@ -135,7 +142,7 @@ function RecurringForm({ rule, onClose }: { rule?: Recurring; onClose: () => voi
   const submit = async () => {
     setTried(true);
     if (problem) return;
-    const clean = { ...row, payee: row.payee.trim(), toAccountId: row.type === "transfer" ? row.toAccountId : null, categoryId: row.type === "transfer" ? null : row.categoryId };
+    const clean = { ...row, variesFrom: row.variesFrom && (rule ? row.variesFrom : row.startDate), payee: row.payee.trim(), toAccountId: row.type === "transfer" ? row.toAccountId : null, categoryId: row.type === "transfer" ? null : row.categoryId };
     if (await save("recurring", clean)) onClose();
   };
 
@@ -160,7 +167,7 @@ function RecurringForm({ rule, onClose }: { rule?: Recurring; onClose: () => voi
         <Field label="이름" htmlFor="rc-name">
           <Input id="rc-name" autoFocus autoComplete="off" value={row.payee} onChange={(e) => set({ payee: e.target.value })} placeholder="넷플릭스, 월세" />
         </Field>
-        <Field label="금액" htmlFor="rc-amount">
+        <Field label={row.variesFrom ? "예상 금액" : "금액"} htmlFor="rc-amount">
           <MoneyInput id="rc-amount" value={row.amount || null} onChange={(v) => set({ amount: v ?? 0 })} />
         </Field>
         <Field label={row.type === "transfer" ? "보내는 계좌" : row.type === "income" ? "받는 계좌" : "계좌나 카드"} htmlFor="rc-account">
@@ -172,7 +179,7 @@ function RecurringForm({ rule, onClose }: { rule?: Recurring; onClose: () => voi
           </Field>
         )}
       </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <Field label="간격" htmlFor="rc-every">
           <Input id="rc-every" type="number" min={1} max={60} value={row.every} onChange={(e) => set({ every: Math.max(1, Math.min(60, Math.trunc(Number(e.target.value)) || 1)) })} />
         </Field>
@@ -190,17 +197,58 @@ function RecurringForm({ rule, onClose }: { rule?: Recurring; onClose: () => voi
             </SelectContent>
           </Select>
         </Field>
-        <Field label="첫 날짜" htmlFor="rc-start">
-          <Input id="rc-start" type="date" required value={row.startDate} onChange={(e) => e.target.value && set({ startDate: e.target.value })} />
+        <Field label="첫 날짜" htmlFor="rc-start" className="max-sm:col-span-2">
+          <DatePicker
+            className="touch:h-10"
+            id="rc-start"
+            label="첫 날짜"
+            value={row.startDate}
+            onChange={(startDate) => set({ startDate })}
+            presets={[
+              { label: "오늘", pick: () => set({ startDate: now }) },
+              { label: "내일", pick: () => set({ startDate: addDays(now, 1) }) },
+              { label: "다음 달 1일", pick: () => set({ startDate: dateIn(addMonths(monthOf(now), 1), 1) }) },
+            ]}
+          />
         </Field>
-        <Field label="끝나는 날" htmlFor="rc-end">
-          <Input id="rc-end" type="date" min={addDays(row.startDate, 1)} value={row.endDate ?? ""} onChange={(e) => set({ endDate: e.target.value || null })} />
-        </Field>
+        <div className="col-span-2 flex flex-col gap-1.5 sm:col-span-3">
+          <label className="flex w-fit items-center gap-2 text-sm">
+            <Checkbox checked={row.endDate === null} onCheckedChange={(v) => set({ endDate: v === true ? null : (nthDate(row, 12) ?? addDays(row.startDate, 365)) })} /> 계속 반복
+          </label>
+          {row.endDate !== null && (
+            <Field label="끝나는 날" htmlFor="rc-end" className="mt-1.5 sm:w-1/2">
+              <DatePicker
+                className="touch:h-10"
+                id="rc-end"
+                label="끝나는 날"
+                min={row.startDate}
+                value={row.endDate}
+                onChange={(endDate) => set({ endDate })}
+                presets={[3, 6, 12, 24].map((n) => ({ label: `${n}번`, pick: () => set({ endDate: nthDate(row, n) }) }))}
+              />
+            </Field>
+          )}
+        </div>
       </div>
       <p className="-mt-2 text-xs text-muted-foreground">
-        {describeRule(row)}에 기록합니다.
+        {describeRule(row)}에 {row.endDate === null ? "계속" : `${fullDate(row.endDate, now)}까지 ${occurrences(row, null, row.endDate).length}번`} 기록합니다.
         {backlog > 0 && ` 저장하면 오늘까지의 ${backlog}건을 바로 기록합니다.`}
       </p>
+      <div className="flex flex-col gap-1.5">
+        <label className="flex w-fit items-center gap-2 text-sm">
+          <Checkbox checked={row.variesFrom !== null} onCheckedChange={(v) => set({ variesFrom: v === true ? (rule?.variesFrom ?? (rule ? now : row.startDate)) : null })} /> 금액이 매번 달라요
+        </label>
+        {row.variesFrom !== null && (
+          <p className="text-xs text-muted-foreground">
+            가스비, 전기료처럼 날짜는 일정하고 금액만 바뀔 때 씁니다. 날짜가 되면 예상 금액으로 먼저 기록하고, 요약 화면에서 실제 금액을 물어봅니다. 미용비처럼 날짜도 들쭉날쭉하면 분류별 예산이 더 맞습니다.
+          </p>
+        )}
+        {row.variesFrom !== null && average !== null && average !== row.amount && (
+          <Button type="button" variant="outline" size="xs" className="self-start touch:h-9" onClick={() => set({ amount: average })}>
+            최근 {recent.length}번 평균 {won(average)}원으로 바꾸기
+          </Button>
+        )}
+      </div>
       {row.type !== "transfer" && (
         <Field label="분류">
           <CategoryPicker kind={row.type} value={row.categoryId} onChange={(categoryId) => set({ categoryId })} />

@@ -68,7 +68,7 @@ export function TxAmount({ tx, className }: { tx: Tx; className?: string }) {
   const plus = tx.type === "income" || (tx.type === "expense" && tx.amount < 0) || (tx.type === "adjust" && tx.amount > 0);
   const text = tx.type === "income" ? signed(tx.amount) : tx.type === "adjust" ? signed(tx.amount) : tx.amount < 0 ? signed(-tx.amount) : won(tx.amount);
   return (
-    <span className={cn("tabular-nums", plus && "text-positive", tx.type === "transfer" && "text-muted-foreground", tx.excluded && "text-muted-foreground line-through decoration-1", className)}>
+    <span className={cn("tabular-nums", plus && "text-positive", tx.type === "transfer" && "text-muted-foreground", tx.excluded && tx.installmentsPaid === null && "text-muted-foreground line-through decoration-1", className)}>
       {text}
     </span>
   );

@@ -65,7 +65,9 @@
 
 <img src="docs/images/ledger.webp" alt="이번 달 지출, 예산, 다가오는 결제, 순자산" width="100%">
 
-이번 달에 쓴 돈, 남은 예산, 곧 나갈 결제, 순자산을 한 화면에서 봅니다. 카드 승인 문자를 붙여넣으면 금액과 날짜, 가게를 읽어 옵니다. 월세나 구독처럼 반복되는 내역은 저절로 기록됩니다.
+이번 달에 쓴 돈, 남은 예산, 곧 나갈 결제, 순자산을 한 화면에서 봅니다. 카드 승인 문자를 붙여넣으면 금액과 날짜, 가게를 읽어 옵니다. 월세나 구독처럼 반복되는 내역은 저절로 기록되고, 가스비처럼 금액이 바뀌는 것은 실제 금액을 물어봅니다. 전부터 갚던 할부는 남은 횟수와 금액만 적으면 됩니다.
+
+다른 사람이 볼까 걱정되면 자산에 비밀번호를 겁니다. 앱을 껐다 켤 때마다 다시 잠깁니다.
 
 <table>
 <tr>
@@ -153,7 +155,7 @@ pnpm tauri android build --apk --target aarch64      # 안드로이드
 - `src/app/`: 공통 화면 틀. 기능 화면은 `features.tsx`에 등록한다.
 - `src/features/<기능>/`: 기능별 화면. BlockNote는 `src/features/notes/`에서만 쓴다.
 - `src/components/ui/`: 공통 컴포넌트(shadcn/ui 방식).
-- `src/features/ledger/`: 가계부. 계산은 `calc.ts`, 반복 내역과 카드 대금 자동 기록은 `autopost.ts`, 문자 읽기는 `sms.ts`.
+- `src/features/ledger/`: 가계부. 계산은 `calc.ts`, 반복 내역과 카드 대금 자동 기록은 `autopost.ts`, 문자 읽기는 `sms.ts`. 앱에 적기 전부터 갚던 할부(`installmentsPaid`)는 남은 돈만 담고 통계에서 빼며, 금액이 바뀌는 고정 내역은 `needsConfirm`으로 확인 전인지 가린다. 자산 금액을 보이는 새 화면은 `useLedger().locked`를 지켜야 한다.
 - `docs/images/`: 이 문서의 그림. `shots.mjs`가 예시 데이터를 채워 화면을 찍고, `build.mjs`가 그림으로 만든다. 공개 저장소이니 예시 데이터로만 찍는다.
 - `docs/hangul-test.md`: 폰에서 하는 한글 입력 시험.
 
@@ -199,7 +201,7 @@ pnpm tauri android build --apk --target aarch64      # 안드로이드
 - 첨부 파일은 `files.add`가 돌려준 주소만 저장하고 `useFileUrl(주소)`로 그린다. 크게 보기는 `<ImageViewer>`. 작업의 사진은 사진마다 `project_images`의 한 행이다.
 - 전체 검색(⌘/Ctrl+K)에 넣으려면 `features.tsx`의 `search`에 `SearchProvider`를 단다.
 - 색은 `src/index.css`의 토큰만 쓴다. 그래야 캐릭터 테마가 저절로 적용된다. 분류 색은 `src/lib/tagColors.ts`, 증감은 `text-positive`와 `text-negative`.
-- 날짜는 `src/lib/dates.ts`의 'YYYY-MM-DD' 문자열로 다룬다. 달력과 색 고르기는 `src/components/`의 `MonthGrid`, `DatePicker`, `ColorPicker`를 쓴다.
+- 날짜는 `src/lib/dates.ts`의 'YYYY-MM-DD' 문자열로 다룬다. 달력과 색 고르기는 `src/components/`의 `MonthGrid`, `DatePicker`(하루 전후 단추가 필요하면 `DateStepper`), `ColorPicker`를 쓴다.
 - 미뤄 둔 저장이 있으면 `src/app/closing.ts`의 `beforeClose`에 등록한다. 창을 닫기 전에 끝낸다.
 - 단축키는 `useShortcut("KeyK", ...)`. 글자가 아니라 자판 위치로 비교해 한글 상태에서도 된다.
 

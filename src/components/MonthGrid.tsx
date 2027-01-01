@@ -11,10 +11,14 @@ export function MonthGrid(props: {
   value?: Day | null;
   /** 옅게 칠할 구간 */
   range?: [Day, Day];
+  /** 이보다 앞선 날은 고를 수 없다 */
+  min?: Day;
+  /** 손가락으로 쓰는 기기에서 날짜를 크게 */
+  roomy?: boolean;
   onSelect: (day: Day) => void;
   className?: string;
 }) {
-  const { value, range, onSelect } = props;
+  const { value, range, min, roomy, onSelect } = props;
   const [shown, setShown] = useState({ value, month: startOfMonth(value ?? today()) });
   // 밖에서 날짜가 바뀌면 그 달을 보여 준다.
   if (shown.value !== value) setShown({ value, month: value ? startOfMonth(value) : shown.month });
@@ -49,9 +53,11 @@ export function MonthGrid(props: {
             type="button"
             aria-label={formatDay(day, true)}
             aria-pressed={day === value}
+            disabled={min !== undefined && day < min}
             onClick={() => onSelect(day)}
             className={cn(
-              "mx-auto flex size-7 items-center justify-center rounded-full tabular-nums transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
+              "mx-auto flex size-7 items-center justify-center rounded-full tabular-nums transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-25",
+              roomy && "touch:size-9",
               (weekday(day) === 0 || holidayName(day)) && "text-destructive",
               day.slice(0, 7) !== shown.month.slice(0, 7) && "opacity-35",
               range && day >= range[0] && day <= range[1] && "bg-accent",

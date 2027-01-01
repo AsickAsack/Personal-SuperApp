@@ -173,7 +173,7 @@ test("오프라인에서 함께 고치면 합치고, 같은 글이면 밀린 쪽
   const [a, b] = [await device(), await device(3_600_000)];
   await a.setup(server);
   const note = await a.notes.create({ title: "회의", content: body("처음") });
-  const rule = { id: crypto.randomUUID(), type: "expense", amount: 1000, accountId: null, toAccountId: null, categoryId: null, payee: "구독", memo: "", freq: "month", every: 1, startDate: "2027-01-01", endDate: null, postedThrough: null, active: true } as const;
+  const rule = { id: crypto.randomUUID(), type: "expense", amount: 1000, accountId: null, toAccountId: null, categoryId: null, payee: "구독", memo: "", freq: "month", every: 1, startDate: "2027-01-01", endDate: null, postedThrough: null, active: true, variesFrom: null } as const;
   await a.ledger.save("recurring", rule);
   await b.login(server);
   await settle(a, b);
@@ -208,7 +208,7 @@ test("다른 기기에서 지운 자동 내역을 되살리지 않는다", async
   await a.setup(server);
   await b.login(server);
   await settle(a, b);
-  const tx = { id: crypto.randomUUID(), type: "expense", date: "2027-01-01", amount: 1, accountId: null, toAccountId: null, categoryId: null, payee: "", memo: "", tags: [], installments: 1, excluded: false, recurringId: null, statement: null, createdAt: 1 } as const;
+  const tx = { id: crypto.randomUUID(), type: "expense", date: "2027-01-01", amount: 1, accountId: null, toAccountId: null, categoryId: null, payee: "", memo: "", tags: [], installments: 1, installmentsPaid: null, excluded: false, recurringId: null, statement: null, confirmed: false, createdAt: 1 } as const;
   b.setOnline(false);
   await a.ledger.insertIfAbsent("transactions", { ...tx, tags: [] });
   await a.ledger.remove("transactions", tx.id);

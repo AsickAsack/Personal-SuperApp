@@ -13,9 +13,11 @@ export const emptyTx = (): Omit<Tx, "id" | "date" | "amount" | "type"> => ({
   memo: "",
   tags: [],
   installments: 1,
+  installmentsPaid: null,
   excluded: false,
   recurringId: null,
   statement: null,
+  confirmed: false,
   createdAt: Date.now(),
 });
 

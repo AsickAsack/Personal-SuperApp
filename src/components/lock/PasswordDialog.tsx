@@ -1,27 +1,33 @@
 import { Copy } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { useRepos } from "@/app/context";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { NoteSummary } from "@/data/notes";
-import { noteTitle } from "./tree";
 
 const MIN_LENGTH = 4;
 
-/** 그룹 비밀번호를 정하고, 복구 코드를 한 번 보여 준다. */
-export function PasswordDialog({ group, onClose }: { group?: NoteSummary; onClose: () => void }) {
+interface Props {
+  /** 이미 걸린 비밀번호를 바꾸는지 */
+  changing: boolean;
+  description: string;
+  /** 비밀번호를 저장하고 복구 코드를 돌려준다. */
+  onSave: (password: string, hint: string) => Promise<string>;
+  onLock: () => void;
+  onClose: () => void;
+}
+
+/** 비밀번호를 정하고, 복구 코드를 한 번 보여 준다. */
+export function PasswordDialog({ open, ...props }: Props & { open: boolean }) {
   return (
-    <Dialog open={group !== undefined} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-sm">{group && <Body group={group} onClose={onClose} />}</DialogContent>
+    <Dialog open={open} onOpenChange={(next) => !next && props.onClose()}>
+      <DialogContent className="max-w-sm">{open && <Body {...props} />}</DialogContent>
     </Dialog>
   );
 }
 
-function Body({ group, onClose }: { group: NoteSummary; onClose: () => void }) {
-  const { notes } = useRepos();
+function Body({ changing, description, onSave, onLock, onClose }: Props) {
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
   const [hint, setHint] = useState("");
@@ -48,7 +54,7 @@ function Body({ group, onClose }: { group: NoteSummary; onClose: () => void }) {
           <Button
             size="sm"
             onClick={() => {
-              notes.lock(group.id);
+              onLock();
               onClose();
             }}
           >
@@ -67,16 +73,16 @@ function Body({ group, onClose }: { group: NoteSummary; onClose: () => void }) {
         e.preventDefault();
         setSaving(true);
         try {
-          setCode(await notes.setPassword(group.id, password, hint));
+          setCode(await onSave(password, hint));
         } finally {
           setSaving(false);
         }
       }}
     >
       <DialogHeader>
-        <DialogTitle>{group.hasLock ? "비밀번호 바꾸기" : "비밀번호 걸기"}</DialogTitle>
+        <DialogTitle>{changing ? "비밀번호 바꾸기" : "비밀번호 걸기"}</DialogTitle>
         <DialogDescription>
-          잠그면 “{noteTitle(group)}” 안의 메모가 목록, 검색, 프로젝트에서 모두 가려집니다. 앱 화면에서 가리는 기능이며 저장 파일을 암호화하지는 않습니다.
+          {description} 앱 화면에서 가리는 기능이며 저장 파일을 암호화하지는 않습니다.
         </DialogDescription>
       </DialogHeader>
       <div className="grid gap-1.5">
@@ -94,7 +100,7 @@ function Body({ group, onClose }: { group: NoteSummary; onClose: () => void }) {
       <DialogFooter className="items-center">
         <p role="status" className="mr-auto text-xs text-destructive">{problem}</p>
         <Button type="submit" size="sm" disabled={saving || !password || password !== again || problem !== ""}>
-          {group.hasLock ? "바꾸기" : "비밀번호 걸기"}
+          {changing ? "바꾸기" : "비밀번호 걸기"}
         </Button>
       </DialogFooter>
     </form>

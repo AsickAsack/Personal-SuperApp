@@ -74,7 +74,7 @@ const checks = {
   async "모든 크기: 어느 화면도 옆으로 넘치지 않는다"(page) {
     await project(page);
     const views = ["table", "board", "timeline", "docs"].map((v) => page.url().split("#/")[1].replace(/\/(table|board|timeline|docs).*$/, "") + `/${v}`);
-    for (const path of ["notes", "calendar/month", "calendar/week", "calendar/agenda", "projects", ...views, "ledger", ...["list", "calendar", "stats", "budget", "cards", "assets", "recurring", "categories"].map((v) => `ledger/${v}`)]) {
+    for (const path of ["notes", "calendar/month", "calendar/week", "calendar/agenda", "projects", ...views, "ledger", ...["list", "calendar", "stats", "budget", "cards", "installments", "assets", "recurring", "categories"].map((v) => `ledger/${v}`)]) {
       await visit(page, path);
       for (const size of SIZES) {
         await page.setViewportSize(size);

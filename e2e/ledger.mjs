@@ -17,7 +17,7 @@ const button = (name) => page.getByRole("button", { name, exact: true });
 const main = page.getByRole("main");
 const save = async () => {
   await button("저장").click();
-  await page.getByRole("dialog").waitFor({ state: "detached" });
+  await page.locator("[data-slot=dialog-content]").waitFor({ state: "detached" });
 };
 const pick = async (id, name) => {
   await page.click(id);
@@ -86,7 +86,9 @@ await button("고정 내역 추가").click();
 await page.fill("#rc-name", "월세");
 await page.fill("#rc-amount", "50만");
 await pick("#rc-account", "국민은행");
-await page.fill("#rc-start", "2026-11-30");
+await page.click("#rc-start");
+await page.getByRole("button", { name: "이전 달" }).last().click();
+await page.getByRole("button", { name: /11월 30일/ }).click();
 await page.getByText("오늘까지의 2건을 바로 기록합니다.").waitFor();
 await save();
 await main.getByText("1월 30일, 30일 뒤").waitFor();
@@ -108,13 +110,83 @@ await page.reload();
 await main.getByText("2,000,000").waitFor();
 await go("assets");
 await main.getByRole("button", { name: /국민은행.*2,000,000/ }).waitFor();
-await main.getByRole("button", { name: /신한카드.*-41,000/ }).waitFor();
+await main.getByRole("button", { name: /신한카드.*낼 돈.*41,000/ }).waitFor();
+
+// 날짜는 단추와 화살표 키로 하루씩 옮긴다
+await go("list");
+await button("내역 추가").click();
+const date = page.locator("#tx-date");
+await button("어제").click();
+await button("하루 뒤로").click();
+assert.equal(await button("오늘").getAttribute("aria-pressed"), "true");
+await date.focus();
+await page.keyboard.press("ArrowLeft");
+assert.match(await date.innerText(), /12월 30일/);
+await page.keyboard.press("Escape");
+await page.locator("[data-slot=dialog-content]").waitFor({ state: "detached" });
+
+// 쓰던 할부는 남은 것만 적고, 이번 달 지출은 그대로다
+await go("installments");
+await button("쓰던 할부 등록").click();
+await page.fill("#ci-name", "노트북");
+await pick("#ci-card", "신한카드");
+await pick("#ci-total", "12개월");
+await pick("#ci-left", "5번");
+await page.getByLabel("매달 내는 금액").last().fill("10만");
+await page.getByText("12개월 중 7번 냈습니다. 2027년 1월 14일부터 매달 100,000원씩 5번 더 내면 끝납니다.").waitFor();
+await shot("carried");
+await save();
+await main.getByText("12개월 중 7번 냄, 신한카드").waitFor();
+await go("summary");
+await main.getByText("2026년 12월에 쓴 돈").waitFor();
+await main.getByText("553,000", { exact: false }).first().waitFor();
+
+// 금액이 바뀌는 고정 내역은 예상 금액으로 적고 실제 금액을 묻는다
+await go("recurring");
+await button("고정 내역 추가").click();
+await page.fill("#rc-name", "도시가스");
+await page.fill("#rc-amount", "50000");
+await pick("#rc-account", "국민은행");
+await page.getByLabel("금액이 매번 달라요").click();
+assert.equal(await page.getByLabel("계속 반복").isChecked(), true);
+await page.getByLabel("계속 반복").click();
+await page.getByText(/까지 12번 기록합니다/).waitFor();
+await save();
+await go("summary");
+await page.getByLabel("도시가스 실제 금액").fill("47300");
+await button("도시가스 금액 확인").click();
+await main.getByText("실제 금액을 넣어 주세요").waitFor({ state: "detached" });
+await main.getByText("600,300", { exact: false }).first().waitFor();
+
+// 자산 비밀번호를 걸면 앱을 다시 열 때 잔액을 가린다
+await go("assets");
+await button("비밀번호 걸기").click();
+await page.fill("#lock-password", "1234");
+await page.fill("#lock-again", "1234");
+await page.getByRole("dialog").getByRole("button", { name: "비밀번호 걸기" }).click();
+await button("적어 두었어요").click();
+await go("summary");
+await main.getByText("가진 돈", { exact: true }).waitFor();
+await page.reload();
+await main.getByPlaceholder("비밀번호").waitFor();
+assert.equal(await page.getByText("1,952,700").count(), 0);
+await go("assets");
+await main.getByPlaceholder("비밀번호").fill("틀림");
+await button("열기").click();
+await main.getByText("비밀번호가 맞지 않습니다", { exact: false }).waitFor();
+await main.getByPlaceholder("비밀번호").fill("1234");
+await button("열기").click();
+await main.getByRole("button", { name: /국민은행.*1,952,700/ }).waitFor();
+// 다른 화면에 다녀와도 열려 있다
+await page.goto("http://localhost:1420/#/notes");
+await go("assets");
+await main.getByRole("button", { name: /국민은행.*1,952,700/ }).waitFor();
 
 // 창이 좁아도 줄의 내용이 칸을 넘어 옆 칸을 덮지 않는다
 const over = [];
 for (const width of [1280, 1024, 768, 390]) {
   await page.setViewportSize({ width, height: 820 });
-  for (const view of ["summary", "list", "calendar", "stats", "budget", "recurring", "cards", "assets"]) {
+  for (const view of ["summary", "list", "calendar", "stats", "budget", "recurring", "cards", "installments", "assets"]) {
     await go(view);
     await main.locator("button").filter({ visible: true }).first().waitFor();
     await page.waitForTimeout(100);

@@ -1,4 +1,4 @@
-import { CalendarDays, ChartColumn, CreditCard, LayoutDashboard, List, MessageSquareText, PiggyBank, Plus, Repeat, Tags, Wallet } from "lucide-react";
+import { CalendarClock, CalendarDays, ChartColumn, CreditCard, LayoutDashboard, List, Lock, MessageSquareText, PiggyBank, Plus, Repeat, Tags, Wallet } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useApp } from "@/app/context";
 import { PageHeader } from "@/app/PageHeader";
@@ -9,7 +9,9 @@ import { Exit, Slide } from "@/components/motion";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/tooltip";
 import { useLayout } from "@/lib/screen";
+import { accountGroups, Balance } from "./AccountParts";
 import { AccountDialog } from "./AccountDialog";
+import { AssetLockScreen } from "./AssetLock";
 import { AccountView, AssetsView } from "./AssetsView";
 import { BudgetView } from "./BudgetView";
 import { CalendarView } from "./CalendarView";
@@ -17,8 +19,8 @@ import { CardsView } from "./CardsView";
 import { CategoriesView } from "./CategoriesView";
 import { isCard } from "./calc";
 import { monthOf } from "./dates";
-import { won } from "./format";
 import { ACCOUNT_KINDS } from "./icons";
+import { InstallmentsView } from "./InstallmentsView";
 import { Body, MonthPicker } from "./parts";
 import { RecurringPage } from "./RecurringPage";
 import { SmsDialog } from "./SmsDialog";
@@ -36,6 +38,7 @@ const MENU = [
   { id: "budget", label: "예산", icon: PiggyBank },
   { id: "recurring", label: "고정 내역", icon: Repeat },
   { id: "cards", label: "카드", icon: CreditCard },
+  { id: "installments", label: "할부", icon: CalendarClock },
   { id: "assets", label: "자산", icon: Wallet },
 ] as const;
 
@@ -48,7 +51,7 @@ export function LedgerPage() {
 }
 
 function Ledger() {
-  const { data, accounts, balances, editTx, draft, month, setMonth, setFilter } = useLedger();
+  const { data, accounts, balances, locked, editTx, draft, month, setMonth, setFilter } = useLedger();
   const { params } = useRoute();
   const view = params[0] === "tx" ? "list" : (params[0] ?? "summary");
 
@@ -84,29 +87,35 @@ function Ledger() {
             <Tags className="text-muted-foreground" />
             분류
           </SidebarItem>
-          {!empty && (
-            <div className="mt-4 flex flex-col gap-px">
-              <SidebarHeading>계좌</SidebarHeading>
-              {visibleAccounts(data)
-                .filter((a) => a.kind !== "debit")
-                .map((a) => {
-                  const Icon = ACCOUNT_KINDS[a.kind].icon;
-                  const open = isCard(a) ? view === "cards" && params[1] === a.id : account?.id === a.id;
-                  return (
-                    <SidebarItem key={a.id} active={open} onClick={() => navigate("ledger", isCard(a) ? "cards" : "account", a.id)}>
-                      <Icon className="text-muted-foreground" />
-                      <span className="min-w-0 flex-1 truncate">{a.name}</span>
-                      <span className="text-xs text-muted-foreground tabular-nums">{won(balances.get(a.id) ?? 0)}</span>
-                    </SidebarItem>
-                  );
-                })}
+          {accountGroups(visibleAccounts(data)).map(({ group, accounts }) => (
+            <div key={group} role="group" aria-label={group} className="mt-4 flex flex-col gap-px">
+              <SidebarHeading>{group === "카드" ? "카드, 앞으로 낼 돈" : group}</SidebarHeading>
+              {accounts.map((a) => {
+                const Icon = ACCOUNT_KINDS[a.kind].icon;
+                const open = isCard(a) ? view === "cards" && params[1] === a.id : account?.id === a.id;
+                return (
+                  <SidebarItem key={a.id} active={open} onClick={() => navigate("ledger", isCard(a) ? "cards" : "account", a.id)}>
+                    <Icon className="text-muted-foreground" />
+                    <span className="min-w-0 flex-1 truncate">{a.name}</span>
+                    {locked && !isCard(a) ? (
+                      <Lock aria-label="금액 가림" className="size-3 text-muted-foreground" />
+                    ) : a.kind === "debit" ? (
+                      <span className="text-xs text-muted-foreground">체크</span>
+                    ) : (
+                      <Balance account={a} value={balances.get(a.id) ?? 0} className="text-xs text-muted-foreground" />
+                    )}
+                  </SidebarItem>
+                );
+              })}
             </div>
-          )}
+          ))}
         </div>
       </SidebarPanel>
 
       {empty && view !== "categories" ? (
         <Welcome />
+      ) : locked && (account ? !isCard(account) : view === "assets" || view === "account") ? (
+        <AssetLockScreen />
       ) : account ? (
         <AccountView key={account.id} account={account} />
       ) : view === "stats" ? (
@@ -117,6 +126,8 @@ function Ledger() {
         <RecurringPage />
       ) : view === "cards" ? (
         <CardsView />
+      ) : view === "installments" ? (
+        <InstallmentsView />
       ) : view === "assets" || view === "account" ? (
         <AssetsView />
       ) : view === "categories" ? (

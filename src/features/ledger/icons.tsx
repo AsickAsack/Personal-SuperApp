@@ -16,8 +16,8 @@ export const CATEGORY_ICONS: Record<string, LucideIcon> = {
 };
 
 export const ACCOUNT_KINDS: Record<AccountKind, { label: string; icon: LucideIcon; group: string }> = {
-  bank: { label: "입출금 통장", icon: Landmark, group: "현금과 통장" },
-  cash: { label: "현금", icon: Banknote, group: "현금과 통장" },
+  bank: { label: "입출금 통장", icon: Landmark, group: "통장과 현금" },
+  cash: { label: "현금", icon: Banknote, group: "통장과 현금" },
   savings: { label: "예금·적금", icon: PiggyBank, group: "저축과 투자" },
   invest: { label: "투자", icon: ChartLine, group: "저축과 투자" },
   property: { label: "부동산·기타", icon: House, group: "부동산과 기타 자산" },

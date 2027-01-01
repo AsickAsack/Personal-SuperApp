@@ -39,9 +39,10 @@ export const SYNCED: Record<string, SyncedTable> = {
   project_images: {},
   ledger_accounts: {},
   ledger_categories: {},
-  ledger_transactions: { groups: [["type", "amount", "account_id", "to_account_id", "category_id"]] },
+  ledger_transactions: { groups: [["type", "amount", "account_id", "to_account_id", "category_id", "installments", "installments_paid", "confirmed"]] },
   ledger_recurring: { groups: [["type", "amount", "account_id", "to_account_id", "category_id"], ["freq", "every", "start_date", "end_date"]] },
   ledger_budgets: {},
+  ledger_lock: {},
 };
 export const LOCAL_ONLY = ["sync_state", "sync_outbox", "sync_extra"];
 

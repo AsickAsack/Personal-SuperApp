@@ -22,11 +22,11 @@ export const newestFirst = (a: Tx, b: Tx) => b.date.localeCompare(a.date) || b.c
 
 /** 한 건. 목록, 달력, 계좌 화면에서 같이 쓴다. 창이 아니라 놓인 칸의 너비에 맞춰 열을 줄인다. */
 export function TxRow({ tx, showDate, className }: { tx: Tx; showDate?: boolean; className?: string }) {
-  const { accounts, categories, editTx } = useLedger();
+  const { accounts, categories, pending, editTx } = useLedger();
   const category = categories.get(tx.categoryId ?? "");
   const parent = categories.get(category?.parentId ?? "");
   const name = (id: string | null) => accounts.get(id ?? "")?.name ?? "계좌 없음";
-  const kind = tx.type === "transfer" ? "이체" : tx.type === "adjust" ? "잔액 보정" : category ? (parent ? `${parent.name} › ${category.name}` : category.name) : "미분류";
+  const kind = tx.installmentsPaid !== null ? "쓰던 할부" : tx.type === "transfer" ? "이체" : tx.type === "adjust" ? "잔액 보정" : category ? (parent ? `${parent.name} › ${category.name}` : category.name) : "미분류";
   return (
     <button
       type="button"
@@ -36,7 +36,8 @@ export function TxRow({ tx, showDate, className }: { tx: Tx; showDate?: boolean;
       <TxIcon tx={tx} className="text-muted-foreground" />
       <span className="flex min-w-0 flex-1 items-center gap-2">
         <span className="truncate">{tx.payee || kind}</span>
-        {tx.installments > 1 && <span className="shrink-0 text-xs text-muted-foreground">{tx.installments}개월</span>}
+        {(tx.installments > 1 || tx.installmentsPaid !== null) && <span className="shrink-0 text-xs text-muted-foreground">{tx.installmentsPaid === null ? `${tx.installments}개월` : `할부 ${tx.installments}번 남음`}</span>}
+        {pending.has(tx.id) && <Badge className="shrink-0">금액 확인</Badge>}
         {tx.tags.slice(0, 3).map((tag) => (
           <Badge key={tag} className="hidden @2xl:inline-flex">
             {tag}

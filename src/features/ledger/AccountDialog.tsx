@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { DatePicker } from "@/components/DatePicker";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -147,7 +148,7 @@ function AccountForm({ account, kind, onClose }: { account?: Account; kind?: Acc
             <MoneyInput id="ac-open" value={row.openingBalance * sign || null} onChange={(v) => set({ openingBalance: (v ?? 0) * sign })} />
           </Field>
           <Field label="기준일" htmlFor="ac-since">
-            <Input id="ac-since" type="date" required value={row.openedOn} onChange={(e) => e.target.value && set({ openedOn: e.target.value })} />
+            <DatePicker className="touch:h-10" id="ac-since" label="기준일" value={row.openedOn} onChange={(openedOn) => set({ openedOn })} presets={[{ label: "오늘", pick: () => set({ openedOn: now }) }, { label: "이번 달 1일", pick: () => set({ openedOn: dateIn(monthOf(now), 1) }) }]} />
           </Field>
           <p className="col-span-2 -mt-1 text-xs text-muted-foreground">기준일부터 적은 내역이 이 금액에 더해지고 빠집니다.</p>
         </div>

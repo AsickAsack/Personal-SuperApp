@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { useRepos } from "@/app/context";
 import type { Account, Category, LedgerData, LedgerRows, LedgerTable, Tx } from "@/data/ledger";
 import { autopost } from "./autopost";
-import { balancesAt, byId } from "./calc";
+import { balancesAt, byId, needsConfirm } from "./calc";
 import { monthOf, today } from "./dates";
 
 export interface Filter {
@@ -24,6 +24,8 @@ interface Ledger {
   accounts: Map<string, Account>;
   categories: Map<string, Category>;
   balances: Map<string, number>;
+  /** 예상 금액으로 기록해 두어 실제 금액을 확인해야 하는 내역의 id */
+  pending: Set<string>;
   now: string;
   month: string;
   setMonth: (month: string) => void;
@@ -31,10 +33,16 @@ interface Ledger {
   setFilter: (filter: Filter) => void;
   save: <T extends LedgerTable>(table: T, ...rows: LedgerRows[T][]) => Promise<boolean>;
   remove: (table: LedgerTable, id: string) => Promise<boolean>;
+  /** 자산 금액을 가려야 하는지. 비밀번호가 없으면 언제나 false */
+  locked: boolean;
+  setOpenedLock: (stored: string) => void;
   editTx: (draft: TxDraft) => void;
   draft: TxDraft | null;
   closeTx: () => void;
 }
+
+/** 이번에 앱을 켠 뒤로 푼 비밀번호. 다른 화면에 다녀와도 열려 있고, 앱을 끄면 메모리와 함께 사라져 다시 잠긴다. */
+let openedLock = "";
 
 const LedgerContext = createContext<Ledger | null>(null);
 
@@ -52,6 +60,9 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
   const [month, setMonth] = useState(() => monthOf(today()));
   const [filter, setFilter] = useState(NO_FILTER);
   const [draft, setDraft] = useState<TxDraft | null>(null);
+
+  const [opened, setOpened] = useState(openedLock);
+  const setLock = useCallback((stored: string) => setOpened((openedLock = stored)), []);
 
   const reload = useCallback(
     async (date: string) => {
@@ -126,16 +137,24 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
             accounts: byId(data.accounts),
             categories: byId(data.categories),
             balances: balancesAt(data, now),
+            pending: pendingIds(data),
+            locked: (data.lock[0]?.stored ?? "") !== "" && data.lock[0].stored !== opened,
+            setOpenedLock: setLock,
             now, month, setMonth, filter, setFilter, save, remove, draft,
             editTx: setDraft,
             closeTx: () => setDraft(null),
           }
         : null,
-    [data, now, month, filter, save, remove, draft],
+    [data, now, month, filter, save, remove, draft, opened, setLock],
   );
 
   if (error) return <p className="p-6 text-sm">가계부를 불러오지 못했습니다. {String(error)}</p>;
   return value && <LedgerContext value={value}>{children}</LedgerContext>;
+}
+
+function pendingIds(data: LedgerData) {
+  const rules = byId(data.recurring);
+  return new Set(data.transactions.filter((t) => t.recurringId && needsConfirm(t, rules.get(t.recurringId))).map((t) => t.id));
 }
 
 /** 정렬 순서대로, 숨기지 않은 계좌 */
