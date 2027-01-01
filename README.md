@@ -193,3 +193,7 @@ pnpm tauri android build --apk --target aarch64      # 안드로이드
 - 저장소와 화면은 동기화를 몰라도 된다. 새 표는 `tables.ts`에 넣고, 다른 기기의 변경은 저장소의 `subscribe`나 `sync.onRemoteChange`로 안다.
 - `pnpm test:sync`는 진짜 서버를 띄워 여러 기기를 흉내 낸다(.NET 10 SDK 필요). 화면은 `e2e/sync.mjs`.
 - 사용자가 겪는 것이 바뀌면 [배포 가이드](docs/self-hosting.md)를 함께 고친다. 설정, 명령, 화면 글자가 어긋나면 `guide.test.ts`가 실패한다.
+
+## 라이선스
+
+[MIT](LICENSE)

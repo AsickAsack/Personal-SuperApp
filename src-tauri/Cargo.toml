@@ -3,6 +3,7 @@ name = "superapp"
 version = "0.4.0"
 description = "Dovle: notes, calendar, projects and ledger in one place"
 authors = ["junwoo314"]
+license = "MIT"
 edition = "2024"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
