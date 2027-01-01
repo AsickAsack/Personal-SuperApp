@@ -6,12 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import type { CardAlertSource } from "@/data/cardAlerts";
+import type { CardAlertSource, CardAlertStatus as Status } from "@/data/cardAlerts";
 import { hangulIncludes } from "@/lib/hangul";
 import { cn } from "@/lib/utils";
 import { KNOWN_APPS } from "./alerts";
-
-type Status = Awaited<ReturnType<CardAlertSource["status"]>>;
 
 /** 설정 화면에 다녀오면 다시 읽는다. */
 export function useAlertStatus(source: CardAlertSource | null) {
@@ -103,6 +101,49 @@ export function AlertSetup({ source, status, onChange }: { source: CardAlertSour
         )}
       </Step>
     </ol>
+  );
+}
+
+const ALLOW = "adb shell cmd appops set com.junwoo314.superapp RECEIVE_SENSITIVE_NOTIFICATIONS allow";
+
+/** 안드로이드 15부터는 인증번호가 들었다고 본 알림의 내용을 다른 앱에 주지 않는다. 결제 알림이 걸리면 여기에서 알린다. */
+export function HiddenAlert({ source, status, onChange }: { source: CardAlertSource; status: Status; onChange: (status: Status) => void }) {
+  const [help, setHelp] = useState(false);
+  if (!status.hidden) return null;
+  const { appName, at } = status.hidden;
+  const time = new Date(at).toLocaleString("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const dismiss = () => {
+    onChange({ ...status, hidden: null });
+    source.dismissHidden().catch(console.error);
+  };
+  const copy = () =>
+    navigator.clipboard.writeText(ALLOW).then(
+      () => toast("명령을 복사했습니다."),
+      () => toast.error("복사하지 못했습니다."),
+    );
+  return (
+    <section aria-label="가려진 알림" className="flex flex-col gap-2 rounded-lg border p-4 text-sm">
+      <h2 className="font-medium">안드로이드가 {appName} 알림의 내용을 가렸습니다</h2>
+      <p className="text-muted-foreground">{time}에 온 알림입니다. 인증번호가 들었다고 잘못 보면 결제 알림도 가립니다. 결제였다면 직접 적어 주세요.</p>
+      <Collapse open={help}>
+        <ol className="flex list-decimal flex-col gap-2 pl-5 text-muted-foreground">
+          <li>폰 설정의 알림에서 "향상된 알림"을 찾아 끕니다. 답장 추천 같은 기능도 함께 꺼지고, 이 메뉴가 없는 폰도 있습니다.</li>
+          <li>
+            메뉴가 없으면 폰을 컴퓨터에 USB로 연결해 아래 명령을 한 번 실행합니다. Dovle에 인증번호 알림도 가리지 않고 전달되지만, 고른 앱의 결제 알림만 적습니다.
+            <code className="mt-2 block rounded bg-muted p-2 text-xs break-all text-foreground">{ALLOW}</code>
+            <Button variant="outline" size="sm" className="mt-2" onClick={() => void copy()}>명령 복사</Button>
+          </li>
+          <li>알림 읽기를 껐다가 다시 켭니다.</li>
+        </ol>
+        <Button variant="outline" size="sm" className="mt-3" onClick={() => void source.openSettings()}>
+          <ExternalLink /> 알림 읽기 설정 열기
+        </Button>
+      </Collapse>
+      <div className="flex gap-2">
+        <Button variant="outline" size="sm" aria-expanded={help} onClick={() => setHelp(!help)}>가리지 않게 하기</Button>
+        <Button variant="ghost" size="sm" onClick={dismiss}>닫기</Button>
+      </div>
+    </section>
   );
 }
 

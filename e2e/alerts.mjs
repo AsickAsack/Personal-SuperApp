@@ -25,7 +25,8 @@ function fake() {
     onAdded();
   };
   window.__cardAlerts = {
-    status: async () => read("status", { granted: false, packages: [] }),
+    status: async () => read("status", { granted: false, packages: [], hidden: null }),
+    dismissHidden: async () => write("status", { ...read("status", {}), hidden: null }),
     choose: async (packages) => write("status", { ...read("status", { granted: false }), packages }),
     apps: async () => [
       { id: "com.kakao.talk", name: "카카오톡" },

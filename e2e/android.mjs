@@ -144,15 +144,26 @@ const steps = {
     await sleep(3000);
     shell(`am kill ${identifier}`);
     await sleep(3000);
+    // 이 에뮬레이터의 안드로이드는 결제 알림을 인증번호로 보고 내용을 가린다. 그때는 알려 준다.
+    await pay("KB국민체크(1111) 홍*동님 01/05 12:10 2,000원 가린가게 사용");
+    launch();
+    await see("안드로이드가 KB Pay 알림의 내용을 가렸습니다");
+    shot("6-가려진 알림");
+    await tap("닫기");
+    // 안내한 대로 허용하고 알림 읽기를 껐다 켠다.
+    shell(`cmd appops set ${identifier} RECEIVE_SENSITIVE_NOTIFICATIONS allow`);
+    shell(`cmd notification disallow_listener ${identifier}/.CardAlertListener`);
+    shell(`cmd notification allow_listener ${identifier}/.CardAlertListener`);
+    shell("input keyevent HOME");
+    await sleep(3000);
+    shell(`am kill ${identifier}`);
+    await sleep(3000);
     await pay("KB국민체크(1111) 홍*동님 01/05 12:20 4,500원 어느카페 사용");
     await pay("새로운 소식을 확인해 보세요");
-    const posted = shell("dumpsys notification --noredact | grep -A60 'pkg=com.kbcard' | grep -E 'pkg=|android.text|ensitive' | head -20");
-    const listeners = shell("dumpsys notification | grep -A6 -i 'live notification listeners' | head -12");
-    console.log(posted, "\n", listeners);
     launch();
     await see("어느카페");
     await see("4,500");
-    shot("6-확인할 내역");
+    shot("7-확인할 내역");
     // 켜져 있는 동안 온 것도 바로 보인다.
     await pay("KB국민체크(1111) 홍*동님 01/05 12:30 31,900원 어느책방 사용");
     launch();

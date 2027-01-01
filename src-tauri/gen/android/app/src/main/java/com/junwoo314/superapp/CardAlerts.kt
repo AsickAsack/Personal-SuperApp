@@ -6,8 +6,10 @@ import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Resources
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -50,6 +52,25 @@ object CardAlerts {
 
   fun choose(context: Context, packages: Collection<String>) =
     prefs(context).edit().putStringSet("packages", packages.toSet()).apply()
+
+  /**
+   * 안드로이드 15부터는 인증번호가 든 것 같은 알림의 내용을 시스템이 안내 문구로 바꿔서 준다.
+   * 결제 알림도 그렇게 바뀔 수 있어, 조용히 놓치지 않도록 마지막 것의 앱과 시각을 남긴다.
+   */
+  private fun isHidden(extras: Bundle): Boolean {
+    val id = Resources.getSystem().getIdentifier("redacted_notification_message", "string", "android")
+    if (id == 0) return false
+    val message = Resources.getSystem().getString(id)
+    return message.isNotEmpty() && extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() == message
+  }
+
+  /** 안내를 닫은 뒤에 새로 가려진 알림 */
+  fun hidden(context: Context): JSObject? = prefs(context).run {
+    val at = getLong("hiddenAt", 0)
+    if (at <= getLong("hiddenSeen", 0)) null else JSObject().put("appName", getString("hiddenApp", "")).put("at", at)
+  }
+
+  fun dismissHidden(context: Context) = prefs(context).run { edit().putLong("hiddenSeen", getLong("hiddenAt", 0)).apply() }
 
   @Synchronized
   fun list(context: Context): JSONArray =
@@ -95,6 +116,12 @@ object CardAlerts {
     // 묶음 머리 알림은 안의 알림과 같은 내용을 되풀이한다.
     if (notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
     val extras = notification.extras
+    if (isHidden(extras)) {
+      if (sbn.postTime > prefs(context).getLong("hiddenAt", 0)) {
+        prefs(context).edit().putLong("hiddenAt", sbn.postTime).putString("hiddenApp", label(context, sbn.packageName)).apply()
+      }
+      return
+    }
     val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty().trim()
     val text = (
       extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
@@ -161,17 +188,23 @@ class CardAlertsPlugin(private val activity: Activity) : Plugin(activity) {
   private val listener = ComponentName(activity, CardAlertListener::class.java)
   private fun granted() = activity.packageName in NotificationManagerCompat.getEnabledListenerPackages(activity)
 
-  /** 허용했는지와 고른 앱 */
+  /** 허용했는지, 고른 앱, 시스템이 내용을 가린 마지막 알림 */
   @Command
   fun status(invoke: Invoke) {
     // 앱을 업데이트한 뒤 연결이 끊긴 채 남는 기기가 있다.
     if (granted()) NotificationListenerService.requestRebind(listener)
-    invoke.resolve(JSObject().put("granted", granted()).put("packages", JSArray.from(CardAlerts.packages(activity).toTypedArray())))
+    invoke.resolve(JSObject().put("granted", granted()).put("packages", JSArray.from(CardAlerts.packages(activity).toTypedArray())).put("hidden", CardAlerts.hidden(activity) ?: JSONObject.NULL))
   }
 
   @Command
   fun choose(invoke: Invoke) {
     CardAlerts.choose(activity, invoke.parseArgs(ChooseArgs::class.java).packages)
+    invoke.resolve()
+  }
+
+  @Command
+  fun dismissHidden(invoke: Invoke) {
+    CardAlerts.dismissHidden(activity)
     invoke.resolve()
   }
 

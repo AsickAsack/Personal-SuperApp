@@ -9,7 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { cardAlertSource } from "@/data/cardAlerts";
 import type { Tx } from "@/data/ledger";
 import { type AlertItem, learn, masked, suggest, type Suggestion, waiting } from "./alerts";
-import { AlertSetup, AlertSetupDialog, isReady, useAlertStatus } from "./AlertSetup";
+import { AlertSetup, AlertSetupDialog, HiddenAlert, isReady, useAlertStatus } from "./AlertSetup";
 import { emptyTx, stableId } from "./autopost";
 import { isCredit } from "./calc";
 import { ConfirmAmounts } from "./ConfirmAmounts";
@@ -94,6 +94,7 @@ export function ReviewView() {
         }
       />
       <Body className="flex max-w-2xl flex-col gap-8">
+        {cardAlertSource && status && <HiddenAlert source={cardAlertSource} status={status} onChange={setStatus} />}
         <ConfirmAmounts />
         {cardAlertSource && status && !isReady(status) && (
           <Section title="카드 알림으로 자동 기록하기">
