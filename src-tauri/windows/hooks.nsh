@@ -1,6 +1,6 @@
 ; 앱 이름(productName)이 바뀌면 윈도우는 다른 프로그램으로 보고 새 폴더에 설치한다.
 ; 그래서 예전 이름으로 설치한 것을 지운다. 데이터는 identifier로 정한 폴더에 있어 그대로 남는다.
-; 이름을 바꿀 때마다 예전 이름을 NSIS_HOOK_POSTINSTALL에 한 줄 더한다.
+; 한 번이라도 릴리스한 이름은 모두 NSIS_HOOK_POSTINSTALL에 적는다. 지금 이름과 같은 줄은 컴파일할 때 빠진다.
 !macro RemoveFormerInstall FORMERNAME
   !if "${FORMERNAME}" != "${PRODUCTNAME}"
     ReadRegStr $R0 HKCU "${WINDOWSUNINSTKEY}\${FORMERNAME}" "UninstallString"
@@ -30,4 +30,5 @@
 
 !macro NSIS_HOOK_POSTINSTALL
   !insertmacro RemoveFormerInstall "SuperApp"
+  !insertmacro RemoveFormerInstall "Onchae"
 !macroend
