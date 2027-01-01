@@ -3,6 +3,7 @@ import initSqlJs from "sql.js";
 import { expect, test } from "vitest";
 import { migrate, wrap } from "./browserDb";
 import { createNotesRepository } from "./notes";
+import { DEFAULT_SPACE } from "./spaces";
 
 test("나중에 들어온 낮은 번호도 한 번만 적용한다", async () => {
   const SQL = await initSqlJs();
@@ -33,7 +34,7 @@ test("0001로 만든 메모가 이후 마이그레이션 뒤에도 순서와 내
   migrate(db, [{ version: 1, sql: first }]);
   db.exec("INSERT INTO notes (id, title, created_at, updated_at) VALUES ('b', '나중', 20, 25), ('a', '먼저', 10, 30)");
   migrate(db);
-  const notes = createNotesRepository(wrap(db, async () => {}));
+  const notes = createNotesRepository(wrap(db, async () => {}), DEFAULT_SPACE);
   await notes.create({ title: "새것" });
   expect((await notes.list()).map((n) => [n.title, n.sortKey])).toEqual([["먼저", "e00000"], ["나중", "e00001"], ["새것", "e00002"]]);
 });

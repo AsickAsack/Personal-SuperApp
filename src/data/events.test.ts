@@ -2,6 +2,7 @@ import { beforeEach, expect, test } from "vitest";
 import { fromWall, localTz, toWall } from "@/lib/dates";
 import { createEventsRepository, type EventInput, type EventsRepository } from "./events";
 import { openTestDb } from "./testDb";
+import { DEFAULT_SPACE } from "./spaces";
 
 let events: EventsRepository;
 let base: EventInput;
@@ -13,7 +14,7 @@ const days = async (from: string, to: string) => (await events.between(from, to)
 
 beforeEach(async () => {
   let clock = 1000;
-  events = createEventsRepository(await openTestDb(), () => ++clock);
+  events = createEventsRepository(await openTestDb(), DEFAULT_SPACE, () => ++clock);
   const [calendar] = await events.calendars();
   base = {
     calendarId: calendar.id, title: "운동", location: "", memo: "", recurrence: null, reminders: [10], ...timed("2027-01-04", 19),

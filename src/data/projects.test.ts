@@ -2,6 +2,7 @@ import { beforeEach, expect, test } from "vitest";
 import type { SqlDb } from "./db";
 import { createProjectsRepository, type ProjectsRepository } from "./projects";
 import { openTestDb } from "./testDb";
+import { DEFAULT_SPACE } from "./spaces";
 
 let db: SqlDb;
 let projects: ProjectsRepository;
@@ -16,7 +17,7 @@ const add = async (title: string, extra = {}) => {
 beforeEach(async () => {
   let clock = 1000;
   db = await openTestDb();
-  projects = createProjectsRepository(db, () => ++clock);
+  projects = createProjectsRepository(db, DEFAULT_SPACE, () => ++clock);
   id = await projects.create("이사", "blue");
 });
 

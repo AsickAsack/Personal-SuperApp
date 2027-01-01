@@ -4,6 +4,7 @@ import { addDays, diffDays, fromWall, toWall, type Day } from "@/lib/dates";
 import type { TagColor } from "@/lib/tagColors";
 import { uuidFrom } from "@/lib/uuid";
 import type { SqlDb } from "./db";
+import { DEFAULT_SPACE } from "./spaces";
 
 export interface Calendar {
   id: string;
@@ -53,11 +54,14 @@ export interface Occurrence {
 /** 반복 일정을 고치거나 지울 때의 범위 */
 export type EditScope = "one" | "following" | "all";
 
+/** 한 공간의 캘린더. 일정은 캘린더가 속한 공간을 따른다. */
 export interface EventsRepository {
   calendars(): Promise<Calendar[]>;
   saveCalendar(calendar: Omit<Calendar, "id" | "sortKey"> & { id?: string }): Promise<void>;
   /** 캘린더와 그 안의 일정을 지운다. */
   removeCalendar(id: string): Promise<void>;
+  /** 캘린더와 그 안의 일정을 다른 공간으로 옮긴다. */
+  moveCalendar(id: string, spaceId: string): Promise<void>;
   /** [from, to] 날짜에 걸치는 일정 */
   between(from: Day, to: Day): Promise<Occurrence[]>;
   search(query: string): Promise<CalendarEvent[]>;
@@ -83,6 +87,8 @@ interface EventRow {
   recurrence: string | null;
   reminders: string;
 }
+
+const inSpace = (param: string) => `calendar_id IN (SELECT id FROM calendars WHERE space_id = ${param})`;
 
 const fromRow = (r: EventRow): CalendarEvent => ({
   id: r.id,
@@ -133,28 +139,32 @@ export function compareOccurrences(a: Occurrence, b: Occurrence) {
   );
 }
 
-const DEFAULT_CALENDARS = [
+type CalendarSeed = readonly [name: string, color: TagColor];
+const PERSONAL_CALENDARS: CalendarSeed[] = [
   ["개인", "blue"],
   ["약속", "green"],
   ["기념일", "pink"],
-] as const;
+];
+const SPACE_CALENDARS: CalendarSeed[] = [["일정", "blue"]];
 
-/** 처음 쓸 때 기본 캘린더를 만든다. 모두 지운 적이 있으면 다시 만들지 않는다. */
-async function seedCalendars(db: SqlDb, now: () => number) {
-  if ((await db.select("SELECT 1 FROM calendars LIMIT 1")).length) return;
-  const at = now();
-  const keys = generateNKeysBetween(null, null, DEFAULT_CALENDARS.length);
-  for (const [i, [name, color]] of DEFAULT_CALENDARS.entries()) {
+/** 공간을 처음 쓸 때 기본 캘린더를 만든다. 모두 지운 적이 있으면 다시 만들지 않는다. */
+async function seedCalendars(db: SqlDb, spaceId: string) {
+  if ((await db.select("SELECT 1 FROM calendars WHERE space_id = $1 LIMIT 1", [spaceId])).length) return;
+  const personal = spaceId === DEFAULT_SPACE;
+  const seeds = personal ? PERSONAL_CALENDARS : SPACE_CALENDARS;
+  const keys = generateNKeysBetween(null, null, seeds.length);
+  for (const [i, [name, color]] of seeds.entries()) {
     // 기본 캘린더는 기기마다 따로 만들어지므로 id가 같아야 동기화 뒤에 겹치지 않는다.
+    // 시각은 0으로 두어, 다른 기기에서 고쳐 둔 것을 새 기기의 기본값이 덮지 않게 한다.
     await db.execute(
-      `INSERT INTO calendars (id, name, color, sort_key, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO calendars (id, name, color, sort_key, created_at, updated_at, space_id) VALUES ($1, $2, $3, $4, $5, $6, $7)
        ON CONFLICT (id) DO NOTHING`,
-      [await uuidFrom("default-calendar", String(i)), name, color, keys[i], at, at],
+      [await uuidFrom("default-calendar", ...(personal ? [] : [spaceId]), String(i)), name, color, keys[i], 0, 0, spaceId],
     );
   }
 }
 
-export function createEventsRepository(db: SqlDb, now: () => number = Date.now): EventsRepository {
+export function createEventsRepository(db: SqlDb, spaceId: string, now: () => number = Date.now): EventsRepository {
   const params = (e: EventInput) => [
     e.calendarId,
     e.title,
@@ -238,11 +248,11 @@ export function createEventsRepository(db: SqlDb, now: () => number = Date.now):
     },
 
     async calendars() {
-      await (seeding ??= seedCalendars(db, now).catch((e) => {
+      await (seeding ??= seedCalendars(db, spaceId).catch((e) => {
         seeding = undefined;
         throw e;
       }));
-      return db.select<Calendar>("SELECT id, name, color, sort_key AS sortKey FROM calendars WHERE deleted = 0 ORDER BY sort_key, id");
+      return db.select<Calendar>("SELECT id, name, color, sort_key AS sortKey FROM calendars WHERE deleted = 0 AND space_id = $1 ORDER BY sort_key, id", [spaceId]);
     },
     saveCalendar: notifying(async ({ id, name, color }) => {
       const at = now();
@@ -251,9 +261,9 @@ export function createEventsRepository(db: SqlDb, now: () => number = Date.now):
       } else {
         const [last] = await db.select<{ key: string | null }>("SELECT max(sort_key) AS key FROM calendars");
         await db.execute(
-          `INSERT INTO calendars (id, name, color, sort_key, created_at, updated_at)
-           VALUES ($1, $2, $3, $4, $5, $6)`,
-          [crypto.randomUUID(), name, color, generateKeyBetween(last?.key || null, null), at, at],
+          `INSERT INTO calendars (id, name, color, sort_key, created_at, updated_at, space_id)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [crypto.randomUUID(), name, color, generateKeyBetween(last?.key || null, null), at, at, spaceId],
         );
       }
     }),
@@ -261,15 +271,16 @@ export function createEventsRepository(db: SqlDb, now: () => number = Date.now):
       await db.execute("UPDATE events SET deleted = 1, updated_at = $1 WHERE calendar_id = $2 AND deleted = 0", [now(), id]);
       await db.execute("UPDATE calendars SET deleted = 1, updated_at = $1 WHERE id = $2", [now(), id]);
     }),
+    moveCalendar: notifying((id, target) => db.execute("UPDATE calendars SET space_id = $1, updated_at = $2 WHERE id = $3", [target, now(), id])),
 
     async between(from, to) {
       // 다른 시간대 일정은 날짜가 하루 어긋날 수 있어 넉넉히 읽고 아래에서 거른다.
       const [rows, skipped] = await Promise.all([
         db.select<EventRow>(
-          `SELECT * FROM events WHERE deleted = 0 AND (recurrence IS NOT NULL
+          `SELECT * FROM events WHERE deleted = 0 AND ${inSpace("$5")} AND (recurrence IS NOT NULL
              OR (all_day = 1 AND start_date <= $1 AND end_date >= $2)
              OR (all_day = 0 AND start_at < $3 AND end_at >= $4))`,
-          [to, from, fromWall(addDays(to, 1), 0), fromWall(from, 0)],
+          [to, from, fromWall(addDays(to, 1), 0), fromWall(from, 0), spaceId],
         ),
         db.select<{ event_id: string; date: string }>("SELECT event_id, date FROM event_exceptions WHERE deleted = 0"),
       ]);
@@ -297,10 +308,10 @@ export function createEventsRepository(db: SqlDb, now: () => number = Date.now):
     async search(query) {
       const pattern = `%${query.trim().normalize("NFC").replace(/[\\%_]/g, "\\$&")}%`;
       const rows = await db.select<EventRow>(
-        `SELECT * FROM events WHERE deleted = 0
+        `SELECT * FROM events WHERE deleted = 0 AND ${inSpace("$4")}
            AND (title LIKE $1 ESCAPE '\\' OR location LIKE $2 ESCAPE '\\' OR memo LIKE $3 ESCAPE '\\')
          ORDER BY COALESCE(start_at, CAST(strftime('%s', start_date) AS INTEGER) * 1000) DESC LIMIT 100`,
-        [pattern, pattern, pattern],
+        [pattern, pattern, pattern, spaceId],
       );
       return rows.map(fromRow);
     },

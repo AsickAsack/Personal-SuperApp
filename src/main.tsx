@@ -1,16 +1,17 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
-import { openRepositories } from "./data";
+import { openStorage } from "./data";
+import { DEFAULT_SPACE } from "./data/spaces";
 import "./index.css";
 
 const root = createRoot(document.getElementById("root")!);
 
-openRepositories().then(
-  (repos) =>
+openStorage().then(
+  (storage) =>
     root.render(
       <StrictMode>
-        <App repos={repos} />
+        <App repos={storage.openSpace(DEFAULT_SPACE)} />
       </StrictMode>,
     ),
   (error) =>

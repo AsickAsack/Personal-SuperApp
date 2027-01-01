@@ -32,6 +32,7 @@ pnpm tauri android build --apk --target aarch64      # 안드로이드
 ## 구조
 - `migrations/<번호>_<이름>.sql`: SQLite 스키마. 번호는 겹치면 안 되고, 병합된 파일은 고치지 않는다. 앱은 `src-tauri/build.rs`가, 브라우저는 `browserDb`가 자동으로 모으므로 따로 등록하지 않는다.
 - `src/data/`: 저장소 인터페이스. 앱은 `tauriDb`, 브라우저는 `browserDb`. 새 저장소는 `src/data/<기능>.ts`에 만들고 `index.ts`에 한 줄 더한다.
+- 공간(개인, 회사1, 회사2): 메모, 캘린더, 프로젝트는 공간마다 완전히 나뉘고 가계부는 하나다. 규칙은 아래 "공간".
 - `src/app/`: 공통 화면 틀. 기능 화면은 `features.tsx`에 등록한다.
 - `src/features/<기능>/`: 기능별 화면. BlockNote는 `src/features/notes/`에서만 쓴다.
 - `src/components/ui/`: 공통 컴포넌트(shadcn/ui 방식).
@@ -44,6 +45,12 @@ pnpm tauri android build --apk --target aarch64      # 안드로이드
 - `src/app/theme/`: 밝기(시스템, 라이트, 다크)와 캐릭터 테마를 따로 고른다. 목록과 선택은 이 기기의 localStorage에, 이미지는 첨부 파일 저장소에 남는다.
 - 캐릭터 테마는 사용자가 앱에서 이미지, 이름, 색, 무늬를 골라 만든다. 색은 `theme.css`가 기준 색상(hue) 하나로 계산하고, 무늬는 `themes.ts`의 `MOTIFS`에 더한다.
 - 화면에 캐릭터를 그릴 때는 `<Character className>`을 쓴다. 기본 테마에서는 아무것도 그리지 않는다.
+
+### 공간
+- `storage.openSpace(id)`가 한 공간만 보는 저장소를 만들고, 화면은 `useRepos()`로 그것만 받는다. 공간 저장소의 새 조회에는 공간 조건을 넣고 `spaces.test.ts`에 시험을 더한다.
+- `space_id`는 가장 위의 행(`calendars`, `projects`, 최상위 `notes`)에만 적는다. 일정, 작업, 하위 페이지는 위를 따라간다. 메모의 공간은 `note_spaces` 보기로 찾는다.
+- 기본 공간(`DEFAULT_SPACE`)은 모든 기기에서 id가 같고 지울 수 없다. 공간을 지우면 그 행에만 표시하므로 되살리면 내용이 모두 돌아온다.
+- 앱이나 마이그레이션이 저절로 만드는 행은 id를 고정하고(`uuidFrom`) 수정시각을 0으로 둔다. 새 기기의 기본값이 이미 고쳐 둔 것을 덮지 않게 하기 위해서다.
 
 ### 기능 화면 만들기
 - 맨 위에 `<PageHeader title actions>`, 기능 안의 메뉴는 `<SidebarPanel>` 안에 `<SidebarItem>`으로 둔다.
