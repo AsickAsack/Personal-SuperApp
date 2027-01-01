@@ -248,6 +248,8 @@ const steps = {
     await shot("7-테마");
   },
   async "덮어 설치해도 예전 버전에서 적은 것이 그대로다"() {
+    // 공간이 없던 버전(0.3.0까지)에서 적은 것은 모두 기본 공간인 "개인"에 있어야 한다.
+    await button("공간: 개인").waitFor();
     await go("#/notes");
     await page.getByRole("complementary").getByRole("button", { name: "회의록", exact: true }).click();
     await page.locator(".bn-editor img[src^='blob:']").waitFor();
