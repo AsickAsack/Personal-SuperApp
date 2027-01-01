@@ -1,7 +1,9 @@
 import { isTauri, notifyWrites, trackWrites } from "./db";
 import { createEventsRepository } from "./events";
+import { cleanFiles, scheduleCleanup } from "./fileCleanup";
 import { createFilesRepository } from "./files";
 import { createInboxRepository } from "./inbox";
+import { shrinkImage } from "@/lib/shrinkImage";
 import { createLedgerRepository } from "./ledger";
 import { createNotesRepository } from "./notes";
 import { createProjectsRepository } from "./projects";
@@ -23,10 +25,18 @@ export async function openStorage() {
 
   const db = notifyWrites(raw, sync.localChange);
   const { now } = clock;
+  const recheck = scheduleCleanup(async () => {
+    const state = await sync.cleanup();
+    if (!state) return false;
+    await cleanFiles({ db, store: opened.files, now, server: state.server });
+    return true;
+  });
+  // 다른 기기가 지운 표시를 했는데 여기서는 쓰고 있으면 곧 되돌린다.
+  sync.onRemoteChange((changes) => changes.has("files") && recheck());
   /** 공간과 상관없이 하나뿐인 것 */
   const shared = {
     spaces: followingRemote(sync, ["spaces"], createSpacesRepository(db, now)),
-    files: createFilesRepository(db, files, now),
+    files: createFilesRepository(db, files, now, shrinkImage),
     ledger: createLedgerRepository(db, now),
     /** 이 폰에서 읽은 결제 알림. 동기화하지 않으므로 동기화를 깨우지 않는 raw에 쓴다. */
     inbox: createInboxRepository(raw),

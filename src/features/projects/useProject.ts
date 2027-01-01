@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { toast } from "sonner";
 import { useRepos } from "@/app/context";
 import { bySortKey, sortKeyBefore, type PartKind, type PartPatch, type ProjectData, type ProjectItem } from "@/data/projects";
+import { useRemembered } from "@/lib/useRemembered";
 
 const LIST = { group: "groups", status: "statuses", column: "columns", item: "items" } as const;
 
@@ -16,15 +17,15 @@ function below(items: ProjectItem[], id: string): ProjectItem[] {
 export function useProject(id: string) {
   const { projects: repo } = useRepos();
   /** undefined: 읽는 중, null: 없는 프로젝트 */
-  const [data, setData] = useState<ProjectData | null>();
-  const current = useRef<ProjectData | null>(undefined);
+  const [data, setData] = useRemembered<ProjectData | null | undefined>(repo, `project:${id}`, undefined);
+  const current = useRef(data);
   const pending = useRef(0);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
 
   const show = useCallback((next: ProjectData | null) => {
     current.current = next;
     setData(next);
-  }, []);
+  }, [setData]);
   const load = useCallback(async () => {
     if (pending.current) return;
     const next = (await repo.get(id)) ?? null;

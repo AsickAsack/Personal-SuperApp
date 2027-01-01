@@ -32,7 +32,7 @@ export function ItemPanel(props: ProjectViewProps & { item: ProjectItem; tree: N
   const saveImages = useSaveImages();
   const addImages = (files: File[]) => void saveImages(files, (saved) => repo.addImages(data.project.id, item.id, saved));
   const drop = useImageDrop(addImages);
-  const cellClass = "h-8 touch:h-10 justify-start rounded-md px-2 text-left hover:bg-accent/60 [&>span:first-child]:w-fit [&>span:first-child]:min-w-16";
+  const cellClass = "h-8 touch:h-10 justify-start rounded-md px-2 text-left hover:bg-accent/60";
 
   return (
     <aside

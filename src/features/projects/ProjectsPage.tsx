@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import type { ProjectSummary, ProjectTask } from "@/data/projects";
 import { addDays, diffDays, formatDay, startOfWeek, today } from "@/lib/dates";
 import { TAG_COLORS, tagSolid, tagStyle, type TagColor } from "@/lib/tagColors";
+import { useRemembered } from "@/lib/useRemembered";
 import { cn } from "@/lib/utils";
 import { PRIORITIES } from "./model";
 import { ProjectView } from "./ProjectView";
@@ -19,8 +20,8 @@ import { ProjectView } from "./ProjectView";
 export function ProjectsPage() {
   const { projects: repo } = useRepos();
   const [id, ...params] = useRoute().params;
-  const [list, setList] = useState<ProjectSummary[]>();
-  const [upcoming, setUpcoming] = useState<ProjectTask[]>([]);
+  const [list, setList] = useRemembered<ProjectSummary[] | undefined>(repo, "list", undefined);
+  const [upcoming, setUpcoming] = useRemembered<ProjectTask[]>(repo, "upcoming", []);
   const [creating, setCreating] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
 
@@ -30,7 +31,7 @@ export function ProjectsPage() {
       const [projects, items] = await Promise.all([repo.list(), id ? [] : repo.upcoming(addDays(today(), 14))]);
       if (!live) return;
       setList(projects);
-      setUpcoming(items);
+      if (!id) setUpcoming(items);
     };
     void load();
     const stop = repo.subscribe(() => void load());
@@ -38,7 +39,7 @@ export function ProjectsPage() {
       live = false;
       stop();
     };
-  }, [repo, id]);
+  }, [repo, id, setList, setUpcoming]);
 
   const active = list?.filter((p) => !p.archived) ?? [];
   const archived = list?.filter((p) => p.archived) ?? [];

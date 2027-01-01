@@ -20,6 +20,7 @@ export async function openTauriDb(): Promise<{ db: SqlDb; files: ByteStore }> {
         const bytes = new Uint8Array(await invoke<ArrayBuffer>("read_file", { id }));
         return bytes.length ? bytes : undefined;
       },
+      remove: (id) => invoke("remove_file", { id }),
       list: () => invoke("list_files"),
     },
   };

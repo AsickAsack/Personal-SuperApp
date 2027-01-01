@@ -119,6 +119,7 @@ const steps = {
     await sleep(1000);
     await tap("저장");
     await sleep(1500);
+    await tap("가계부 전체 메뉴");
     await tap("확인할 내역");
     await see("결제 알림을 보내는 앱 고르기");
     shot("5-카드 알림 설정");
@@ -137,6 +138,7 @@ const steps = {
     shell(`am force-stop ${identifier}`);
     launch();
     await tap("가계부");
+    await tap("가계부 전체 메뉴");
     await tap("확인할 내역");
     await tap("KB Pay");
     await see("확인할 결제가 없습니다. 카드를 쓰면 여기에 나타납니다.");

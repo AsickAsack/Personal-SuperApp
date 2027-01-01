@@ -159,6 +159,25 @@ async function flow(page, size) {
 const checks = {
   "접음: 알림을 읽어 확인하고 저장한다": (page) => flow(page, "접음"),
   "펼침: 알림을 읽어 확인하고 저장한다": (page) => flow(page, "펼침"),
+  async "접음: 안드로이드가 내용을 가리면 알리고, 닫으면 사라진다"(page) {
+    await ready(page);
+    await setUp(page);
+    await page.evaluate(() => {
+      const status = JSON.parse(localStorage.getItem("fake-status"));
+      localStorage.setItem("fake-status", JSON.stringify({ ...status, hidden: { appName: "KB Pay", at: Date.now() } }));
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await main(page).getByText("안드로이드가 KB Pay 알림의 내용을 가렸습니다").waitFor();
+    await button(page, "가리지 않게 하기").click();
+    await button(page, "명령 복사").waitFor();
+    await shot(page, "접음-5-가려진 알림");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    await button(page, "닫기").click();
+    await main(page).getByText("내용을 가렸습니다").waitFor({ state: "detached" });
+    await page.reload();
+    await main(page).getByText("확인할 결제가 없습니다.").waitFor();
+    assert.equal(await main(page).getByText("내용을 가렸습니다").count(), 0);
+  },
   async "접음: 저장을 되돌리고, 넘기고, 이미 적은 내역과 잇는다"(page) {
     await ready(page);
     await setUp(page);

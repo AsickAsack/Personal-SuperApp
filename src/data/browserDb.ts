@@ -91,6 +91,9 @@ export async function openBrowserDb(): Promise<{ db: SqlDb; files: ByteStore }> 
         await request(files("readwrite").put(bytes, `file:${id}`));
       },
       read: (id) => request<Uint8Array | undefined>(files().get(`file:${id}`)),
+      async remove(id) {
+        await request(files("readwrite").delete(`file:${id}`));
+      },
       list: async () => (await request(files().getAllKeys())).map(String).filter((k) => k.startsWith("file:")).map((k) => k.slice(5)),
     },
   };

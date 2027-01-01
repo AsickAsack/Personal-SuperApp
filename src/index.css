@@ -199,12 +199,13 @@
   body,
   #root {
     height: 100%;
+    /* 옆으로 끌거나 미는 손짓이 끝에 닿아도 앞 화면으로 넘어가지 않게 한다. */
+    overscroll-behavior: none;
   }
   body {
     @apply bg-background text-foreground antialiased;
     font-family:
       "Pretendard Variable", system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", sans-serif;
-    overscroll-behavior: none;
     word-break: keep-all;
     overflow-wrap: anywhere;
   }

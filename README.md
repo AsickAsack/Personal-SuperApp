@@ -158,7 +158,7 @@ pnpm tauri android build --apk --target aarch64      # 안드로이드
 - `src/features/<기능>/`: 기능별 화면. BlockNote는 `src/features/notes/`에서만 쓴다.
 - `src/components/ui/`: 공통 컴포넌트(shadcn/ui 방식).
 - `src/features/ledger/`: 가계부. 계산은 `calc.ts`, 반복 내역과 카드 대금 자동 기록은 `autopost.ts`, 문자 읽기는 `sms.ts`. 앱에 적기 전부터 갚던 할부(`installmentsPaid`)는 남은 돈만 담고 통계에서 빼며, 금액이 바뀌는 고정 내역은 `needsConfirm`으로 확인 전인지 가린다. 자산 금액을 보이는 새 화면은 `useLedger().locked`를 지켜야 한다.
-- 카드 알림: 안드로이드의 `CardAlerts.kt`가 고른 앱의 결제 알림을 폰의 임시 파일에 적고(앱이 꺼져 있어도 돈다), 앱이 켜지면 `useCardAlerts`가 `ledger_inbox`로 옮긴다. 금액과 가게는 볼 때마다 원문에서 읽고(`alerts.ts`), 한 결제의 알림 묶기와 취소 짝짓기도 거기서 한다. 원문이 든 `ledger_inbox`는 동기화하지 않는다. 시험 자료에는 실제 알림의 모양만 쓰고 이름, 카드번호, 금액은 지어낸다.
+- 카드 알림: 안드로이드의 `CardAlerts.kt`가 고른 앱의 결제 알림을 폰의 임시 파일에 적고(앱이 꺼져 있어도 돈다), 앱이 켜지면 `useCardAlerts`가 `ledger_inbox`로 옮긴다. 금액과 가게는 볼 때마다 원문에서 읽고(`alerts.ts`), 한 결제의 알림 묶기와 취소 짝짓기도 거기서 한다. 원문이 든 `ledger_inbox`는 동기화하지 않는다. 안드로이드 15부터는 인증번호가 든 것 같은 알림의 내용을 시스템이 바꿔서 주는데 결제 알림도 걸릴 수 있어, 그때는 화면에 알린다(`HiddenAlert`). 시험 자료에는 실제 알림의 모양만 쓰고 이름, 카드번호, 금액은 지어낸다.
 - `docs/images/`: 이 문서의 그림. `shots.mjs`가 예시 데이터를 채워 화면을 찍고, `build.mjs`가 그림으로 만든다. 공개 저장소이니 예시 데이터로만 찍는다.
 - `docs/hangul-test.md`: 폰에서 하는 한글 입력 시험.
 
@@ -171,6 +171,7 @@ pnpm tauri android build --apk --target aarch64      # 안드로이드
 
 #### 움직임
 시간과 곡선, 이름은 `src/components/motion/motion.css`에 모여 있다. 화면에서 새로 정하지 말고 아래를 쓴다. 운영체제의 "움직임 줄이기"를 켜면 모두 꺼진다.
+- 맨 윗줄(`PageHeader`)과 사이드바에는 나타나는 움직임을 넣지 않는다. 화면을 오갈 때 단추가 깜빡인다. 저장소에서 읽은 목록은 `useRemembered`에 두면 돌아왔을 때 비어 보이지 않는다.
 - 바뀌는 본문: 처음 나타날 때 `animate-page`, 달이나 탭처럼 앞뒤가 있으면 `<Slide value>`로 감싼다.
 - `{open && <창 />}`처럼 바로 없어지는 것은 `<Exit>`로 감싼다. `Dialog`와 `Popover`는 알아서 닫히고, 직접 만든 패널은 `useLeaving()`을 보고 나가는 움직임과 `inert`를 단다.
 - 접었다 펴는 칸은 `<Collapse open>`, 가상 목록의 줄은 `useGlide(목록 ref, rows)`, 카드 묶음은 `stagger`, 막대는 `animate-grow`.
@@ -180,6 +181,8 @@ pnpm tauri android build --apk --target aarch64      # 안드로이드
 새 화면은 PC, 접은 폴드(폭 369 안팎), 펼친 폴드(707×775 안팎)에서 모두 확인한다. 크기와 시험은 `e2e/mobile.mjs`에 있다.
 - 공통 틀은 `useLayout()`의 세 가지다. `phone`(폭 600 미만)은 서랍과 아래 탭, `rail`(600 이상의 터치 기기나 768 미만)은 사이드바나 좁은 막대, `desktop`은 사이드바. CSS로는 `md:`와 `rail:`을 쓴다.
 - 본문은 창이 아니라 놓인 칸을 잰다. CSS는 `@lg/main:` 같은 컨테이너 쿼리, 계산이 필요하면 `useNarrow(ref, 폭)`을 쓴다. 사이드바나 상세 패널을 열어도 맞는다.
+- 키보드가 올라온 동안은 `useKeyboard()`가 참이다. 사이드바와 아래쪽 줄은 이때 꼭 필요한 것만 남긴다.
+- 폰에서 기능 안의 보기는 화면 아래에 둔다(가계부의 `ViewBar`). 위쪽은 한 손으로 닿기 어렵다.
 - 손가락용 크기는 `touch:`, 코드에서는 `TOUCH`로 준다. 가리켜야 나타나는 단추에는 `touch:opacity-100`을 함께 단다.
 - 머리글에 단추가 많으면 `<PageHeader twoRows>`와 `secondRow`로 좁을 때 두 줄로 나눈다.
 - 끌기는 `startDrag`를 쓴다. 손가락은 길게 눌러야 끌리고, 그 전에는 스크롤이다. 옆으로 밀어 넘기는 화면은 `<Slide swipe>`.
@@ -201,7 +204,9 @@ pnpm tauri android build --apk --target aarch64      # 안드로이드
 - 다른 화면에 메모를 넣을 때는 `<NotePane noteId>`(편집기 전체), 메모를 고를 때는 `<NotePicker open onOpenChange title onPick onCreate exclude>`를 쓴다.
 - 메모의 그룹과 폴더도 `notes`의 한 행이다(`kind`). 무엇을 어디에 담는지는 `canContain`, 기본 표지는 `src/features/notes/covers.ts`에서 정한다.
 - 잠긴 그룹 안의 메모는 `src/data/notes.ts`가 모든 조회에서 뺀다. 메모를 읽는 새 조회를 만들 때도 여기를 거치고, 다른 표에서 `notes`를 바로 읽어 제목을 보여 주지 않는다. 잠금은 화면에서 가리는 것이며 저장 내용을 암호화하지 않는다.
-- 첨부 파일은 `files.add`가 돌려준 주소만 저장하고 `useFileUrl(주소)`로 그린다. 크게 보기는 `<ImageViewer>`. 작업의 사진은 사진마다 `project_images`의 한 행이다.
+- 첨부 파일은 `files.add`가 돌려준 주소만 저장하고 `useFileUrl(주소)`로 그린다. 이미지는 넣을 때 `shrinkImage`가 줄인다(`original`이면 그대로).
+- 어디에서도 쓰지 않는 파일은 30일 뒤 `fileCleanup.ts`가 지운다. 동기화하는 모든 표의 모든 열에서 주소를 찾으므로 새 표도 저절로 지켜진다. 주소를 줄여 적거나 나눠 적지 않는다. DB가 아닌 곳에 주소를 두면 `keep`으로 넣고, 그만 쓸 때 `release`를 부른다. 상위만 지우는 표를 만들면 `GONE`에 적는다.
+- 크게 보기는 `<ImageViewer>`. 작업의 사진은 사진마다 `project_images`의 한 행이다.
 - 전체 검색(⌘/Ctrl+K)에 넣으려면 `features.tsx`의 `search`에 `SearchProvider`를 단다.
 - 색은 `src/index.css`의 토큰만 쓴다. 그래야 캐릭터 테마가 저절로 적용된다. 분류 색은 `src/lib/tagColors.ts`, 증감은 `text-positive`와 `text-negative`.
 - 날짜는 `src/lib/dates.ts`의 'YYYY-MM-DD' 문자열로 다룬다. 달력과 색 고르기는 `src/components/`의 `MonthGrid`, `DatePicker`(하루 전후 단추가 필요하면 `DateStepper`), `ColorPicker`를 쓴다.

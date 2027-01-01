@@ -1,10 +1,11 @@
-import { ImageOff, ImagePlus, X } from "lucide-react";
+import { FileImage, ImageOff, ImagePlus, X } from "lucide-react";
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 import { toast } from "sonner";
 import { useRepos } from "@/app/context";
 import { useFileUrl } from "@/app/useFileUrl";
 import { ImageViewer } from "@/components/ImageViewer";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { ProjectImage } from "@/data/projects";
 import { cn } from "@/lib/utils";
 
@@ -33,6 +34,9 @@ async function usable(files: File[]) {
   return files.filter((_, i) => ok[i]);
 }
 
+/** 용량을 줄이지 않고 넣기로 고른 파일 */
+const originals = new WeakSet<File>();
+
 /** 이미지를 저장소에 넣고 그 주소들로 save를 부른다. 모두 저장했으면 true */
 export function useSaveImages() {
   const { files: repo } = useRepos();
@@ -41,7 +45,7 @@ export function useSaveImages() {
       const images = await usable(files);
       if (!images.length) return false;
       const saved: string[] = [];
-      for (const image of images) saved.push(await repo.add(image));
+      for (const image of images) saved.push(await repo.add(image, { original: originals.has(image) }));
       await save(saved);
       return true;
     } catch (error) {
@@ -87,11 +91,28 @@ export function useImageDrop(onFiles: (files: File[]) => void) {
 
 export function PickImages({ label, onPick }: { label: string; onPick: (files: File[]) => void }) {
   const input = useRef<HTMLInputElement>(null);
+  const original = useRef(false);
+  const pick = (asIs: boolean) => {
+    original.current = asIs;
+    input.current?.click();
+  };
   return (
     <>
-      <Button variant="ghost" size="icon-sm" aria-label={label} title="사진 넣기" className="text-muted-foreground" onClick={() => input.current?.click()}>
-        <ImagePlus />
-      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon-sm" aria-label={label} title="사진 넣기" className="text-muted-foreground">
+            <ImagePlus />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => pick(false)}>
+            <ImagePlus /> 사진 고르기
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => pick(true)}>
+            <FileImage /> 원본 그대로 넣기
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <input
         ref={input}
         type="file"
@@ -103,6 +124,8 @@ export function PickImages({ label, onPick }: { label: string; onPick: (files: F
           const files = [...(e.target.files ?? [])];
           // 같은 파일을 다시 골라도 불리게 한다.
           e.target.value = "";
+          if (original.current) files.forEach((f) => originals.add(f));
+          original.current = false;
           if (files.length) onPick(files);
         }}
       />

@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
 import { notifyWrites } from "../db";
 import { createEventsRepository } from "../events";
+import { cleanFiles } from "../fileCleanup";
 import { createFilesRepository } from "../files";
 import { createLedgerRepository } from "../ledger";
 import { createNotesRepository } from "../notes";
@@ -15,6 +16,7 @@ import { createSpacesRepository, DEFAULT_SPACE } from "../spaces";
 import { openTestDb } from "../testDb";
 import { createApi } from "./api";
 import { createClock } from "./clock";
+import { createSealer } from "./crypto";
 import { createSync } from "./engine";
 import { SYNCED } from "./tables";
 
@@ -69,7 +71,7 @@ type Server = Awaited<ReturnType<typeof startServer>>;
 async function device(skew = 0) {
   const raw = await openTestDb();
   const store = new Map<string, Uint8Array>();
-  const files = { write: async (id: string, b: Uint8Array) => void store.set(id, b), read: async (id: string) => store.get(id), list: async () => [...store.keys()] };
+  const files = { write: async (id: string, b: Uint8Array) => void store.set(id, b), read: async (id: string) => store.get(id), remove: async (id: string) => void store.delete(id), list: async () => [...store.keys()] };
   const clock = createClock(() => Date.now() + skew);
   let online = true;
   const sync = createSync({
@@ -100,6 +102,11 @@ async function device(skew = 0) {
     files: createFilesRepository(db, files, clock.now),
     setup: (server: Server) => sync.setup(server.url, server.code(), PASSWORD, "첫 기기"),
     login: (server: Server) => sync.login(server.url, PASSWORD, "다른 기기"),
+    /** 안 쓰는 파일 정리. 아직 맞추는 중이면 끝나기를 기다린다. */
+    clean: async () => {
+      const state = await vi.waitFor(async () => (await sync.cleanup()) ?? Promise.reject(new Error("맞추는 중")));
+      await cleanFiles({ db, store: files, now: clock.now, server: state.server });
+    },
     pending: async () => (await db.select("SELECT 1 FROM sync_outbox")).length,
     /** 동기화하는 모든 표의 내용 */
     async dump() {
@@ -335,6 +342,83 @@ test("작업의 사진이 내용까지 다른 기기에 간다. 두 기기에서
     const shown = [...(await d.projects.images("item")), ...(await d.projects.updates("item"))[0].images];
     await vi.waitFor(() => expect(shown.map((i) => d.store.get(i.file.split(":")[1])?.[0]).sort()).toEqual([1, 2, 3, 4]));
   }
+}, LONG);
+
+const DAY = 86_400_000;
+/** 파일 행에 적힌 시각을 days만큼 앞당겨, 그만큼 지난 것처럼 만든다. */
+const age = (d: Device, days: number) => d.db.execute("UPDATE files SET unused_since = max(1, unused_since - $1), updated_at = updated_at + 1 WHERE unused_since > 0", [days * DAY]);
+const agedMark = (d: Device) => d.db.execute("UPDATE files SET updated_at = updated_at - $1 WHERE deleted = 1", [2 * DAY]);
+
+test("안 쓰는 사진을 서버와 모든 기기에서 지운다. 꺼져 있던 기기가 쓰고 있었으면 내용까지 되살린다", async () => {
+  const server = await startServer();
+  const [a, b] = [await device(), await device()];
+  await a.setup(server);
+  await b.login(server);
+  const photo = async (n: number) => (await a.files.add(new File([new Uint8Array([n])], `${n}.png`, { type: "image/png" }))).split(":")[1];
+  const [lost, used] = [await photo(1), await photo(2)];
+  const picture = (...ids: string[]) => JSON.stringify(ids.map((id) => ({ type: "image", props: { url: `superapp-file:${id}` } })));
+  const note = await a.notes.create({ content: picture(lost, used) });
+  await settle(a, b);
+  await vi.waitFor(() => expect(b.store.size).toBe(2));
+  await a.clean();
+  await a.notes.save(note.id, "", picture(used));
+  await a.clean();
+  await age(a, 40);
+  await settle(a, b);
+  await a.clean();
+  await settle(a, b);
+  const onServer = () => readdirSync(join(server.dir, "files"), { recursive: true }).map(String).filter((f) => f.includes("-")).map((f) => f.slice(3)).sort();
+  const marked = async (d: Device) => (await d.db.select<{ id: string }>("SELECT id FROM files WHERE deleted = 1")).map((r) => r.id);
+  expect(await marked(b)).toEqual([lost]);
+  await b.clean();
+  expect(onServer()).toHaveLength(2); // 표시만 하고 하루 동안은 내용을 둔다
+  for (const d of [a, b]) {
+    await agedMark(d);
+    await d.clean();
+    expect([...d.store.keys()]).toEqual([used]);
+  }
+  expect(onServer()).toEqual([used]);
+
+  // b가 연결을 끊고 혼자 쓰는 동안 a에서는 그 사진을 지웠다.
+  await b.sync.disconnect();
+  const copy = await b.notes.create({ title: "b에만 있는 메모", content: picture(used) });
+  await a.notes.save(note.id, "", "[]");
+  await a.clean();
+  await age(a, 40);
+  await settle(a);
+  await a.clean();
+  await settle(a);
+  await agedMark(a);
+  await a.clean();
+  expect(onServer()).toEqual([]);
+  await b.login(server);
+  await settle(a, b);
+  await b.clean();
+  await settle(a, b);
+  expect(await marked(a)).toEqual([lost]);
+  expect(onServer()).toEqual([used]);
+  await vi.waitFor(() => expect(a.store.get(used)).toEqual(new Uint8Array([2])));
+  expect(await a.notes.get(copy.id)).toBeDefined();
+
+  // 서버에 새 변경이 있으면 지우지 않는다.
+  const api = createApi(server.url, (await a.db.select<{ token: string }>("SELECT token FROM sync_state"))[0].token, fetch);
+  await expect(api.deleteFile(used, "0")).rejects.toMatchObject({ status: 409 });
+  expect(onServer()).toEqual([used]);
+}, LONG);
+
+test("모르는 표를 쓰는 새 버전 앱이 있으면 파일을 지우지 않는다", async () => {
+  const server = await startServer();
+  const a = await device();
+  await a.setup(server);
+  const id = (await a.files.add(new File([new Uint8Array([1])], "a.png", { type: "image/png" }))).split(":")[1];
+  await age(a, 40);
+  await settle(a);
+  const [state] = await a.db.select<{ token: string; secret: string; cursor: string }>("SELECT * FROM sync_state");
+  const sealer = await createSealer(state.secret);
+  await createApi(server.url, state.token, fetch).push(state.cursor, [{ key: "whiteboards:x", data: await sealer.sealRow("whiteboards:x", { id: "x", updated_at: 1, deleted: 0 }) }]);
+  await vi.waitFor(async () => expect(await a.db.select("SELECT tbl FROM sync_extra")).toEqual([{ tbl: "whiteboards" }]));
+  await a.clean();
+  expect(await a.db.select("SELECT deleted FROM files WHERE id = $1", [id])).toEqual([{ deleted: 0 }]);
 }, LONG);
 
 test("이전 버전 앱이 모르는 표와 열을 잃어버리지 않는다", async () => {

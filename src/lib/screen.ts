@@ -42,10 +42,16 @@ export function useNarrow(ref: RefObject<HTMLElement | null>, width: number) {
 
 const editing = () => !!document.activeElement?.matches("input, textarea, [contenteditable=true]");
 let full = { width: 0, height: 0 };
+/** 키보드가 올라온 동안의 창 높이. 내려가 있으면 0 */
+let raised = 0;
 function keyboardOpen() {
   const [width, height] = [window.innerWidth, window.innerHeight];
+  if (width !== full.width) raised = 0;
   full = { width, height: width === full.width ? Math.max(height, full.height) : height };
-  return TOUCH && full.height - height > 150 && editing();
+  const shrunk = TOUCH && full.height - height > 150;
+  // 다른 단추를 누르면 초점이 먼저 나가고 키보드는 조금 뒤에 내려간다. 그 사이에 화면이 바뀌면 누르던 단추가 밀려나므로, 창이 다시 커질 때까지 열린 것으로 본다.
+  if (!shrunk || height > raised + 100) raised = shrunk && editing() ? height : 0;
+  return raised > 0;
 }
 /** 화면 키보드가 올라와 있는지. 키보드만큼 창이 낮아진 것과 글 쓰는 칸에 있는지를 함께 본다. */
 export function useKeyboard() {

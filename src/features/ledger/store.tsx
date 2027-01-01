@@ -1,7 +1,9 @@
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { useRepos } from "@/app/context";
+import { PageHeader } from "@/app/PageHeader";
 import type { Account, Category, LedgerData, LedgerRows, LedgerTable, Tx } from "@/data/ledger";
+import { useRemembered } from "@/lib/useRemembered";
 import { autopost } from "./autopost";
 import { balancesAt, byId, needsConfirm } from "./calc";
 import { monthOf, today } from "./dates";
@@ -56,7 +58,7 @@ export function useLedger() {
 
 export function LedgerProvider({ children }: { children: ReactNode }) {
   const { ledger: repo, sync } = useRepos();
-  const [data, setData] = useState<LedgerData>();
+  const [data, setData] = useRemembered<LedgerData | undefined>(repo, "data", undefined);
   const [error, setError] = useState<unknown>();
   const [now, setNow] = useState(today);
   const [month, setMonth] = useState(() => monthOf(today()));
@@ -159,7 +161,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
   );
 
   if (error) return <p className="p-6 text-sm">가계부를 불러오지 못했습니다. {String(error)}</p>;
-  return value && <LedgerContext value={value}>{children}</LedgerContext>;
+  return value ? <LedgerContext value={value}>{children}</LedgerContext> : <PageHeader title="가계부" />;
 }
 
 function pendingIds(data: LedgerData) {

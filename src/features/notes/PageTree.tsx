@@ -10,7 +10,7 @@ import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/component
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Hint } from "@/components/ui/tooltip";
 import { canContain, type NoteSummary } from "@/data/notes";
-import { TOUCH } from "@/lib/screen";
+import { TOUCH, useKeyboard } from "@/lib/screen";
 import { cn } from "@/lib/utils";
 import { CoverArt } from "./Cover";
 import { NoteIcon } from "./NoteIcon";
@@ -34,6 +34,7 @@ export function PageTree({ tree, currentId, expanded, onToggle }: Props) {
   const { notes } = useRepos();
   const { createNote, createGroup } = useNoteActions();
   const [trashOpen, setTrashOpen] = useState(false);
+  const keyboard = useKeyboard();
   const rows = useMemo(() => flattenTree(tree, expanded), [tree, expanded]);
   const scroller = useRef<HTMLDivElement>(null);
   const rowList = useRef<HTMLUListElement>(null);
@@ -151,7 +152,7 @@ export function PageTree({ tree, currentId, expanded, onToggle }: Props) {
           </ul>
         </div>
       </section>
-      <SidebarItem className="mt-1 text-muted-foreground" onClick={() => setTrashOpen(true)}>
+      <SidebarItem className={cn("mt-1 text-muted-foreground", keyboard && "hidden")} onClick={() => setTrashOpen(true)}>
         <Trash2 /> 휴지통
         {tree.trash.length > 0 && <span className="ml-auto text-xs tabular-nums">{tree.trash.length}</span>}
       </SidebarItem>
