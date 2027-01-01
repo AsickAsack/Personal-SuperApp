@@ -2,7 +2,14 @@ use std::{collections::BTreeMap, env, fs, path::Path};
 
 fn main() {
     collect_migrations();
-    tauri_build::build()
+    // 안드로이드의 CardAlerts.kt에 있는 명령. capabilities/mobile.json이 허용한다.
+    let card_alerts = tauri_build::InlinedPlugin::new()
+        .commands(&[
+            "status", "choose", "apps", "list", "ack", "watch", "settings", "info",
+        ])
+        .default_permission(tauri_build::DefaultPermissionRule::AllowAllCommands);
+    tauri_build::try_build(tauri_build::Attributes::new().plugin("card-alerts", card_alerts))
+        .expect("tauri-build");
 }
 
 /// migrations/0002_note_pages.sql 같은 파일을 (번호, 이름, 내용) 목록으로 만든다.

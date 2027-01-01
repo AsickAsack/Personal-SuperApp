@@ -7,7 +7,8 @@ import { Textarea } from "@/components/ui/textarea";
 import type { Tx } from "@/data/ledger";
 import { cn } from "@/lib/utils";
 import { emptyTx } from "./autopost";
-import { isCard, isCredit } from "./calc";
+import { findAccount, issuerOf } from "./alerts";
+import { isCredit } from "./calc";
 import { shortDate } from "./dates";
 import { signed, won } from "./format";
 import { AccountSelect, Field } from "./parts";
@@ -25,14 +26,7 @@ export function SmsDialog({ onClose }: { onClose: () => void }) {
   const rows = useMemo(() => {
     const accounts = visibleAccounts(data);
     return parseSms(text, now).map((sms) => {
-      // 문자에 카드나 계좌 이름이 있으면 연결한다. "신한카드"와 "신한 카드"를 같게 본다.
-      const source = sms.source.replace(/\s/g, "");
-      const named = accounts
-        .filter((a) => {
-          const name = a.name.replace(/\s/g, "");
-          return source.includes(name) || (isCard(a) && source.includes(name.replace(/카드$/, "")));
-        })
-        .sort((a, b) => b.name.length - a.name.length)[0];
+      const named = findAccount(accounts, { ...sms, check: /체크/.test(sms.source), issuer: issuerOf(sms.source) });
       const past = data.transactions
         .filter((t) => t.payee === sms.payee && t.type === sms.type && t.categoryId && categories.has(t.categoryId))
         .sort((a, b) => b.date.localeCompare(a.date))[0];

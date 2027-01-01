@@ -9,12 +9,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Tx, TxType } from "@/data/ledger";
 import { hangulIncludes } from "@/lib/hangul";
+import { TOUCH } from "@/lib/screen";
 import { cn } from "@/lib/utils";
 import { emptyTx } from "./autopost";
 import { closingMonth, dueDate, isCredit, nextStatement, splitInstallments } from "./calc";
 import { shortDate } from "./dates";
 import { won } from "./format";
 import { CategoryIcon } from "./icons";
+import { AmountSteps, FrequentPicks } from "./QuickFill";
 import { AccountSelect, Field, ignoreComposingEnter, MoneyInput } from "./parts";
 import { sortedCategories, type TxDraft, useLedger } from "./store";
 
@@ -33,7 +35,7 @@ export function TxDialog() {
 }
 
 function TxForm({ draft }: { draft: TxDraft }) {
-  const { data, accounts, now, save, remove, closeTx } = useLedger();
+  const { data, accounts, now, save, savedTx, remove, closeTx } = useLedger();
   const editing = draft.id !== undefined;
   const initial = (): Omit<Tx, "id"> => {
     const last = localStorage.getItem(LAST_ACCOUNT);
@@ -88,6 +90,7 @@ function TxForm({ draft }: { draft: TxDraft }) {
       createdAt: draft.createdAt ?? Date.now(),
     };
     if (!(await save("transactions", row))) return;
+    savedTx(row);
     if (tx.accountId) localStorage.setItem(LAST_ACCOUNT, tx.accountId);
     if (!again) return closeTx();
     toast.success(`${row.payee || "내역"} ${won(row.amount)}원을 기록했습니다.`);
@@ -132,12 +135,15 @@ function TxForm({ draft }: { draft: TxDraft }) {
 
       <div className="grid gap-3 sm:grid-cols-[1fr_11rem]">
         <Field label="금액" htmlFor="tx-amount">
-          <MoneyInput id="tx-amount" ref={amountRef} autoFocus value={amount} onChange={setAmount} className="h-11 text-xl font-semibold md:text-xl" />
+          <MoneyInput id="tx-amount" ref={amountRef} autoFocus inputMode={TOUCH ? "numeric" : "text"} value={amount} onChange={setAmount} className="h-11 text-xl font-semibold md:text-xl" />
+          {TOUCH && tx.type !== "adjust" && <AmountSteps value={amount} onChange={setAmount} />}
         </Field>
         <Field label="날짜" htmlFor="tx-date">
           <Input id="tx-date" type="date" required value={tx.date} onChange={(e) => set({ date: e.target.value })} className="h-11" />
         </Field>
       </div>
+
+      {!editing && tx.type !== "adjust" && !draft.payee && <FrequentPicks type={tx.type} onPick={set} />}
 
       {tx.type === "transfer" ? (
         <div className="grid gap-3 sm:grid-cols-2">

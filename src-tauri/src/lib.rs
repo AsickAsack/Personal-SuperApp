@@ -47,6 +47,16 @@ pub fn run() {
                 quit::window_destroyed();
             }
         });
+    // 결제 알림 읽기(CardAlerts.kt). 명령은 모두 코틀린 쪽에 있다.
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(
+        tauri::plugin::Builder::<_, ()>::new("card-alerts")
+            .setup(|_, api| {
+                api.register_android_plugin("com.junwoo314.superapp", "CardAlertsPlugin")?;
+                Ok(())
+            })
+            .build(),
+    );
     builder
         .plugin(tauri_plugin_notification::init())
         .plugin(

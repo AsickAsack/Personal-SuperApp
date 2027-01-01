@@ -1,8 +1,8 @@
 {
   "$schema": "../gen/schemas/mobile-schema.json",
   "identifier": "mobile",
-  "description": "안드로이드의 뒤로 가기로 첫 화면에서 앱을 나갈 때 쓴다",
+  "description": "안드로이드에서만 쓰는 것. 뒤로 가기로 첫 화면에서 앱 나가기, 결제 알림 읽기",
   "platforms": ["android"],
   "windows": ["main"],
-  "permissions": ["core:app:allow-exit"]
+  "permissions": ["core:app:allow-exit", "card-alerts:default"]
 }

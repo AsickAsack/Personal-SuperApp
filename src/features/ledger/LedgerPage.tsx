@@ -1,4 +1,4 @@
-import { CalendarDays, ChartColumn, CreditCard, LayoutDashboard, List, MessageSquareText, PiggyBank, Plus, Repeat, Tags, Wallet } from "lucide-react";
+import { BellRing, CalendarDays, ChartColumn, CreditCard, LayoutDashboard, List, MessageSquareText, PiggyBank, Plus, Repeat, Tags, Wallet } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useApp } from "@/app/context";
 import { PageHeader } from "@/app/PageHeader";
@@ -6,6 +6,7 @@ import { navigate, replaceRoute, useRoute } from "@/app/router";
 import { shortcut, useShortcut } from "@/app/shortcut";
 import { SidebarHeading, SidebarItem, SidebarPanel } from "@/app/Sidebar";
 import { Exit, Slide } from "@/components/motion";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/tooltip";
 import { useLayout } from "@/lib/screen";
@@ -21,16 +22,19 @@ import { won } from "./format";
 import { ACCOUNT_KINDS } from "./icons";
 import { Body, MonthPicker } from "./parts";
 import { RecurringPage } from "./RecurringPage";
+import { ReviewView } from "./ReviewView";
 import { SmsDialog } from "./SmsDialog";
 import { StatsView } from "./StatsView";
 import { LedgerProvider, NO_FILTER, useLedger, visibleAccounts } from "./store";
 import { SummaryView } from "./SummaryView";
 import { TxDialog } from "./TxDialog";
 import { TxList } from "./TxList";
+import { useWaitingCount } from "./useAlertItems";
 
 const MENU = [
   { id: "summary", label: "요약", icon: LayoutDashboard },
   { id: "list", label: "내역", icon: List },
+  { id: "review", label: "확인할 내역", icon: BellRing },
   { id: "calendar", label: "달력", icon: CalendarDays },
   { id: "stats", label: "통계", icon: ChartColumn },
   { id: "budget", label: "예산", icon: PiggyBank },
@@ -50,6 +54,7 @@ export function LedgerPage() {
 function Ledger() {
   const { data, accounts, balances, editTx, draft, month, setMonth, setFilter } = useLedger();
   const { params } = useRoute();
+  const waiting = useWaitingCount();
   const view = params[0] === "tx" ? "list" : (params[0] ?? "summary");
 
   const account = view === "account" ? accounts.get(params[1] ?? "") : undefined;
@@ -78,6 +83,7 @@ function Ledger() {
             <SidebarItem key={id} active={view === id} onClick={() => navigate("ledger", id)}>
               <Icon className="text-muted-foreground" />
               {label}
+              {id === "review" && waiting > 0 && <Badge className="ml-auto tabular-nums">{waiting}</Badge>}
             </SidebarItem>
           ))}
           <SidebarItem active={view === "categories"} onClick={() => navigate("ledger", "categories")}>
@@ -109,6 +115,8 @@ function Ledger() {
         <Welcome />
       ) : account ? (
         <AccountView key={account.id} account={account} />
+      ) : view === "review" ? (
+        <ReviewView />
       ) : view === "stats" ? (
         <StatsView />
       ) : view === "budget" ? (

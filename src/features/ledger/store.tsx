@@ -1,4 +1,4 @@
-import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { useRepos } from "@/app/context";
 import type { Account, Category, LedgerData, LedgerRows, LedgerTable, Tx } from "@/data/ledger";
@@ -31,8 +31,10 @@ interface Ledger {
   setFilter: (filter: Filter) => void;
   save: <T extends LedgerTable>(table: T, ...rows: LedgerRows[T][]) => Promise<boolean>;
   remove: (table: LedgerTable, id: string) => Promise<boolean>;
-  editTx: (draft: TxDraft) => void;
+  /** onSaved는 이 내용을 저장했을 때 한 번 부른다. */
+  editTx: (draft: TxDraft, onSaved?: (tx: Tx) => void) => void;
   draft: TxDraft | null;
+  savedTx: (tx: Tx) => void;
   closeTx: () => void;
 }
 
@@ -52,6 +54,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
   const [month, setMonth] = useState(() => monthOf(today()));
   const [filter, setFilter] = useState(NO_FILTER);
   const [draft, setDraft] = useState<TxDraft | null>(null);
+  const onSaved = useRef<((tx: Tx) => void) | undefined>(undefined);
 
   const reload = useCallback(
     async (date: string) => {
@@ -127,7 +130,14 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
             categories: byId(data.categories),
             balances: balancesAt(data, now),
             now, month, setMonth, filter, setFilter, save, remove, draft,
-            editTx: setDraft,
+            editTx: (next, then) => {
+              onSaved.current = then;
+              setDraft(next);
+            },
+            savedTx: (tx) => {
+              onSaved.current?.(tx);
+              onSaved.current = undefined;
+            },
             closeTx: () => setDraft(null),
           }
         : null,

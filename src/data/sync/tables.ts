@@ -43,7 +43,7 @@ export const SYNCED: Record<string, SyncedTable> = {
   ledger_recurring: { groups: [["type", "amount", "account_id", "to_account_id", "category_id"], ["freq", "every", "start_date", "end_date"]] },
   ledger_budgets: {},
 };
-export const LOCAL_ONLY = ["sync_state", "sync_outbox", "sync_extra"];
+export const LOCAL_ONLY = ["sync_state", "sync_outbox", "sync_extra", "ledger_inbox"];
 
 /** 표마다 서버와 맞추는 열 */
 export type Schema = Record<string, string[]>;

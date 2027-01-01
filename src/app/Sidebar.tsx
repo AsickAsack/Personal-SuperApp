@@ -113,17 +113,20 @@ export function BottomTabs({ onSearch }: { onSearch: () => void }) {
   const { feature } = useRoute();
   // 키보드가 올라와 있는 동안은 감춰서 쓰는 자리를 넓힌다.
   if (useKeyboard()) return null;
-  const tab = "flex flex-1 flex-col items-center gap-1 py-2 text-xs text-muted-foreground transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring [&>svg]:size-5";
+  const tab = "flex flex-1 flex-col items-center gap-1 py-2 text-xs text-muted-foreground transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-5";
   return (
     <nav aria-label="주 메뉴" className="flex shrink-0 border-t bg-sidebar md:hidden">
-      {FEATURES.map(({ id, label, icon: Icon }) => (
+      {FEATURES.map(({ id, label, icon: Icon, Badge }) => (
         <a
           key={id}
           href={hrefFor(id)}
           aria-current={feature === id ? "page" : undefined}
           className={cn(tab, feature === id && "font-medium text-primary")}
         >
-          <Icon />
+          <span className="relative">
+            <Icon />
+            {Badge && <Badge />}
+          </span>
           {label}
         </a>
       ))}

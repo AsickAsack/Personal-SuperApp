@@ -1,6 +1,7 @@
 import { isTauri, notifyWrites, trackWrites } from "./db";
 import { createEventsRepository } from "./events";
 import { createFilesRepository } from "./files";
+import { createInboxRepository } from "./inbox";
 import { createLedgerRepository } from "./ledger";
 import { createNotesRepository } from "./notes";
 import { createProjectsRepository } from "./projects";
@@ -27,6 +28,8 @@ export async function openStorage() {
     spaces: followingRemote(sync, ["spaces"], createSpacesRepository(db, now)),
     files: createFilesRepository(db, files, now),
     ledger: createLedgerRepository(db, now),
+    /** 이 폰에서 읽은 결제 알림. 동기화하지 않으므로 동기화를 깨우지 않는 raw에 쓴다. */
+    inbox: createInboxRepository(raw),
     sync,
     /** 진행 중인 쓰기가 모두 끝나면 이행된다. */
     settled,

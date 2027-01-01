@@ -248,7 +248,7 @@ test("카드와 은행 문자를 읽는다", () => {
 [카카오뱅크] 12/25 09:00 입금 3,200,000원 급여 잔액 5,000,000원
 
 안녕하세요`;
-  expect(parseSms(text, "2027-01-02").map(({ source: _, ...r }) => r)).toEqual([
+  expect(parseSms(text, "2027-01-02").map(({ source: _, kind: __, ...r }) => r)).toEqual([
     { type: "expense", date: "2026-12-30", amount: 12_000, payee: "스타벅스강남", installments: 1 },
     { type: "expense", date: "2026-12-29", amount: 350_000, payee: "이마트 성수", installments: 3 },
     { type: "expense", date: "2027-01-02", amount: -8_900, payee: "맘스터치", installments: 1 },

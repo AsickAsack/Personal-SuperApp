@@ -1,4 +1,5 @@
 <resources>
     <string name="app_name">"Dovle"</string>
     <string name="main_activity_title">"Dovle"</string>
+    <string name="card_alerts">Dovle 카드 알림</string>
 </resources>

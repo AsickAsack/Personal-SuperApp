@@ -1,6 +1,7 @@
 import { CalendarDays, KanbanSquare, NotebookPen, WalletCards, type LucideIcon } from "lucide-react";
 import { lazy, type ComponentType } from "react";
 import { searchEvents } from "@/features/calendar/search";
+import { LedgerBadge } from "@/features/ledger/LedgerBadge";
 import { searchLedger } from "@/features/ledger/search";
 import { searchNotes } from "@/features/notes/search";
 import { searchProjects } from "@/features/projects/search";
@@ -17,6 +18,8 @@ export interface Feature {
   search?: SearchProvider;
   /** 공간과 상관없이 하나뿐인 기능. 검색 결과는 기본 공간이나 그 기능을 보고 있을 때만 나온다. */
   shared?: boolean;
+  /** 주 메뉴의 아이콘에 얹는 표시 */
+  Badge?: ComponentType;
 }
 
 const NotesPage = lazy(() => import("@/features/notes/NotesPage").then((m) => ({ default: m.NotesPage })));
@@ -28,5 +31,5 @@ export const FEATURES: Feature[] = [
   { id: "notes", label: "메모", icon: NotebookPen, Page: NotesPage, search: searchNotes },
   { id: "calendar", label: "캘린더", icon: CalendarDays, Page: CalendarPage, search: searchEvents },
   { id: "projects", label: "프로젝트", icon: KanbanSquare, Page: ProjectsPage, search: searchProjects },
-  { id: "ledger", label: "가계부", icon: WalletCards, Page: LedgerPage, search: searchLedger, shared: true },
+  { id: "ledger", label: "가계부", icon: WalletCards, Page: LedgerPage, search: searchLedger, shared: true, Badge: LedgerBadge },
 ];

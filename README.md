@@ -65,7 +65,7 @@
 
 <img src="docs/images/ledger.webp" alt="이번 달 지출, 예산, 다가오는 결제, 순자산" width="100%">
 
-이번 달에 쓴 돈, 남은 예산, 곧 나갈 결제, 순자산을 한 화면에서 봅니다. 카드 승인 문자를 붙여넣으면 금액과 날짜, 가게를 읽어 옵니다. 월세나 구독처럼 반복되는 내역은 저절로 기록됩니다.
+이번 달에 쓴 돈, 남은 예산, 곧 나갈 결제, 순자산을 한 화면에서 봅니다. 카드 승인 문자를 붙여넣으면 금액과 날짜, 가게를 읽어 옵니다. 월세나 구독처럼 반복되는 내역은 저절로 기록됩니다. 안드로이드에서는 고른 카드사 앱의 결제 알림을 읽어 "확인할 내역"에 모으고, 분류만 확인해 저장합니다. 알림 원문은 폰 밖으로 나가지 않습니다.
 
 <table>
 <tr>
@@ -125,7 +125,7 @@ pnpm dev            # 브라우저에서 화면만 (http://localhost:1420, Index
 pnpm tauri dev      # 데스크톱 앱
 pnpm test           # 단위 시험
 ```
-화면 시험(`pnpm dev`를 켠 채): `CHROME=<크롬 실행 파일> node e2e/hangul.mjs`(한글 조합 입력 흉내), `notes.mjs`(메모), `ledger.mjs`(가계부), `planner.mjs`(캘린더, 프로젝트), `spaces.mjs`(공간), `themes.mjs`(테마), `motion.mjs`(움직임), `mobile.mjs`(폰과 폴드). 단위 시험과 화면 시험은 main에 올릴 때마다 GitHub Actions가 모두 돌린다.
+화면 시험(`pnpm dev`를 켠 채): `CHROME=<크롬 실행 파일> node e2e/hangul.mjs`(한글 조합 입력 흉내), `notes.mjs`(메모), `ledger.mjs`(가계부), `alerts.mjs`(카드 알림), `planner.mjs`(캘린더, 프로젝트), `spaces.mjs`(공간), `themes.mjs`(테마), `motion.mjs`(움직임), `mobile.mjs`(폰과 폴드). 단위 시험과 화면 시험은 main에 올릴 때마다 GitHub Actions가 모두 돌린다.
 
 ### 설치 파일
 ```
@@ -154,6 +154,7 @@ pnpm tauri android build --apk --target aarch64      # 안드로이드
 - `src/features/<기능>/`: 기능별 화면. BlockNote는 `src/features/notes/`에서만 쓴다.
 - `src/components/ui/`: 공통 컴포넌트(shadcn/ui 방식).
 - `src/features/ledger/`: 가계부. 계산은 `calc.ts`, 반복 내역과 카드 대금 자동 기록은 `autopost.ts`, 문자 읽기는 `sms.ts`.
+- 카드 알림: 안드로이드의 `CardAlerts.kt`가 고른 앱의 결제 알림을 폰의 임시 파일에 적고(앱이 꺼져 있어도 돈다), 앱이 켜지면 `useCardAlerts`가 `ledger_inbox`로 옮긴다. 금액과 가게는 볼 때마다 원문에서 읽고(`alerts.ts`), 한 결제의 알림 묶기와 취소 짝짓기도 거기서 한다. 원문이 든 `ledger_inbox`는 동기화하지 않는다. 시험 자료에는 실제 알림의 모양만 쓰고 이름, 카드번호, 금액은 지어낸다.
 - `docs/images/`: 이 문서의 그림. `shots.mjs`가 예시 데이터를 채워 화면을 찍고, `build.mjs`가 그림으로 만든다. 공개 저장소이니 예시 데이터로만 찍는다.
 - `docs/hangul-test.md`: 폰에서 하는 한글 입력 시험.
 

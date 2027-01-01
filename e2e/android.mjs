@@ -109,6 +109,46 @@ const steps = {
     assert.equal(shell(`pidof ${identifier}`), pid);
     assert.equal(logs(), before, "화면이 새로 만들어졌다");
   },
+  async "앱이 꺼져 있을 때 온 결제 알림이 확인할 내역에 모인다"() {
+    // 가계부는 계좌가 하나 있어야 열린다.
+    await tap("가계부");
+    await tap("현금 추가");
+    await sleep(1000);
+    shell("input text cash");
+    shell("input keyevent BACK"); // 키보드를 내린다
+    await sleep(1000);
+    await tap("저장");
+    await sleep(1500);
+    await tap("확인할 내역");
+    await see("결제 알림을 보내는 앱 고르기");
+    shot("5-카드 알림 설정");
+    // 카드사 앱 대신 문자 앱의 알림으로 시험한다. 고르지 않은 앱과 결제가 아닌 문자는 모으지 않는다.
+    shell(`cmd notification allow_listener ${identifier}/.CardAlertListener`);
+    const sms = (text) => adb("emu", "sms", "send", "15880000", text);
+    sms("[Web발신] KB국민카드1*2*승인 홍*동 1,111원 일시불 01/05 12:00 안고른가게");
+    await sleep(4000);
+    await tap("다른 앱");
+    await sleep(1000);
+    const name = screen().map((node) => node.text).find((text) => /^(Messages|Messaging|메시지)$/.test(text));
+    assert.ok(name, "문자 앱이 목록에 없다");
+    await tap(name);
+    await see("확인할 결제가 없습니다. 카드를 쓰면 여기에 나타납니다.");
+    shell("input keyevent HOME");
+    await sleep(3000);
+    shell(`am kill ${identifier}`);
+    await sleep(3000);
+    sms("[Web발신] KB국민카드1*2*승인 홍*동 4,500원 일시불 01/05 12:00 어느카페");
+    await sleep(3000);
+    sms("점심 10,000원 보내줘");
+    await sleep(5000);
+    launch();
+    await see("어느카페");
+    await sleep(1000);
+    const texts = screen().map((node) => node.text).join(" ");
+    shot("6-확인할 내역");
+    assert.match(texts, /4,500/);
+    assert.doesNotMatch(texts, /10,000|보내줘/);
+  },
 };
 
 const server = createServer((_, res) => {
