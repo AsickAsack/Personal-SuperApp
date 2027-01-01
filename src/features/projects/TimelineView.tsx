@@ -186,9 +186,9 @@ export function TimelineView(props: ProjectViewProps) {
             if (row.type === "group") {
               return (
                 <div key={v.key} style={style} className="absolute inset-x-0 top-0 flex border-b">
-                  <span aria-hidden className="absolute inset-0 opacity-50" style={{ backgroundColor: `var(--tag-${row.group.color}-bg)` }} />
-                  <span className="sticky left-0 z-20 flex shrink-0 items-center gap-2 border-r px-4 @max-md/main:px-3 text-sm font-semibold" style={{ width: NAME, color: `var(--tag-${row.group.color}-fg)`, backgroundColor: `var(--tag-${row.group.color}-bg)` }}>
-                    <span className="size-2 rounded-full" style={{ backgroundColor: tagSolid(row.group.color) }} />
+                  <span aria-hidden className="absolute inset-0 bg-muted/60" />
+                  <span className="sticky left-0 z-20 flex shrink-0 items-center gap-2 border-r bg-muted px-4 @max-md/main:px-3 text-sm font-semibold" style={{ width: NAME }}>
+                    <span aria-hidden className="size-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: tagSolid(row.group.color) }} />
                     <span className="truncate">{row.group.name}</span>
                   </span>
                 </div>
