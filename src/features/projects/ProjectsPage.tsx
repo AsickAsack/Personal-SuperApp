@@ -1,10 +1,11 @@
-import { ChevronDown, ChevronRight, LayoutDashboard, Plus } from "lucide-react";
+import { ChevronRight, LayoutDashboard, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
 import { SidebarHeading, SidebarItem, SidebarPanel } from "@/app/Sidebar";
 import { useRepos } from "@/app/context";
 import { navigate, useRoute } from "@/app/router";
 import { ColorPicker } from "@/components/ColorPicker";
+import { Collapse, Exit } from "@/components/motion";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -70,10 +71,12 @@ export function ProjectsPage() {
           {active.map(item)}
           {archived.length > 0 && (
             <SidebarItem className="mt-2 text-xs text-muted-foreground" aria-expanded={showArchived} onClick={() => setShowArchived(!showArchived)}>
-              {showArchived ? <ChevronDown /> : <ChevronRight />} 보관함 {archived.length}
+              <ChevronRight className={cn("transition-transform", showArchived && "rotate-90")} /> 보관함 {archived.length}
             </SidebarItem>
           )}
-          {showArchived && archived.map(item)}
+          <Collapse open={showArchived}>
+            <div className="flex flex-col gap-px">{archived.map(item)}</div>
+          </Collapse>
         </div>
       </SidebarPanel>
 
@@ -92,7 +95,7 @@ export function ProjectsPage() {
           {list && <Overview projects={active} upcoming={upcoming} />}
         </>
       )}
-      {creating && <NewProject used={active.map((p) => p.color)} onClose={() => setCreating(false)} />}
+      <Exit>{creating && <NewProject used={active.map((p) => p.color)} onClose={() => setCreating(false)} />}</Exit>
     </>
   );
 }
@@ -111,8 +114,8 @@ function Overview({ projects, upcoming }: { projects: ProjectSummary[]; upcoming
   ].filter((s) => s.items.length);
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-4.5 pt-2 pb-10">
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-3">
+    <div className="min-h-0 flex-1 animate-page overflow-y-auto px-4.5 pt-2 pb-10">
+      <div className="stagger grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-3">
         {projects.map((p) => {
           const percent = p.total ? Math.round((p.done / p.total) * 100) : 0;
           return (
@@ -120,14 +123,14 @@ function Overview({ projects, upcoming }: { projects: ProjectSummary[]; upcoming
               key={p.id}
               type="button"
               onClick={() => navigate("projects", p.id)}
-              className="flex flex-col gap-3 rounded-lg border bg-card p-4 text-left outline-none hover:border-ring/50 focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex flex-col gap-3 rounded-lg border bg-card p-4 text-left transition-all duration-200 ease-soft outline-none hover:-translate-y-0.5 hover:border-ring/50 hover:shadow-sm focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span className="flex w-full items-center gap-2 font-medium">
                 <span className="size-3 shrink-0 rounded-[4px]" style={{ backgroundColor: tagSolid(p.color) }} />
                 <span className="truncate">{p.name || "이름 없음"}</span>
               </span>
               <span className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                <span className="block h-full rounded-full" style={{ width: `${percent}%`, backgroundColor: tagSolid(p.color) }} />
+                <span className="block h-full animate-grow rounded-full transition-[width] duration-300" style={{ width: `${percent}%`, backgroundColor: tagSolid(p.color) }} />
               </span>
               <span className="flex w-full justify-between text-xs text-muted-foreground tabular-nums">
                 {p.total ? `작업 ${p.total}개 중 ${p.done}개 완료` : "작업 없음"}

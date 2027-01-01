@@ -32,7 +32,7 @@ export function SelectContent({ className, children, ...props }: React.Component
         position="popper"
         sideOffset={4}
         collisionPadding={8}
-        className={cn(menuPanel, "max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) overflow-hidden", className)}
+        className={cn(menuPanel, "origin-(--radix-select-content-transform-origin) max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) overflow-hidden", className)}
         {...props}
       >
         <SelectPrimitive.Viewport className="p-1">{children}</SelectPrimitive.Viewport>

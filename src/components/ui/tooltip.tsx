@@ -15,7 +15,7 @@ export function TooltipContent({ className, sideOffset = 6, ...props }: React.Co
       <TooltipPrimitive.Content
         sideOffset={sideOffset}
         collisionPadding={8}
-        className={cn("z-50 flex items-center gap-2 rounded-md bg-foreground px-2 py-1 text-xs text-background animate-in fade-in-0", className)}
+        className={cn("z-50 flex items-center gap-2 rounded-md bg-foreground px-2 py-1 text-xs text-background origin-(--radix-tooltip-content-transform-origin) animate-in duration-150 ease-soft fade-in-0 zoom-in-95", className)}
         {...props}
       />
     </TooltipPrimitive.Portal>

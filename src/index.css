@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "pretendard/dist/web/variable/pretendardvariable.css";
 @import "./app/theme/theme.css";
+@import "./components/motion/motion.css";
 @source "../node_modules/@blocknote/shadcn";
 
 @custom-variant dark (&:is(.dark *));
@@ -206,6 +207,7 @@
     ::before,
     ::after {
       animation-duration: 0.01ms !important;
+      animation-delay: 0s !important;
       transition-duration: 0.01ms !important;
     }
   }

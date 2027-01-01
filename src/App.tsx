@@ -8,16 +8,24 @@ import { FEATURES } from "@/app/features";
 import { openNote, useRoute } from "@/app/router";
 import { shortcut, useShortcut } from "@/app/shortcut";
 import { BottomTabs, Sidebar, SidebarItem } from "@/app/Sidebar";
+import { useSpaces } from "@/app/useSpaces";
 import { useAppearance } from "@/app/theme/useAppearance";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import type { Repositories } from "@/data";
+import type { Storage } from "@/data";
+import type { Space } from "@/data/spaces";
 import { useReminders } from "@/features/calendar/useReminders";
 import { useAutoLock } from "@/features/notes/useAutoLock";
 
 const SIDEBAR = "sidebar-open";
 const isWide = () => window.matchMedia("(min-width: 768px)").matches;
 
-export default function App({ repos }: { repos: Repositories }) {
+export default function App({ storage }: { storage: Storage }) {
+  const current = useSpaces(storage);
+  return current && <Workspace storage={storage} {...current} />;
+}
+
+function Workspace({ storage, spaces, space }: { storage: Storage; spaces: Space[]; space: Space }) {
+  const repos = useMemo(() => storage.openSpace(space.id), [storage, space.id]);
   const appearance = useAppearance();
   const { theme } = appearance;
   const route = useRoute();
@@ -47,8 +55,8 @@ export default function App({ repos }: { repos: Repositories }) {
   }, [route]);
 
   const context = useMemo(
-    () => ({ repos, theme, appearance, sidebarOpen, toggleSidebar, panelSlot }),
-    [repos, theme, appearance, sidebarOpen, toggleSidebar, panelSlot],
+    () => ({ repos, spaces, space, theme, appearance, sidebarOpen, toggleSidebar, panelSlot }),
+    [repos, spaces, space, theme, appearance, sidebarOpen, toggleSidebar, panelSlot],
   );
   const { Page } = FEATURES.find((f) => f.id === route.feature)!;
 
@@ -56,7 +64,7 @@ export default function App({ repos }: { repos: Repositories }) {
     <AppContext value={context}>
       <TooltipProvider>
         <div className="flex h-full flex-col">
-          <div className="flex min-h-0 flex-1">
+          <div className="flex min-h-0 flex-1 overflow-clip">
             <Sidebar
               top={
                 <SidebarItem className="mb-1.5 border border-sidebar-border bg-background text-muted-foreground hover:bg-background" onClick={() => setSearching(true)}>
@@ -67,13 +75,16 @@ export default function App({ repos }: { repos: Repositories }) {
               onPanelSlot={setPanelSlot} />
             <main className="flex min-h-0 min-w-0 flex-1 flex-col">
               <Suspense>
-                <Page />
+                {/* 공간을 바꾸면 화면을 새로 시작해, 열어 둔 창이나 고른 항목이 다른 공간으로 넘어가지 않게 한다. */}
+                <div key={`${space.id}/${route.feature}`} className="flex min-h-0 min-w-0 flex-1 animate-fade flex-col">
+                  <Page />
+                </div>
               </Suspense>
             </main>
           </div>
           <BottomTabs />
         </div>
-        <Reminders />
+        <Reminders storage={storage} spaces={spaces} />
         <CommandPalette open={searching} onOpenChange={setSearching} />
         <Toaster theme={theme} position="bottom-right" toastOptions={{ style: { fontFamily: "inherit" } }} />
       </TooltipProvider>
@@ -81,7 +92,7 @@ export default function App({ repos }: { repos: Repositories }) {
   );
 }
 
-function Reminders() {
-  useReminders();
+function Reminders(props: { storage: Storage; spaces: Space[] }) {
+  useReminders(props.storage, props.spaces);
   return null;
 }

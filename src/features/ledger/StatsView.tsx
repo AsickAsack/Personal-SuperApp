@@ -2,6 +2,7 @@ import { ChevronDown } from "lucide-react";
 import { useMemo, useState } from "react";
 import { navigate } from "@/app/router";
 import { PageHeader } from "@/app/PageHeader";
+import { Collapse } from "@/components/motion";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
@@ -123,10 +124,10 @@ export function StatsView() {
                       </span>
                       <ChevronDown className={cn("size-4 text-muted-foreground transition-transform", expanded && "rotate-180")} />
                       <span className="col-start-2 col-end-4 block h-2">
-                        <span className="block h-full rounded-r-[4px]" style={{ width: `${Math.max(0, (c.amount / top) * 100)}%`, background: kind === "expense" ? "var(--chart-2)" : "var(--chart-1)" }} />
+                        <span className="block h-full animate-grow rounded-r-[4px] transition-[width] duration-300 ease-soft" style={{ width: `${Math.max(0, (c.amount / top) * 100)}%`, background: kind === "expense" ? "var(--chart-2)" : "var(--chart-1)" }} />
                       </span>
                     </button>
-                    {expanded && (
+                    <Collapse open={expanded}>
                       <div className="pr-7 pb-2 pl-7 text-sm">
                         {[...c.children].sort((a, b) => b[1] - a[1]).map(([child, amount]) => (
                           <p key={child} className="flex justify-between py-1 text-muted-foreground">
@@ -138,7 +139,7 @@ export function StatsView() {
                           {span === "month" ? `내역 ${c.count}건 보기` : `${monthLabel(month)} 내역 보기`}
                         </Button>
                       </div>
-                    )}
+                    </Collapse>
                   </li>
                 );
               })}

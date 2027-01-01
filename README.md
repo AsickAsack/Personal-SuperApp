@@ -1,17 +1,109 @@
+<!-- 앱 이름은 바로 아래 제목과 그림 속 화면에만 나온다. 이름이 바뀌면 제목을 고치고 docs/images/build.mjs로 그림을 다시 만든다. -->
+<div align="center">
+
 # SuperApp
 
-혼자 쓰는 메모, 일정, 가계부 앱. Tauri 2, React, TypeScript, SQLite.
+**메모, 캘린더, 프로젝트, 가계부를 한곳에서 쓰는 데스크톱 앱**
 
-## 실행
+[메모](#메모) · [캘린더](#캘린더) · [프로젝트](#프로젝트) · [가계부](#가계부) · [테마](#테마) · [설치](#설치) · [개발](#개발)
+
+<img src="docs/images/hero.webp" alt="메모, 프로젝트 타임라인, 가계부 화면" width="100%">
+
+</div>
+
+- **내 컴퓨터에 저장합니다.** 계정도 서버도 필요 없고, 인터넷이 끊겨도 그대로 씁니다.
+- **기능끼리 이어집니다.** 프로젝트 작업에 메모를 붙이고, 메모에서는 연결된 작업이 보입니다.
+- **한 번에 찾습니다.** `Ctrl+K`(맥은 `⌘K`)로 메모, 일정, 작업, 가계부 내역을 함께 검색합니다.
+- **한국 생활에 맞췄습니다.** 공휴일과 대체공휴일, 음력, 카드 결제일과 실적, 할부, 승인 문자를 압니다.
+
+## 메모
+
+<img src="docs/images/notes.webp" alt="할 일, 표, 이미지가 들어간 여행 메모와 블록 메뉴" width="100%">
+
+`/`를 누르면 제목, 할 일, 표, 콜아웃, 코드, 이미지, 접는 목록을 바로 넣을 수 있습니다. 페이지 안에 페이지를 만들고, 서로 링크하고, 끌어서 옮깁니다. 저장은 저절로 되며 이전 버전과 휴지통에서 되살릴 수 있습니다.
+
+<img src="docs/images/groups.webp" alt="표지가 있는 메모 그룹" width="100%">
+
+메모가 늘어나면 표지가 있는 그룹과 폴더로 묶습니다. 일기처럼 남에게 보이기 싫은 그룹에는 비밀번호를 겁니다.
+
+> 그룹 비밀번호는 화면에서 내용을 가리는 잠금입니다. 저장 파일을 암호화하지는 않습니다.
+
+## 캘린더
+
+<img src="docs/images/calendar.webp" alt="한 달 일정" width="100%">
+
+월, 주, 일, 목록으로 보고, 일정을 끌어서 옮깁니다. 반복 일정은 이 일정만, 이후 모두, 전체 가운데 골라 고칩니다. 앱이 켜져 있으면 일정 시간에 알림을 보냅니다.
+
+## 프로젝트
+
+<img src="docs/images/projects.webp" alt="작업 표와 작업 상세" width="100%">
+
+상태, 우선순위, 기간에 더해 비용이나 업체처럼 필요한 열을 직접 만듭니다. 하위 작업과 진행 기록, 관련 메모도 작업 안에 모입니다.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/board.webp" alt="상태별 보드"></td>
+<td width="50%"><img src="docs/images/timeline.webp" alt="날짜별 타임라인"></td>
+</tr>
+<tr>
+<td><b>보드</b><br>카드를 끌어 상태를 바꿉니다.</td>
+<td><b>타임라인</b><br>막대를 끌어 기간을 조정합니다.</td>
+</tr>
+</table>
+
+## 가계부
+
+<img src="docs/images/ledger.webp" alt="이번 달 지출, 예산, 다가오는 결제, 순자산" width="100%">
+
+이번 달에 쓴 돈, 남은 예산, 곧 나갈 결제, 순자산을 한 화면에서 봅니다. 카드 승인 문자를 붙여넣으면 금액과 날짜, 가게를 읽어 옵니다. 월세나 구독처럼 반복되는 내역은 저절로 기록됩니다.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/cards.webp" alt="카드 청구 금액과 실적"></td>
+<td width="50%"><img src="docs/images/stats.webp" alt="월별 수입과 지출, 분류별 통계"></td>
+</tr>
+<tr>
+<td><b>카드</b><br>결제일별 청구 금액, 할부, 실적, 한도를 계산합니다.</td>
+<td><b>통계</b><br>열두 달 흐름과 어디에 많이 썼는지 보여 줍니다.</td>
+</tr>
+</table>
+
+## 테마
+
+<img src="docs/images/dark.webp" alt="라이트와 다크 화면" width="100%">
+
+라이트와 다크를 고르거나 시스템 설정을 따릅니다. 좋아하는 캐릭터 이미지를 넣고 색과 무늬를 고르면 앱 전체가 그 테마로 바뀝니다.
+
+## 설치
+
+아직 공개 릴리스가 없어 지금은 소스에서 직접 빌드해야 합니다. 방법은 [설치 파일](#설치-파일)에 있습니다.
+
+| 운영체제 | 상태 |
+| --- | --- |
+| 윈도우 | 설치 파일로 실제 앱까지 자동 시험 |
+| 맥 | 빌드 가능, 실제 기기 확인 전 |
+| 안드로이드 | 시험판 |
+
+### 만들고 있는 것
+
+- 회사와 개인을 완전히 나눠 쓰는 공간 전환
+- 앱 안에서 바로 업데이트
+- 내 서버에 가볍게 배포해 여러 기기를 동기화하기 (서버 없이 쓰는 방식도 계속 지원)
+
+## 개발
+
+Tauri 2, React, TypeScript, SQLite로 만듭니다.
+
+### 실행
 ```
 pnpm install
 pnpm dev            # 브라우저에서 화면만 (http://localhost:1420, IndexedDB에 저장)
 pnpm tauri dev      # 데스크톱 앱
 pnpm test           # 단위 시험
 ```
-화면 시험(`pnpm dev`를 켠 채): `CHROME=<크롬 실행 파일> node e2e/hangul.mjs`(한글 조합 입력 흉내), `notes.mjs`(메모), `ledger.mjs`(가계부), `planner.mjs`(캘린더, 프로젝트), `themes.mjs`(테마). 단위 시험과 화면 시험은 main에 올릴 때마다 GitHub Actions가 모두 돌린다.
+화면 시험(`pnpm dev`를 켠 채): `CHROME=<크롬 실행 파일> node e2e/hangul.mjs`(한글 조합 입력 흉내), `notes.mjs`(메모), `ledger.mjs`(가계부), `planner.mjs`(캘린더, 프로젝트), `spaces.mjs`(공간), `themes.mjs`(테마), `motion.mjs`(움직임). 단위 시험과 화면 시험은 main에 올릴 때마다 GitHub Actions가 모두 돌린다.
 
-## 설치 파일
+### 설치 파일
 ```
 pnpm tauri build --bundles dmg                       # 맥
 pnpm tauri android build --apk --target aarch64      # 안드로이드
@@ -29,7 +121,7 @@ pnpm tauri android build --apk --target aarch64      # 안드로이드
 
 안드로이드 서명 정보는 `src-tauri/gen/android/keystore.properties`(커밋하지 않음)에 둔다. 서명 키가 바뀌면 앱을 지우고 다시 깔아야 하고, 그때 폰의 데이터도 지워진다.
 
-## 구조
+### 구조
 - `migrations/<번호>_<이름>.sql`: SQLite 스키마. 번호는 겹치면 안 되고, 병합된 파일은 고치지 않는다. 앱은 `src-tauri/build.rs`가, 브라우저는 `browserDb`가 자동으로 모으므로 따로 등록하지 않는다.
 - `src/data/`: 저장소 인터페이스. 앱은 `tauriDb`, 브라우저는 `browserDb`. 새 저장소는 `src/data/<기능>.ts`에 만들고 `index.ts`에 한 줄 더한다.
 - 공간(개인, 회사1, 회사2): 메모, 캘린더, 프로젝트는 공간마다 완전히 나뉘고 가계부는 하나다. 규칙은 아래 "공간".
@@ -37,22 +129,33 @@ pnpm tauri android build --apk --target aarch64      # 안드로이드
 - `src/features/<기능>/`: 기능별 화면. BlockNote는 `src/features/notes/`에서만 쓴다.
 - `src/components/ui/`: 공통 컴포넌트(shadcn/ui 방식).
 - `src/features/ledger/`: 가계부. 계산은 `calc.ts`, 반복 내역과 카드 대금 자동 기록은 `autopost.ts`, 문자 읽기는 `sms.ts`.
+- `docs/images/`: 이 문서의 그림. 스크린샷 폴더를 넘겨 `build.mjs`로 다시 만든다. 공개 저장소이니 예시 데이터로만 찍는다.
 - `docs/hangul-test.md`: 폰에서 하는 한글 입력 시험.
 
 - `src/lib/`: 화면과 저장소가 함께 쓰는 계산(날짜, 반복 규칙, 공휴일, 한글 검색). `src/data/`와 `src/lib/`는 `src/features/`를 가져다 쓰지 않는다.
 
-### 테마
+#### 테마 구조
 - `src/app/theme/`: 밝기(시스템, 라이트, 다크)와 캐릭터 테마를 따로 고른다. 목록과 선택은 이 기기의 localStorage에, 이미지는 첨부 파일 저장소에 남는다.
 - 캐릭터 테마는 사용자가 앱에서 이미지, 이름, 색, 무늬를 골라 만든다. 색은 `theme.css`가 기준 색상(hue) 하나로 계산하고, 무늬는 `themes.ts`의 `MOTIFS`에 더한다.
 - 화면에 캐릭터를 그릴 때는 `<Character className>`을 쓴다. 기본 테마에서는 아무것도 그리지 않는다.
 
-### 공간
+#### 움직임
+시간과 곡선, 이름은 `src/components/motion/motion.css`에 모여 있다. 화면에서 새로 정하지 말고 아래를 쓴다. 운영체제의 "움직임 줄이기"를 켜면 모두 꺼진다.
+- 바뀌는 본문: 처음 나타날 때 `animate-page`, 달이나 탭처럼 앞뒤가 있으면 `<Slide value>`로 감싼다.
+- `{open && <창 />}`처럼 바로 없어지는 것은 `<Exit>`로 감싼다. `Dialog`와 `Popover`는 알아서 닫히고, 직접 만든 패널은 `useLeaving()`을 보고 나가는 움직임과 `inert`를 단다.
+- 접었다 펴는 칸은 `<Collapse open>`, 가상 목록의 줄은 `useGlide(목록 ref, rows)`, 카드 묶음은 `stagger`, 막대는 `animate-grow`.
+- 가상 목록의 줄에 나타나는 움직임을 늘 켜 두지 않는다. 스크롤할 때마다 움직인다.
+
+#### 공간
 - `storage.openSpace(id)`가 한 공간만 보는 저장소를 만들고, 화면은 `useRepos()`로 그것만 받는다. 공간 저장소의 새 조회에는 공간 조건을 넣고 `spaces.test.ts`에 시험을 더한다.
 - `space_id`는 가장 위의 행(`calendars`, `projects`, 최상위 `notes`)에만 적는다. 일정, 작업, 하위 페이지는 위를 따라간다. 메모의 공간은 `note_spaces` 보기로 찾는다.
+- 지금 공간은 주소(`#/@<공간>/notes/...`)에 있다. `navigate`, `hrefFor`는 지금 공간 안에서 움직이고, 공간은 `switchSpace(id)`로 바꾼다. 공간 목록과 지금 공간은 `useApp()`의 `spaces`, `space`.
+- 일정 알림은 모든 공간의 것을 띄운다. 가계부 검색 결과는 기본 공간이나 가계부를 보고 있을 때만 나온다(`features.tsx`의 `shared`).
+- 통째로 옮기기는 `<MoveToSpace>`와 저장소의 `moveToSpace`, `moveCalendar`를 쓴다.
 - 기본 공간(`DEFAULT_SPACE`)은 모든 기기에서 id가 같고 지울 수 없다. 공간을 지우면 그 행에만 표시하므로 되살리면 내용이 모두 돌아온다.
 - 앱이나 마이그레이션이 저절로 만드는 행은 id를 고정하고(`uuidFrom`) 수정시각을 0으로 둔다. 새 기기의 기본값이 이미 고쳐 둔 것을 덮지 않게 하기 위해서다.
 
-### 기능 화면 만들기
+#### 기능 화면 만들기
 - 맨 위에 `<PageHeader title actions>`, 기능 안의 메뉴는 `<SidebarPanel>` 안에 `<SidebarItem>`으로 둔다.
 - `useRepos()`로 저장소, `useRoute().params`와 `navigate("projects", id)`로 화면 이동. 메모는 `openNote(id)`로 연다.
 - 다른 화면에 메모를 넣을 때는 `<NotePane noteId>`(편집기 전체), 메모를 고를 때는 `<NotePicker open onOpenChange title onPick onCreate exclude>`를 쓴다.

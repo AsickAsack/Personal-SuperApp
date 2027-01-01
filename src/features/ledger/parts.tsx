@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState, type ComponentProps, type ReactNode } from "react";
+import { Slide } from "@/components/motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -30,11 +31,14 @@ export function MonthPicker() {
   );
 }
 
-/** 스크롤되는 본문. 넓은 창에서도 표의 이름과 금액이 멀어지지 않게 폭을 제한한다. */
+/** 스크롤되는 본문. 넓은 창에서도 표의 이름과 금액이 멀어지지 않게 폭을 제한한다. 달을 넘기면 그 방향으로 밀려 들어온다. */
 export function Body({ children, className }: { children: ReactNode; className?: string }) {
+  const { month } = useLedger();
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className={cn("mx-auto w-full max-w-5xl px-4 pt-4 pb-16 md:px-8", className)}>{children}</div>
+    <div className="min-h-0 flex-1 overflow-x-clip overflow-y-auto">
+      <Slide value={month} className={cn("mx-auto w-full max-w-5xl px-4 pt-4 pb-16 md:px-8", className)}>
+        {children}
+      </Slide>
     </div>
   );
 }
@@ -84,7 +88,7 @@ export function Meter({ value, max, mark, plain, label, className }: { value: nu
       className={cn("relative h-1.5 rounded-full", className)}
       style={{ background: `color-mix(in oklch, ${color} 18%, transparent)` }}
     >
-      <div className="h-full rounded-full transition-[width]" style={{ width: `${Math.min(100, Math.max(0, ratio * 100))}%`, background: color }} />
+      <div className="h-full animate-grow rounded-full transition-[width,background-color] duration-300 ease-soft" style={{ width: `${Math.min(100, Math.max(0, ratio * 100))}%`, background: color }} />
       {mark !== undefined && <div aria-hidden className="absolute -inset-y-1 w-px bg-foreground/60" style={{ left: `${mark * 100}%` }} />}
     </div>
   );

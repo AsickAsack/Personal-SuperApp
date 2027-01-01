@@ -3,8 +3,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
 import { SidebarPanel } from "@/app/Sidebar";
 import { useRepos } from "@/app/context";
+import { MoveToSpace, useCanMoveSpace } from "@/app/MoveToSpace";
 import { replaceRoute, useRoute } from "@/app/router";
 import { MonthGrid } from "@/components/MonthGrid";
+import { Exit, Slide } from "@/components/motion";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -47,6 +49,8 @@ export function CalendarPage() {
   const [editing, setEditing] = useState<Editing>();
   const [asking, setAsking] = useState<{ action: "update" | "remove"; run: (scope: EditScope) => void }>();
   const [deleting, setDeleting] = useState<Calendar>();
+  const canMoveSpace = useCanMoveSpace();
+  const [moving, setMoving] = useState<Calendar>();
   const [query, setQuery] = useState<string>();
 
   const [from, to] = useMemo((): [Day, Day] => {
@@ -180,6 +184,7 @@ export function CalendarPage() {
           onToggle={(id) => setHidden(hidden.has(id) ? [...hidden].filter((x) => x !== id) : [...hidden, id])}
           onSave={(c) => void repo.saveCalendar(c)}
           onDelete={setDeleting}
+          onMove={canMoveSpace ? setMoving : undefined}
         />
         <label className="mt-3 flex h-7.5 shrink-0 items-center justify-between px-2 text-sm">
           음력 표시
@@ -248,40 +253,45 @@ export function CalendarPage() {
         )}
       </PageHeader>
 
-      {searching ? (
-        <AgendaView {...viewProps} from="0000-01-01" empty="찾은 일정이 없습니다." />
-      ) : view === "month" ? (
-        <MonthView {...viewProps} cursor={cursor} showLunar={showLunar} />
-      ) : view === "agenda" ? (
-        <AgendaView {...viewProps} from={from} empty="앞으로 석 달 동안 일정이 없습니다. 위의 새 일정 버튼으로 추가하세요." />
-      ) : (
-        <TimeGrid key={view} {...viewProps} from={from} days={view === "week" ? 7 : 1} />
-      )}
-
-      <Popover open={!!editing} onOpenChange={(next) => !next && setEditing(undefined)}>
-        {editing && <PopoverAnchor virtualRef={{ current: editing.anchor }} />}
-        {editing && (
-          <PopoverContent
-            // 다른 일정을 열면 폼을 새로 시작한다.
-            key={editing.target?.key ?? NEW}
-            side="right"
-            align="start"
-            collisionPadding={12}
-            className="flex max-h-(--radix-popover-content-available-height) w-96 flex-col p-0"
-            onOpenAutoFocus={(e) => editing.target && e.preventDefault()}
-          >
-            <EventForm
-              value={editing.value}
-              isNew={!editing.target}
-              calendars={calendars}
-              onChange={(value) => setEditing({ ...editing, value })}
-              onSave={() => void save()}
-              onDelete={remove}
-              onClose={() => setEditing(undefined)}
-            />
-          </PopoverContent>
+      <Slide value={searching ? "" : cursor} scope={searching ? "search" : view} className="flex min-h-0 min-w-0 flex-1 flex-col">
+        {searching ? (
+          <AgendaView {...viewProps} from="0000-01-01" empty="찾은 일정이 없습니다." />
+        ) : view === "month" ? (
+          <MonthView {...viewProps} cursor={cursor} showLunar={showLunar} />
+        ) : view === "agenda" ? (
+          <AgendaView {...viewProps} from={from} empty="앞으로 석 달 동안 일정이 없습니다. 위의 새 일정 버튼으로 추가하세요." />
+        ) : (
+          <TimeGrid key={view} {...viewProps} from={from} days={view === "week" ? 7 : 1} />
         )}
-      </Popover>
+      </Slide>
+
+      <Exit>
+        {editing && (
+          <Popover open onOpenChange={(next) => !next && setEditing(undefined)}>
+            <PopoverAnchor virtualRef={{ current: editing.anchor }} />
+            <PopoverContent
+              // 다른 일정을 열면 폼을 새로 시작한다.
+              key={editing.target?.key ?? NEW}
+              side="right"
+              align="start"
+              collisionPadding={12}
+              className="flex max-h-(--radix-popover-content-available-height) w-96 flex-col p-0"
+              onOpenAutoFocus={(e) => editing.target && e.preventDefault()}
+            >
+              <EventForm
+                value={editing.value}
+                isNew={!editing.target}
+                calendars={calendars}
+                // 닫히는 중인 폼이 뒤늦게 값을 알려도 다시 열지 않는다.
+                onChange={(value) => setEditing((now) => now && { ...now, value })}
+                onSave={() => void save()}
+                onDelete={remove}
+                onClose={() => setEditing(undefined)}
+              />
+            </PopoverContent>
+          </Popover>
+        )}
+      </Exit>
 
       <Dialog open={!!asking} onOpenChange={(next) => !next && setAsking(undefined)}>
         <DialogContent className="sm:max-w-sm">
@@ -307,6 +317,14 @@ export function CalendarPage() {
         </DialogContent>
       </Dialog>
 
+      <MoveToSpace
+        name={moving?.name}
+        description="이 캘린더에 적은 일정도 모두 함께 옮깁니다."
+        onMove={async (spaceId) => {
+          if (moving) await repo.moveCalendar(moving.id, spaceId);
+        }}
+        onClose={() => setMoving(undefined)}
+      />
       <Dialog open={!!deleting} onOpenChange={(next) => !next && setDeleting(undefined)}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>

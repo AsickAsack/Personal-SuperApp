@@ -8,6 +8,7 @@ import { useApp } from "./context";
 import { FEATURES } from "./features";
 import { hrefFor, useRoute } from "./router";
 import { shortcut } from "./shortcut";
+import { SpaceSwitcher } from "./SpaceSwitcher";
 import { Character, Companion } from "./theme/Character";
 import { ThemeDialog } from "./theme/ThemeDialog";
 import { UpdateItem } from "./update/UpdateItem";
@@ -20,7 +21,7 @@ export function SidebarItem({ active, className, ...props }: ComponentProps<"but
   return <button type="button" aria-current={active ? "page" : undefined} className={cn(sidebarItem, active && sidebarItemActive, className)} {...props} />;
 }
 export const sidebarItem =
-  "flex h-7.5 w-full shrink-0 items-center gap-2 rounded-md px-2 text-left text-sm text-sidebar-foreground outline-none hover:bg-sidebar-accent/70 focus-visible:ring-2 focus-visible:ring-sidebar-ring [&_svg]:size-4 [&_svg]:shrink-0";
+  "flex h-7.5 w-full shrink-0 items-center gap-2 rounded-md px-2 text-left text-sm text-sidebar-foreground transition-colors outline-none hover:bg-sidebar-accent/70 focus-visible:ring-2 focus-visible:ring-sidebar-ring [&_svg]:size-4 [&_svg]:shrink-0";
 export const sidebarItemActive = "bg-sidebar-accent font-medium text-sidebar-accent-foreground";
 
 export function SidebarHeading({ children, action }: { children: ReactNode; action?: ReactNode }) {
@@ -51,20 +52,20 @@ export function Sidebar(props: { top?: ReactNode; onPanelSlot: (el: HTMLElement 
 
   return (
     <>
-      {sidebarOpen && <div aria-hidden className="fixed inset-0 z-30 bg-black/30 md:hidden" onClick={toggleSidebar} />}
+      <div aria-hidden className={cn("fixed inset-0 z-30 bg-black/30 transition-opacity duration-200 md:hidden", !sidebarOpen && "pointer-events-none opacity-0")} onClick={toggleSidebar} />
       <aside
         aria-label="사이드바"
-        style={{ width }}
+        inert={!sidebarOpen}
+        // 접으면 폭은 그대로 두고 왼쪽 밖으로 밀어낸다. 안의 글자가 눌려 줄바꿈되지 않고, 본문은 그만큼 넓어진다.
+        style={{ width, marginLeft: sidebarOpen ? 0 : -width }}
         className={cn(
-          "theme-pattern relative flex shrink-0 flex-col border-r border-sidebar-border bg-sidebar max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:shadow-xl",
-          !sidebarOpen && "hidden",
+          "theme-pattern relative flex shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-[margin,visibility] duration-250 ease-soft max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:shadow-xl",
+          !sidebarOpen && "invisible",
         )}
       >
-        <div className="flex h-12 shrink-0 items-center justify-between pr-2 pl-4">
-          <span className="flex items-center gap-1.5 text-sm font-semibold text-sidebar-accent-foreground">
-            <Character className="-ml-1 size-7" />
-            SuperApp
-          </span>
+        <div className="flex h-12 shrink-0 items-center gap-1 px-2">
+          <SpaceSwitcher />
+          <Character className="size-7" />
           <Hint label="사이드바 접기" shortcut={shortcut("\\")}>
             <Button variant="ghost" size="icon-sm" aria-label="사이드바 접기" className="text-muted-foreground hover:bg-sidebar-accent" onClick={toggleSidebar}>
               <PanelLeftClose />
@@ -83,7 +84,7 @@ export function Sidebar(props: { top?: ReactNode; onPanelSlot: (el: HTMLElement 
           </nav>
         </div>
         <div className="mx-4 mt-3 h-px shrink-0 bg-sidebar-border" />
-        <div ref={props.onPanelSlot} className="flex min-h-0 flex-1 flex-col overflow-hidden px-2 pt-2" />
+        <div ref={props.onPanelSlot} className="flex min-h-0 flex-1 flex-col overflow-hidden px-2 pt-2 *:animate-fade" />
         <Companion />
         <div className="shrink-0 p-2">
           <SidebarItem className="text-muted-foreground" onClick={() => setThemeOpen(true)}>
@@ -114,7 +115,7 @@ export function BottomTabs() {
           key={id}
           href={hrefFor(id)}
           aria-current={feature === id ? "page" : undefined}
-          className={cn("flex flex-1 flex-col items-center gap-1 py-2 text-xs text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring", feature === id && "font-medium text-primary")}
+          className={cn("flex flex-1 flex-col items-center gap-1 py-2 text-xs text-muted-foreground transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring", feature === id && "font-medium text-primary")}
         >
           <Icon className="size-5" />
           {label}

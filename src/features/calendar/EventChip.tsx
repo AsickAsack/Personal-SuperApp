@@ -34,11 +34,11 @@ export function EventChip(props: {
       }}
       style={{ ...(bar ? tagStyle(color) : {}), ...props.style }}
       className={cn(
-        "flex h-5 min-w-0 items-center gap-1 rounded-sm px-1.5 text-left text-xs outline-none hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ring dark:hover:brightness-125",
+        "flex h-5 min-w-0 transition-[filter,background-color,opacity] items-center gap-1 rounded-sm px-1.5 text-left text-xs outline-none hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ring dark:hover:brightness-125",
         !bar && "hover:bg-accent",
         before && "rounded-l-none",
         after && "rounded-r-none",
-        props.faded && "opacity-40",
+        props.faded ? "opacity-40" : "animate-fade",
         props.selected && "ring-2 ring-ring",
       )}
     >

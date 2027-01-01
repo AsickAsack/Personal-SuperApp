@@ -80,7 +80,7 @@ export function SummaryView() {
                       <CategoryIcon id={c.id} className="text-muted-foreground" />
                       <span className="w-24 shrink-0 truncate text-left">{categories.get(c.id ?? "")?.name ?? "미분류"}</span>
                       <span className="min-w-0 flex-1">
-                        <span className="block h-2 rounded-r-[4px]" style={{ width: `${Math.max(0, (c.amount / top) * 100)}%`, background: "var(--chart-1)" }} />
+                        <span className="block h-2 animate-grow rounded-r-[4px] transition-[width] duration-300 ease-soft" style={{ width: `${Math.max(0, (c.amount / top) * 100)}%`, background: "var(--chart-1)" }} />
                       </span>
                       <span className="w-24 shrink-0 text-right tabular-nums">{won(c.amount)}</span>
                     </button>

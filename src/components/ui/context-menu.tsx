@@ -13,7 +13,7 @@ export const ContextMenuSub = Primitive.Sub
 export function ContextMenuContent({ className, ...props }: React.ComponentProps<typeof Primitive.Content>) {
   return (
     <Primitive.Portal>
-      <Primitive.Content collisionPadding={8}  className={cn(menuPanel, "max-h-(--radix-context-menu-content-available-height) min-w-44 overflow-y-auto p-1", className)} {...props} />
+      <Primitive.Content collisionPadding={8} className={cn(menuPanel, "origin-(--radix-context-menu-content-transform-origin) max-h-(--radix-context-menu-content-available-height) min-w-44 overflow-y-auto p-1", className)} {...props} />
     </Primitive.Portal>
   )
 }
@@ -64,7 +64,7 @@ export function ContextMenuSubTrigger({ className, children, ...props }: React.C
 export function ContextMenuSubContent({ className, ...props }: React.ComponentProps<typeof Primitive.SubContent>) {
   return (
     <Primitive.Portal>
-      <Primitive.SubContent collisionPadding={8} className={cn(menuPanel, "max-h-80 min-w-40 overflow-y-auto p-1", className)} {...props} />
+      <Primitive.SubContent collisionPadding={8} className={cn(menuPanel, "origin-(--radix-context-menu-content-transform-origin) max-h-80 min-w-40 overflow-y-auto p-1", className)} {...props} />
     </Primitive.Portal>
   )
 }

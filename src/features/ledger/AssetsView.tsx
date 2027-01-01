@@ -3,6 +3,7 @@ import { Archive, ArchiveRestore, MoreHorizontal, Pencil, Plus, Scale, Trash2 } 
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/app/PageHeader";
+import { Exit } from "@/components/motion";
 import { navigate } from "@/app/router";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -82,7 +83,7 @@ export function AssetsView() {
           </>
         )}
       </Body>
-      {adding && <AccountDialog onClose={() => setAdding(false)} />}
+      <Exit>{adding && <AccountDialog onClose={() => setAdding(false)} />}</Exit>
     </>
   );
 }
@@ -154,8 +155,8 @@ export function AccountMenu({ account }: { account: Account }) {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      {open === "edit" && <AccountDialog account={account} onClose={() => setOpen(null)} />}
-      {open === "adjust" && <AdjustDialog account={account} onClose={() => setOpen(null)} />}
+      <Exit>{open === "edit" && <AccountDialog account={account} onClose={() => setOpen(null)} />}</Exit>
+      <Exit>{open === "adjust" && <AdjustDialog account={account} onClose={() => setOpen(null)} />}</Exit>
     </>
   );
 }

@@ -100,13 +100,11 @@ export function RecurringPage() {
           </div>
         )}
       </Body>
-      {editing && (
-        <Dialog open onOpenChange={(open) => !open && setEditing(null)}>
-          <DialogContent className="max-w-xl" aria-describedby={undefined}>
-            <RecurringForm rule={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />
-          </DialogContent>
-        </Dialog>
-      )}
+      <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
+        <DialogContent className="max-w-xl" aria-describedby={undefined}>
+          {editing && <RecurringForm rule={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

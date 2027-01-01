@@ -13,7 +13,7 @@ export const DropdownMenuSub = Primitive.Sub
 export function DropdownMenuContent({ className, ...props }: React.ComponentProps<typeof Primitive.Content>) {
   return (
     <Primitive.Portal>
-      <Primitive.Content collisionPadding={8} align="start" sideOffset={4} className={cn(menuPanel, "max-h-(--radix-dropdown-menu-content-available-height) min-w-44 overflow-y-auto p-1", className)} {...props} />
+      <Primitive.Content collisionPadding={8} align="start" sideOffset={4} className={cn(menuPanel, "origin-(--radix-dropdown-menu-content-transform-origin) max-h-(--radix-dropdown-menu-content-available-height) min-w-44 overflow-y-auto p-1", className)} {...props} />
     </Primitive.Portal>
   )
 }
@@ -64,7 +64,7 @@ export function DropdownMenuSubTrigger({ className, children, ...props }: React.
 export function DropdownMenuSubContent({ className, ...props }: React.ComponentProps<typeof Primitive.SubContent>) {
   return (
     <Primitive.Portal>
-      <Primitive.SubContent collisionPadding={8} className={cn(menuPanel, "max-h-80 min-w-40 overflow-y-auto p-1", className)} {...props} />
+      <Primitive.SubContent collisionPadding={8} className={cn(menuPanel, "origin-(--radix-dropdown-menu-content-transform-origin) max-h-80 min-w-40 overflow-y-auto p-1", className)} {...props} />
     </Primitive.Portal>
   )
 }

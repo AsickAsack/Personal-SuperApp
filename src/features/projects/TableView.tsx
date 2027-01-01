@@ -2,6 +2,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronDown, ChevronRight, FileText, GripVertical, ListTree, MoreHorizontal, PanelRightOpen, Plus } from "lucide-react";
 import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { ColorPicker } from "@/components/ColorPicker";
+import { useGlide } from "@/components/motion";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
@@ -57,6 +58,8 @@ export function TableView(props: ProjectViewProps) {
     return result;
   }, [data.groups, index, filter, collapsed, expanded]);
 
+  const body = useRef<HTMLDivElement>(null);
+  useGlide(body, rows);
   const list = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scroller.current,
@@ -109,7 +112,7 @@ export function TableView(props: ProjectViewProps) {
           <AddColumn {...props} />
         </div>
 
-        <div className="relative" style={{ height: list.getTotalSize() }}>
+        <div ref={body} className="relative" style={{ height: list.getTotalSize() }}>
           {list.getVirtualItems().map((v) => {
             const row = rows[v.index];
             const place = { height: v.size, transform: `translateY(${v.start}px)` };
@@ -174,7 +177,7 @@ export function TableView(props: ProjectViewProps) {
                             !kids.length && !expanded.has(item.id) && "opacity-0 group-hover/row:opacity-100",
                           )}
                         >
-                          {expanded.has(item.id) ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
+                          <ChevronRight className={cn("size-3.5 transition-transform", expanded.has(item.id) && "rotate-90")} />
                         </button>
                       )}
                       <TextCell
@@ -298,7 +301,7 @@ export function StatusBar({ items, data, index, className }: Pick<ProjectViewPro
   return (
     <div role="img" aria-label={label} title={label} className={cn("flex h-2 gap-px overflow-hidden rounded-full bg-muted", className)}>
       {parts.map(({ s, n }) => (
-        <span key={s.id} style={{ flexGrow: n, backgroundColor: s.color === "gray" ? "color-mix(in oklab, var(--tag-gray) 35%, transparent)" : tagSolid(s.color) }} />
+        <span key={s.id} className="transition-[flex-grow] duration-300 ease-soft" style={{ flexGrow: n, backgroundColor: s.color === "gray" ? "color-mix(in oklab, var(--tag-gray) 35%, transparent)" : tagSolid(s.color) }} />
       ))}
       {items.length > parts.reduce((a, p) => a + p.n, 0) && <span style={{ flexGrow: items.length - parts.reduce((a, p) => a + p.n, 0) }} />}
     </div>
@@ -359,7 +362,7 @@ function GroupHead(props: ProjectViewProps & { group: ProjectGroup; items: Proje
         className="flex size-6 items-center justify-center rounded outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
         style={{ color: tagSolid(group.color) }}
       >
-        {open ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
+        <ChevronRight className={cn("size-4 transition-transform", open && "rotate-90")} />
       </button>
       <span className="grid" style={{ color: `var(--tag-${group.color}-fg)` }}>
         <span aria-hidden className="invisible col-start-1 row-start-1 min-w-16 px-1.5 text-base font-semibold whitespace-pre">{group.name}</span>

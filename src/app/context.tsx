@@ -1,9 +1,14 @@
 import { createContext, use } from "react";
 import type { Repositories } from "@/data";
+import type { Space } from "@/data/spaces";
 import type { Appearance } from "./theme/useAppearance";
 
 export interface AppContextValue {
+  /** 지금 공간의 저장소 */
   repos: Repositories;
+  spaces: Space[];
+  /** 지금 공간 */
+  space: Space;
   /** 지금 화면의 밝기 */
   theme: "light" | "dark";
   /** 밝기와 캐릭터 테마의 설정 */
