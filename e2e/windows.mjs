@@ -20,6 +20,15 @@ const installed = () =>
     .split(/\r?\n/)
     .map((line) => line.split("|"))
     .map(([name, folder]) => ({ name, folder: folder.replaceAll('"', "") }));
+/** 설치가 하나뿐이고, 바탕 화면과 시작 메뉴에 지금 이름의 바로가기만 있는지 본다. 이름을 바꾼 뒤에도 그래야 한다. */
+function checkInstall() {
+  const { productName } = JSON.parse(readFileSync("src-tauri/tauri.conf.json", "utf8"));
+  assert.deepEqual(installed().map((app) => app.name), [productName]);
+  const links = powershell(
+    "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $shell = New-Object -ComObject WScript.Shell; foreach ($place in 'Desktop', 'Programs') { Get-ChildItem ([Environment]::GetFolderPath($place)) -Filter *.lnk | Where-Object { $shell.CreateShortcut($_.FullName).TargetPath -like '*\\superapp.exe' } | ForEach-Object { $place + '|' + $_.BaseName } }",
+  );
+  assert.deepEqual(links.split(/\r?\n/), [`Desktop|${productName}`, `Programs|${productName}`]);
+}
 const pid = () => Number(powershell("(Get-Process superapp -ErrorAction SilentlyContinue | Select-Object -First 1).Id"));
 const running = () => Number(powershell("@(Get-Process superapp -ErrorAction SilentlyContinue).Count"));
 const errors = [];
@@ -250,6 +259,7 @@ const steps = {
   async "덮어 설치해도 예전 버전에서 적은 것이 그대로다"() {
     // 공간이 없던 버전(0.3.0까지)에서 적은 것은 모두 기본 공간인 "개인"에 있어야 한다.
     await button("공간: 개인").waitFor();
+    checkInstall();
     await go("#/notes");
     await page.getByRole("complementary").getByRole("button", { name: "회의록", exact: true }).click();
     await page.locator(".bn-editor img[src^='blob:']").waitFor();
@@ -293,7 +303,7 @@ const steps = {
     await button(`버전 ${version}`).waitFor();
     await go("#/notes");
     await page.getByRole("complementary").getByRole("button", { name: "업데이트 직전까지 쓴 글", exact: true }).waitFor();
-    assert.equal(installed().length, 1, `설치가 둘로 나뉘었다: ${JSON.stringify(installed())}`);
+    checkInstall();
     await shot("10-업데이트한 뒤");
     server.closeAllConnections();
     server.close();

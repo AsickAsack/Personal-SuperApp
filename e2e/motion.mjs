@@ -83,7 +83,7 @@ const checks = {
     await page.getByLabel("프로젝트 이름").fill("이사");
     const closing = await record(page, "[role=dialog]", `${click("만들기")}; setTimeout(() => document.querySelector("[role=dialog] form")?.closest("[inert]") || document.querySelector("[role=dialog] form")?.requestSubmit(), 60)`);
     assert.ok(between(closing.filter(Boolean).map((s) => s.opacity), 0, 1), "서서히 사라져야 한다");
-    assert.equal(closing.at(-1), null);
+    await page.getByRole("dialog").waitFor({ state: "detached" });
     assert.equal(await sidebar(page).getByRole("button", { name: "이사" }).count(), 1);
   },
   async "프로젝트: 상세 패널이 밀려 들어오고 나가며, 탭 표시가 미끄러진다"(page) {
@@ -98,7 +98,7 @@ const checks = {
     assert.equal(opening.at(-1).left, 1020);
     const closing = await record(page, "aside[aria-label='작업 상세']", `document.querySelector("aside[aria-label='작업 상세'] button[aria-label=닫기]").click()`);
     assert.ok(between(closing.filter(Boolean).map((s) => s.left), 1440, 1020));
-    assert.equal(closing.at(-1), null);
+    await page.locator("aside[aria-label='작업 상세']").waitFor({ state: "detached" });
     await page.getByRole("tab", { name: "문서" }).click();
     await settle(page);
     const [thumb, tab] = await page.evaluate(() => ["[role=tablist] > span", "[role=tab][data-state=active]"].map((s) => document.querySelector(s).getBoundingClientRect().left));
