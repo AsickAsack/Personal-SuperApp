@@ -1,6 +1,6 @@
 import type { Day } from "@/lib/dates";
 import type { SqlDb, Statement } from "./db";
-import { createRows } from "./rows";
+import { createRows, type Listener } from "./rows";
 
 export type WorkKind = "game" | "watch" | "book";
 export type Status = "doing" | "done" | "dropped";
@@ -50,8 +50,8 @@ export interface ReviewsRepository {
   restore(id: string): Promise<void>;
   removePhoto(id: string): Promise<void>;
   restorePhoto(id: string): Promise<void>;
-  /** 쓰기가 끝날 때마다 불린다. 해제 함수를 돌려준다. */
-  subscribe(listener: () => void): () => void;
+  /** 쓰기가 끝날 때마다 불린다. 쓰기는 구독자가 다시 읽을 때까지 기다린다. 해제 함수를 돌려준다. */
+  subscribe(listener: Listener): () => void;
 }
 
 export function createReviewsRepository(db: SqlDb, now: () => number = Date.now): ReviewsRepository {

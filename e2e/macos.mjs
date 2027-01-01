@@ -13,7 +13,7 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const sh = (command, ...args) => execFileSync(command, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 90000 }).trim();
 const shot = (name) => sh("screencapture", "-x", `${shots}/${name}.png`);
 
-/** 화면 읽기 기능으로 앱의 단추를 찾는다. */
+/** 화면 읽기 기능으로 앱의 단추와 링크(주 메뉴)를 찾는다. */
 const jxa = (body) =>
   sh(
     "osascript", "-l", "JavaScript", "-e",
@@ -29,7 +29,7 @@ async function button(name, { press = false, timeout = 60000 } = {}) {
     let seen;
     try {
       seen = jxa(`const names = []; let found = false;
-        for (const e of walk(app)) { if (role(e) !== "AXButton") continue; const text = label(e); names.push(text); if (text === ${JSON.stringify(name)}) { found = true; ${press ? 'e.actions.byName("AXPress").perform();' : ""} break; } }
+        for (const e of walk(app)) { if (!["AXButton", "AXLink"].includes(role(e))) continue; const text = label(e); names.push(text); if (text === ${JSON.stringify(name)}) { found = true; ${press ? 'e.actions.byName("AXPress").perform();' : ""} break; } }
         found ? "FOUND" : names.join(" | ");`);
     } catch (e) {
       seen = e.stderr || e.message;

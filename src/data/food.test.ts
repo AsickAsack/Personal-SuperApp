@@ -39,3 +39,14 @@ test("가게를 지우면 기록도 안 보이고, 되살리면 돌아온다", a
   await food.restoreVisit("w");
   expect((await food.load()).visits).toHaveLength(2);
 });
+
+test("저장은 구독자가 다시 읽은 뒤에 끝나고, 읽지 못해도 저장은 된다", async () => {
+  let seen: string[] = [];
+  food.subscribe(async () => {
+    await new Promise((done) => setTimeout(done, 20));
+    seen = (await food.load()).places.map((p) => p.id);
+  });
+  food.subscribe(() => Promise.reject(new Error("읽지 못함")));
+  await food.save({ place });
+  expect(seen).toEqual(["p"]);
+});

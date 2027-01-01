@@ -291,6 +291,8 @@ const steps = {
     await page.getByLabel("그룹 이름").fill("일기");
     await page.getByRole("dialog").getByRole("button", { name: "노을", exact: true }).click();
     await button("만들기").click();
+    // 그룹이 열리기 전에는 메모 첫 화면의 "새 페이지"가 눌려 그룹 밖에 만들어진다.
+    await button("비밀번호 걸기").waitFor();
     await page.getByRole("main").getByRole("button", { name: "새 페이지" }).click();
     await title().fill("비밀 이야기");
     await page.getByText("저장됨").waitFor();
@@ -306,7 +308,8 @@ const steps = {
     await password().waitFor();
     await search("비밀");
     await sleep(500);
-    assert.ok(!(await page.getByRole("dialog").innerText()).includes("이야기"));
+    const shown = await page.getByRole("dialog").innerText();
+    assert.ok(!shown.includes("이야기"), shown);
     await closeSearch();
     await close();
     await launch();
