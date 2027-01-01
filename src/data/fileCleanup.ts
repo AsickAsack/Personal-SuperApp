@@ -29,6 +29,7 @@ const GONE: Record<string, string> = {
       UNION SELECT a.id, a.parent_id, a.group_id, a.deleted FROM up JOIN project_items a ON a.id = up.parent_id)
       SELECT 1 FROM up LEFT JOIN project_groups g ON g.id = up.group_id
       WHERE up.deleted = 1 OR (up.parent_id IS NULL AND g.deleted = 1))`,
+  review_photos: "EXISTS (SELECT 1 FROM reviews r WHERE r.id = t.review_id AND r.deleted = 1)",
 };
 
 /** 파일 주소가 적힌 글을 모두 찾는 SELECT들. 새 표나 열이 생겨도 빠뜨리지 않도록 files를 뺀 모든 표의 모든 열을 본다. */

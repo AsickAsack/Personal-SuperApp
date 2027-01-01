@@ -57,7 +57,7 @@ const main = (page) => page.getByRole("main");
 const dialog = (page) => page.getByRole("dialog");
 const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 const go = async (page, path = "") => {
-  await page.goto(`http://localhost:1420/#/food${path}`);
+  await page.goto(`http://localhost:1420/#/reviews/food${path}`);
   await main(page).getByRole("button").first().waitFor();
 };
 const shot = async (page, name) => {
@@ -150,7 +150,7 @@ async function flow(page, size) {
   await main(page).getByRole("button", { name: "초기화" }).click();
 
   // 지도에서 핀을 누르면 가게가 나온다
-  await (size === "PC" ? page.getByLabel("사이드바", { exact: true }) : page.getByRole("navigation", { name: "맛집 보기" })).getByRole("button", { name: "지도" }).click();
+  await main(page).getByRole("tab", { name: "지도" }).click();
   const all = main(page).getByRole("group", { name: "맛집 지도" });
   await ready(all);
   await main(page).getByText("위치를 넣지 않은 1곳은 목록에 있습니다.").waitFor();
@@ -201,7 +201,7 @@ const checks = {
     await page.goto("http://localhost:1420/#/notes");
     await main(page).getByRole("button").first().waitFor();
     await page.evaluate((text) => window.__share(text), SHARED);
-    await page.waitForURL(/#\/@[^/]+\/food/);
+    await page.waitForURL(/#\/@[^/]+\/reviews\/food/);
     await dialog(page).waitFor();
     assert.deepEqual([await page.inputValue("#food-name"), await page.inputValue("#food-address"), await page.inputValue("#food-link")], ["어느국밥 본점", "서울 마포구 어느길 1 1층", "https://naver.me/abc123"]);
     await save(page);

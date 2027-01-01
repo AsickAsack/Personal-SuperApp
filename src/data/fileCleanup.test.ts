@@ -3,6 +3,7 @@ import type { SqlDb } from "./db";
 import { cleanFiles, KEEP_UNUSED, type CleanupServer } from "./fileCleanup";
 import { createFilesRepository, type FilesRepository } from "./files";
 import { createFoodRepository } from "./food";
+import { createReviewsRepository } from "./reviews";
 import { createNotesRepository, type NotesRepository } from "./notes";
 import { createProjectsRepository, type ProjectsRepository } from "./projects";
 import { createSpacesRepository, DEFAULT_SPACE } from "./spaces";
@@ -177,4 +178,15 @@ test("맛집 사진은 기록이나 가게를 지우면 쓰지 않는 것이 된
   await food.removePlace("b");
   await later();
   expect([live, goneVisit, gonePlace].map(kept)).toEqual([true, false, false]);
+});
+
+test("리뷰를 지우면 그 사진은 쓰지 않는 것이 된다", async () => {
+  const reviews = createReviewsRepository(db, now);
+  const work = (id: string) => ({ id, kind: "game" as const, title: id, creator: "", source: "", category: "", status: "done" as const, startedOn: null, endedOn: null, rating: null, body: "", good: "", bad: "", insight: "", quotes: "" });
+  const [live, gone] = [await photo(), await photo()];
+  await reviews.save({ work: work("a"), newPhotos: [live] });
+  await reviews.save({ work: work("b"), newPhotos: [gone] });
+  await reviews.remove("b");
+  await later();
+  expect([live, gone].map(kept)).toEqual([true, false]);
 });

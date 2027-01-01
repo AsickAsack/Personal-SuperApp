@@ -19,7 +19,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Storage } from "@/data";
 import type { Space } from "@/data/spaces";
 import { useReminders } from "@/features/calendar/useReminders";
-import { useSharedPlaces } from "@/features/food/shared";
+import { useSharedPlaces } from "@/features/reviews/food/shared";
 import { useCardAlerts } from "@/features/ledger/useAlertItems";
 import { useAutoLock } from "@/features/notes/useAutoLock";
 

@@ -1,10 +1,9 @@
 import { ExternalLink, MapPin, X } from "lucide-react";
 import { useEffect, useMemo, useState, type ClipboardEvent } from "react";
-import { toast } from "sonner";
 import { useRepos } from "@/app/context";
 import { DateStepper } from "@/components/DatePicker";
 import { Field, ignoreComposingEnter, MoneyInput } from "@/components/form";
-import { DraftImages, PickImages, useDraftImages, useImageDrop, useSaveImages } from "@/components/images";
+import { DraftImages, PickImages, useImageDrop } from "@/components/images";
 import { Collapse } from "@/components/motion";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from "@/components/ui/dialog";
@@ -17,10 +16,11 @@ import { hangulIncludes } from "@/lib/hangul";
 import { openExternal } from "@/lib/openExternal";
 import { TOUCH } from "@/lib/screen";
 import { cn } from "@/lib/utils";
+import { Choice, SavedPhotos, useSaveWithPhotos } from "../parts";
+import { StarsInput } from "../Stars";
 import { againLabel, isLink, KINDS, naverSearch, parseShared, regionOf, type PlaceSummary, type SharedPlace, WAYS } from "./model";
-import { Choice, Cover, FoodMap } from "./parts";
+import { FoodMap, PlaceCover } from "./parts";
 import { clearWaitingPlace, useWaitingPlace } from "./shared";
-import { StarsInput } from "./Stars";
 
 /** 창에서 고치는 것. place가 있으면 가게 칸이, visit이 있으면 먹은 기록 칸이 보인다. */
 export interface Editing {
@@ -56,9 +56,7 @@ function EntryForm({ editing, places, onClose, onSaved }: Parameters<typeof Entr
   const [visit, setVisit] = useState(editing.visit);
   const [gone, setGone] = useState<string[]>([]);
   const [tried, setTried] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const draft = useDraftImages();
-  const saveImages = useSaveImages();
+  const { draft, saving, save } = useSaveWithPhotos();
   const drop = useImageDrop((files) => visit && void draft.add(files));
   const patch = (next: Partial<PlaceInput>) => setPlace((p) => p && { ...p, ...next });
   const patchVisit = (next: Partial<VisitInput>) => setVisit((v) => v && { ...v, ...next });
@@ -81,20 +79,13 @@ function EntryForm({ editing, places, onClose, onSaved }: Parameters<typeof Entr
   const submit = async () => {
     setTried(true);
     if (problem || saving) return;
-    setSaving(true);
     const clean = (text: string) => text.trim().normalize("NFC");
     const change = {
       place: place && { ...place, name: clean(place.name), address: clean(place.address), mapUrl: place.mapUrl.trim() },
       visit: visit && { ...visit, menu: clean(visit.menu), comment: clean(visit.comment) },
       gonePhotos: gone,
     };
-    const save = (newPhotos: string[]) => repo.save({ ...change, newPhotos });
-    // 저장하지 못하면 쓰던 글과 사진을 그대로 둔다.
-    const saved = draft.images.length
-      ? await saveImages(draft.images.map((i) => i.file), save)
-      : await save([]).then(() => true, () => void toast.error("저장하지 못했습니다. 다시 시도해 주세요."));
-    setSaving(false);
-    if (!saved) return;
+    if (!(await save((newPhotos) => repo.save({ ...change, newPhotos })))) return;
     if (visit) localStorage.setItem(LAST_WAY, visit.way);
     onSaved((place?.id ?? visit?.placeId)!);
   };
@@ -125,7 +116,7 @@ function EntryForm({ editing, places, onClose, onSaved }: Parameters<typeof Entr
                   setPlace(undefined);
                 }}
               >
-                <Cover file={p.cover?.file} className="size-9 rounded" />
+                <PlaceCover file={p.cover?.file} className="size-9 rounded" />
                 <span className="min-w-0 flex-1 truncate">{p.place.name}</span>
                 <span className="shrink-0 pr-1 text-xs text-primary">이 가게에 기록 추가</span>
               </button>
@@ -251,21 +242,5 @@ function Location({ place, onChange }: { place: PlaceInput; onChange: (next: Par
         <p className="mt-1.5 text-xs text-muted-foreground">{at ? "핀을 끌거나 다른 곳을 눌러 옮깁니다." : "가게가 있는 곳을 누르세요."}</p>
       </Collapse>
     </div>
-  );
-}
-
-function SavedPhotos({ photos, onRemove }: { photos: Photo[]; onRemove: (id: string) => void }) {
-  if (!photos.length) return null;
-  return (
-    <ul aria-label="저장한 사진" className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2">
-      {photos.map((photo, i) => (
-        <li key={photo.id} className="relative aspect-square">
-          <Cover file={photo.file} className="size-full rounded-md border" />
-          <Button type="button" size="icon-xs" variant="secondary" aria-label={`저장한 사진 ${i + 1} 빼기`} className="absolute top-1 right-1 rounded-full shadow-sm" onClick={() => onRemove(photo.id)}>
-            <X />
-          </Button>
-        </li>
-      ))}
-    </ul>
   );
 }

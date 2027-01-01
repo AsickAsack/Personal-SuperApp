@@ -7,9 +7,6 @@ export const WAYS: Record<Way, string> = { dine: "매장", delivery: "배달", t
 /** 또 갈지를 묻고 보여 주는 말. 배달과 포장은 가는 것이 아니다. */
 export const againLabel = (way: Way, yes: boolean) => (way === "dine" ? (yes ? "또 갈래요" : "안 갈래요") : yes ? "또 시킬래요" : "안 시킬래요");
 
-/** 반 개 단위의 별점을 화면에 보이는 숫자로 */
-export const score = (rating: number) => (rating / 2).toFixed(1);
-
 /** 목록의 한 칸. 기록에서 계산한 것을 함께 담는다. */
 export interface PlaceSummary {
   place: Place;

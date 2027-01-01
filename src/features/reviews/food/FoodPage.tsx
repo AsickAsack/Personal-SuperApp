@@ -1,19 +1,19 @@
-import { LayoutGrid, Map as MapIcon, Plus, RotateCcw, Search } from "lucide-react";
+import { LayoutGrid, Map as MapIcon, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
 import { useRepos } from "@/app/context";
-import { navigate, replaceRoute, useRoute } from "@/app/router";
+import { replaceRoute } from "@/app/router";
 import { shortcut, useShortcut } from "@/app/shortcut";
-import { SidebarHeading, SidebarItem, SidebarPanel } from "@/app/Sidebar";
-import { ViewBar } from "@/app/ViewBar";
 import { Exit } from "@/components/motion";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Hint } from "@/components/ui/tooltip";
 import { useRemembered } from "@/lib/useRemembered";
+import { FilterBar, Pick, SortPick, ViewToggle } from "../FilterBar";
+import { ReviewSidebar } from "../ReviewSidebar";
+import { score } from "../score";
+import { openSection, useSection } from "../sections";
 import { EntryDialog, newEntry, newVisit, type Editing } from "./EntryDialog";
-import { isFiltered, KINDS, NO_FILTER, pick, score, SORTS, WAYS, type Filter, type PlaceSummary } from "./model";
+import { isFiltered, KINDS, NO_FILTER, pick, SORTS, WAYS, type Filter, type PlaceSummary } from "./model";
 import { FoodMap } from "./parts";
 import { PlaceList, PlaceRow } from "./PlaceList";
 import { PlaceView } from "./PlaceView";
@@ -27,7 +27,7 @@ const VIEWS = [
 
 export function FoodPage() {
   const { food: repo } = useRepos();
-  const { params } = useRoute();
+  const { params } = useSection();
   const all = useFood();
   const [filter, setFilter] = useRemembered<Filter>(repo, "filter", NO_FILTER);
   const [editing, setEditing] = useState<Editing>();
@@ -40,7 +40,7 @@ export function FoodPage() {
 
   // 지운 가게나 잘못된 주소면 목록으로 간다.
   useEffect(() => {
-    if (all && placeId && !item) replaceRoute("food");
+    if (all && placeId && !item) replaceRoute("reviews", "food");
   }, [all, placeId, item]);
 
   // 지도 앱에서 공유해 온 가게. 같은 링크의 가게가 있으면 거기에 기록을 더한다. 열려 있는 폼이 있으면 폼이 가져간다.
@@ -67,34 +67,16 @@ export function FoodPage() {
   );
   return (
     <>
-      <SidebarPanel>
-        <div className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto">
-          {VIEWS.map(({ id, label, icon: Icon }) => (
-            <SidebarItem key={id} active={!placeId && view === id} onClick={() => navigate("food", id)}>
-              <Icon className="text-muted-foreground" />
-              {label}
-            </SidebarItem>
-          ))}
-          {counts.length > 0 && (
-            <div role="group" aria-label="종류" className="mt-4 flex flex-col gap-px">
-              <SidebarHeading>종류</SidebarHeading>
-              {counts.map(([kind, count]) => (
-                <SidebarItem
-                  key={kind}
-                  active={!placeId && filter.kind === kind}
-                  onClick={() => {
-                    setFilter((f) => ({ ...f, kind: f.kind === kind && !placeId ? null : kind }));
-                    if (placeId) navigate("food", "list");
-                  }}
-                >
-                  <span className="min-w-0 flex-1 truncate">{kind}</span>
-                  <span className="text-xs text-muted-foreground tabular-nums">{count}</span>
-                </SidebarItem>
-              ))}
-            </div>
-          )}
-        </div>
-      </SidebarPanel>
+      <ReviewSidebar
+        section="food"
+        label="종류"
+        counts={counts}
+        selected={placeId ? null : filter.kind}
+        onSelect={(kind) => {
+          setFilter((f) => ({ ...f, kind: f.kind === kind && !placeId ? null : kind }));
+          if (placeId) openSection("food");
+        }}
+      />
 
       {item ? (
         <PlaceView key={item.place.id} item={item} onEdit={setEditing} />
@@ -112,7 +94,7 @@ export function FoodPage() {
           ) : (
             all && (
               <>
-                <FilterBar all={all} filter={filter} onChange={setFilter} />
+                <Filters all={all} filter={filter} onChange={setFilter} view={view} />
                 {view === "map" ? (
                   <MapPane items={items} />
                 ) : items.length ? (
@@ -125,7 +107,6 @@ export function FoodPage() {
           )}
         </>
       )}
-      <ViewBar name="맛집" views={VIEWS} view={placeId ? "" : view} onSelect={(id) => navigate("food", id)} />
       <Exit>
         {editing && (
           <EntryDialog
@@ -134,7 +115,7 @@ export function FoodPage() {
             onClose={() => setEditing(undefined)}
             onSaved={(id) => {
               setEditing(undefined);
-              navigate("food", "place", id);
+              openSection("food", "place", id);
             }}
           />
         )}
@@ -143,61 +124,21 @@ export function FoodPage() {
   );
 }
 
-const ALL = "all";
-function Pick({ label, value, options, onChange }: { label: string; value: string | null; options: [value: string, label: string][]; onChange: (value: string | null) => void }) {
-  return (
-    <Select value={value ?? ALL} onValueChange={(v) => onChange(v === ALL ? null : v)}>
-      <SelectTrigger aria-label={label} className="w-auto shrink-0">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={ALL}>{label}</SelectItem>
-        {options.map(([id, name]) => (
-          <SelectItem key={id} value={id}>
-            {name}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
-
-function FilterBar({ all, filter, onChange }: { all: PlaceSummary[]; filter: Filter; onChange: (filter: Filter) => void }) {
+function Filters({ all, filter, onChange, view }: { all: PlaceSummary[]; filter: Filter; onChange: (filter: Filter) => void; view: string }) {
   const set = (patch: Partial<Filter>) => onChange({ ...filter, ...patch });
   const regions = useMemo(() => [...new Set(all.map((p) => p.region).filter(Boolean))].sort(), [all]);
   const kinds = KINDS.filter((k) => all.some((p) => p.place.kind === k));
   return (
-    <div className="mx-auto flex w-full max-w-6xl shrink-0 flex-wrap items-center gap-2 px-4 pt-3 pb-3 @3xl/main:px-8">
-      <div className="relative min-w-48 flex-1 @max-2xl/main:basis-full">
-        <Search aria-hidden className="absolute inset-y-0 left-2.5 my-auto size-4 text-muted-foreground" />
-        <Input type="search" aria-label="맛집 검색" placeholder="가게, 메뉴, 코멘트 검색" value={filter.query} onChange={(e) => set({ query: e.target.value })} className="pl-8" />
-      </div>
-      <div className="flex min-w-0 items-center gap-2 overflow-x-auto [scrollbar-width:none] @max-2xl/main:-mx-4 @max-2xl/main:basis-[calc(100%+2rem)] @max-2xl/main:px-4">
-        <Button variant={filter.again ? "secondary" : "outline"} size="sm" aria-pressed={filter.again} className="shrink-0 touch:h-10" onClick={() => set({ again: !filter.again })}>
-          또 갈 곳
-        </Button>
-        {kinds.length > 1 && <Pick label="모든 종류" value={filter.kind} options={kinds.map((k) => [k, k])} onChange={(kind) => set({ kind })} />}
-        {regions.length > 1 && <Pick label="모든 지역" value={filter.region} options={regions.map((r) => [r, r])} onChange={(region) => set({ region })} />}
-        <Pick label="매장과 배달" value={filter.way} options={Object.entries(WAYS)} onChange={(way) => set({ way: way as Filter["way"] })} />
-        <Select value={filter.sort} onValueChange={(sort) => set({ sort: sort as Filter["sort"] })}>
-          <SelectTrigger aria-label="정렬" className="w-auto shrink-0">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {Object.entries(SORTS).map(([id, label]) => (
-              <SelectItem key={id} value={id}>
-                {label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {isFiltered(filter) && (
-          <Button variant="ghost" size="sm" className="shrink-0 text-muted-foreground" onClick={() => onChange({ ...NO_FILTER, sort: filter.sort })}>
-            <RotateCcw /> 초기화
-          </Button>
-        )}
-      </div>
-    </div>
+    <FilterBar label="맛집 검색" placeholder="가게, 메뉴, 코멘트 검색" query={filter.query} onQuery={(query) => set({ query })} filtered={isFiltered(filter)} onReset={() => onChange({ ...NO_FILTER, sort: filter.sort })}>
+      <ViewToggle label="맛집 보기" views={VIEWS} view={view} onSelect={(id) => openSection("food", id)} />
+      <Button variant={filter.again ? "secondary" : "outline"} size="sm" aria-pressed={filter.again} className="shrink-0 touch:h-10" onClick={() => set({ again: !filter.again })}>
+        또 갈 곳
+      </Button>
+      {kinds.length > 1 && <Pick label="모든 종류" value={filter.kind} options={kinds.map((k) => [k, k])} onChange={(kind) => set({ kind })} />}
+      {regions.length > 1 && <Pick label="모든 지역" value={filter.region} options={regions.map((r) => [r, r])} onChange={(region) => set({ region })} />}
+      <Pick label="매장과 배달" value={filter.way} options={Object.entries(WAYS)} onChange={(way) => set({ way: way as Filter["way"] })} />
+      <SortPick value={filter.sort} options={SORTS} onChange={(sort) => set({ sort })} />
+    </FilterBar>
   );
 }
 

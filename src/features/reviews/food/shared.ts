@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
-import { navigate } from "@/app/router";
 import { sharedTextSource } from "@/data/sharedText";
+import { openSection } from "../sections";
 import { parseShared, type SharedPlace } from "./model";
 
 /** 다른 앱에서 공유받아 아직 폼에 넣지 않은 가게 */
@@ -28,7 +28,7 @@ export function useSharedPlaces() {
         .then((text) => {
           if (!text) return;
           set(parseShared(text));
-          if (!location.hash.includes("/food")) navigate("food");
+          if (!location.hash.includes("/reviews/food")) openSection("food");
         })
         .catch((e) => console.error(e));
     source.watch(take).catch((e) => console.error(e));

@@ -1,5 +1,6 @@
 import type { Day } from "@/lib/dates";
 import type { SqlDb, Statement } from "./db";
+import { createRows } from "./rows";
 
 export interface Place {
   id: string;
@@ -57,23 +58,7 @@ export interface FoodRepository {
 }
 
 export function createFoodRepository(db: SqlDb, now: () => number = Date.now): FoodRepository {
-  const listeners = new Set<() => void>();
-  const write = async (statements: Statement[]) => {
-    await db.batch(statements);
-    listeners.forEach((l) => l());
-  };
-  const upsert = (table: string, values: Record<string, string | number | null>): Statement => {
-    const at = now();
-    const names = [...Object.keys(values), "created_at", "updated_at"];
-    const set = names.filter((n) => n !== "id" && n !== "created_at").map((n) => `${n} = excluded.${n}`);
-    return [
-      `INSERT INTO ${table} (${names.join(", ")}) VALUES (${names.map((_, i) => `$${i + 1}`).join(", ")})
-       ON CONFLICT (id) DO UPDATE SET ${set.join(", ")}, deleted = 0`,
-      [...Object.values(values), at, at],
-    ];
-  };
-  const mark = (table: string, deleted: 0 | 1) => (id: string) => write([[`UPDATE ${table} SET deleted = ${deleted}, updated_at = $1 WHERE id = $2`, [now(), id]]]);
-
+  const rows = createRows(db, now);
   return {
     async load() {
       const [places, visits, photos] = await Promise.all([
@@ -93,25 +78,22 @@ export function createFoodRepository(db: SqlDb, now: () => number = Date.now): F
       const statements: Statement[] = [];
       if (place) {
         const { id, name, kind, address, lat, lng, mapUrl } = place;
-        statements.push(upsert("food_places", { id, name, kind, address, lat, lng, map_url: mapUrl }));
+        statements.push(rows.upsert("food_places", { id, name, kind, address, lat, lng, map_url: mapUrl }));
       }
       if (visit) {
         const { id, placeId, date, way, menu, rating, comment, amount, again } = visit;
-        statements.push(upsert("food_visits", { id, place_id: placeId, date, way, menu, rating, comment, amount, again: again === null ? null : Number(again) }));
-        for (const file of newPhotos) statements.push(upsert("food_photos", { id: crypto.randomUUID(), visit_id: id, file }));
+        statements.push(rows.upsert("food_visits", { id, place_id: placeId, date, way, menu, rating, comment, amount, again: again === null ? null : Number(again) }));
+        for (const file of newPhotos) statements.push(rows.upsert("food_photos", { id: crypto.randomUUID(), visit_id: id, file }));
       }
-      for (const id of gonePhotos) statements.push(["UPDATE food_photos SET deleted = 1, updated_at = $1 WHERE id = $2", [now(), id]]);
-      return write(statements);
+      for (const id of gonePhotos) statements.push(rows.marked("food_photos", 1, id));
+      return rows.write(statements);
     },
-    removePlace: mark("food_places", 1),
-    restorePlace: mark("food_places", 0),
-    removeVisit: mark("food_visits", 1),
-    restoreVisit: mark("food_visits", 0),
-    removePhoto: mark("food_photos", 1),
-    restorePhoto: mark("food_photos", 0),
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => void listeners.delete(listener);
-    },
+    removePlace: rows.remover("food_places"),
+    restorePlace: rows.restorer("food_places"),
+    removeVisit: rows.remover("food_visits"),
+    restoreVisit: rows.restorer("food_visits"),
+    removePhoto: rows.remover("food_photos"),
+    restorePhoto: rows.restorer("food_photos"),
+    subscribe: rows.subscribe,
   };
 }

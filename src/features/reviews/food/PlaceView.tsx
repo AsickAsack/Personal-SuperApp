@@ -1,9 +1,7 @@
 import { ChevronLeft, ExternalLink, MoreHorizontal, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useMemo } from "react";
-import { toast } from "sonner";
 import { useRepos } from "@/app/context";
 import { PageHeader } from "@/app/PageHeader";
-import { navigate } from "@/app/router";
 import { ImageList } from "@/components/images";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,10 +10,13 @@ import type { Visit } from "@/data/food";
 import { formatDay, today } from "@/lib/dates";
 import { won } from "@/lib/money";
 import { openExternal } from "@/lib/openExternal";
+import { removeWithUndo } from "../parts";
+import { score } from "../score";
+import { openSection } from "../sections";
+import { Stars } from "../Stars";
 import { newVisit, type Editing } from "./EntryDialog";
-import { againLabel, linkLabel, naverSearch, score, WAYS, type PlaceSummary } from "./model";
+import { againLabel, linkLabel, naverSearch, WAYS, type PlaceSummary } from "./model";
 import { FoodMap } from "./parts";
-import { Stars } from "./Stars";
 
 /** 가게 하나와 그동안 먹은 기록 */
 export function PlaceView({ item, onEdit }: { item: PlaceSummary; onEdit: (editing: Editing) => void }) {
@@ -25,11 +26,6 @@ export function PlaceView({ item, onEdit }: { item: PlaceSummary; onEdit: (editi
     () => (place.lat !== null && place.lng !== null ? [{ id: place.id, name: place.name, text: rating === null ? "" : score(rating), lat: place.lat, lng: place.lng }] : []),
     [place, rating],
   );
-  const undo = (message: string, remove: (id: string) => Promise<void>, restore: (id: string) => Promise<void>, id: string) =>
-    remove(id).then(
-      () => void toast(message, { action: { label: "되돌리기", onClick: () => void restore(id) } }),
-      () => void toast.error("지우지 못했습니다. 다시 시도해 주세요."),
-    );
   const spent = visits.reduce((sum, v) => sum + (v.amount ?? 0), 0);
   return (
     <>
@@ -52,8 +48,8 @@ export function PlaceView({ item, onEdit }: { item: PlaceSummary; onEdit: (editi
                 <DropdownMenuItem
                   variant="destructive"
                   onSelect={() => {
-                    navigate("food");
-                    void undo(`${place.name}을(를) 지웠습니다.`, repo.removePlace, repo.restorePlace, place.id);
+                    openSection("food");
+                    void removeWithUndo(`${place.name}을(를) 지웠습니다.`, { remove: repo.removePlace, restore: repo.restorePlace }, place.id);
                   }}
                 >
                   <Trash2 /> 가게 지우기
@@ -63,7 +59,7 @@ export function PlaceView({ item, onEdit }: { item: PlaceSummary; onEdit: (editi
           </>
         }
       >
-        <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => navigate("food")}>
+        <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => openSection("food")}>
           <ChevronLeft /> 맛집
         </Button>
       </PageHeader>
@@ -100,7 +96,7 @@ export function PlaceView({ item, onEdit }: { item: PlaceSummary; onEdit: (editi
               {visits.length === 0 && <p className="text-sm text-muted-foreground">아직 먹은 기록이 없습니다.</p>}
               <ol className="divide-y">
                 {visits.map((visit) => (
-                  <VisitItem key={visit.id} visit={visit} onEdit={() => onEdit({ title: "먹은 기록 고치기", visit })} onRemove={() => void undo("기록을 지웠습니다.", repo.removeVisit, repo.restoreVisit, visit.id)} />
+                  <VisitItem key={visit.id} visit={visit} onEdit={() => onEdit({ title: "먹은 기록 고치기", visit })} onRemove={() => void removeWithUndo("기록을 지웠습니다.", { remove: repo.removeVisit, restore: repo.restoreVisit }, visit.id)} />
                 ))}
               </ol>
             </section>

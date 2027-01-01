@@ -1,7 +1,7 @@
 import { Star } from "lucide-react";
 import type { KeyboardEvent, PointerEvent } from "react";
 import { cn } from "@/lib/utils";
-import { score } from "./model";
+import { score } from "./score";
 
 /** 별 다섯 개. rating은 반 개 단위(0~10) */
 function Row({ rating, size }: { rating: number; size: string }) {

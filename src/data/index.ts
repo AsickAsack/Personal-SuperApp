@@ -7,6 +7,7 @@ import { createInboxRepository } from "./inbox";
 import { shrinkImage } from "@/lib/shrinkImage";
 import { createLedgerRepository } from "./ledger";
 import { createNotesRepository } from "./notes";
+import { createReviewsRepository } from "./reviews";
 import { createProjectsRepository } from "./projects";
 import { createSpacesRepository } from "./spaces";
 import { createClock } from "./sync/clock";
@@ -40,6 +41,7 @@ export async function openStorage() {
     files: createFilesRepository(db, files, now, shrinkImage),
     food: followingRemote(sync, ["food_places", "food_visits", "food_photos"], createFoodRepository(db, now)),
     ledger: createLedgerRepository(db, now),
+    reviews: followingRemote(sync, ["reviews", "review_photos"], createReviewsRepository(db, now)),
     /** 이 폰에서 읽은 결제 알림. 동기화하지 않으므로 동기화를 깨우지 않는 raw에 쓴다. */
     inbox: createInboxRepository(raw),
     sync,

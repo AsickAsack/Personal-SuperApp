@@ -46,6 +46,8 @@ export const SYNCED: Record<string, SyncedTable> = {
   food_places: { groups: [["lat", "lng"]] },
   food_visits: {},
   food_photos: {},
+  reviews: { groups: [["status", "started_on", "ended_on"]] },
+  review_photos: {},
 };
 export const LOCAL_ONLY = ["sync_state", "sync_outbox", "sync_extra", "ledger_inbox"];
 
