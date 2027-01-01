@@ -1,6 +1,6 @@
 [package]
 name = "superapp"
-version = "0.2.0"
+version = "0.3.0"
 description = "Personal SuperApp"
 authors = ["junwoo314"]
 edition = "2024"

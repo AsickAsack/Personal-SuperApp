@@ -53,7 +53,7 @@ jobs:
     if: always() && (inputs.test_run || (needs.desktop.result == 'success' && inputs.platform != 'macos'))
     runs-on: windows-latest
     permissions:
-      contents: read
+      contents: write # 초안 릴리스에 있는 이전 버전 설치 파일을 받으려면 쓰기 권한이 필요하다
       actions: read
     steps:
       - uses: actions/checkout@v7
@@ -69,17 +69,43 @@ jobs:
           path: installer
           run-id: ${{ inputs.test_run || github.run_id }}
           github-token: ${{ github.token }}
+      - name: 이전 버전 설치 파일 받기
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p previous
+          current="v$(jq -r .version package.json)"
+          tag=$(gh release list --limit 20 --json tagName --jq "[.[].tagName | select(. != \"$current\")][0] // empty")
+          echo "현재 $current, 이전 ${tag:-없음}"
+          if [ -n "$tag" ]; then gh release download "$tag" --pattern '*-setup.exe' --dir previous; fi
       - name: 설치해서 시험
-        timeout-minutes: 8
+        timeout-minutes: 12
         run: |
           # 이 기계는 관리자 권한으로 돌아서 WebView2가 환경 변수를 무시한다. 기계 전체 정책으로 디버깅 포트를 연다.
           # https://learn.microsoft.com/microsoft-edge/webview2/concepts/security
           $policy = "HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
           New-Item -Path $policy -Force | Out-Null
           New-ItemProperty -Path $policy -Name superapp.exe -Value "--remote-debugging-port=9222" -PropertyType String -Force | Out-Null
-          Start-Process (Get-ChildItem installer -Recurse -Filter *.exe).FullName -ArgumentList "/S" -Wait
           New-Item -ItemType Directory -Force shots | Out-Null
-          node e2e/windows.mjs "$env:LOCALAPPDATA\SuperApp\superapp.exe" shots
+          $app = "$env:LOCALAPPDATA\SuperApp\superapp.exe"
+          $new = (Get-ChildItem installer -Recurse -Filter *.exe).FullName
+          $old = (Get-ChildItem previous -Filter *.exe | Select-Object -First 1).FullName
+          # 이전 버전을 쓰던 기기처럼 데이터를 적어 둔 뒤 새 버전을 덮어 설치한다.
+          if ($old) {
+            Start-Process $old -ArgumentList "/S" -Wait
+            node e2e/windows.mjs $app shots seed
+            if ($LASTEXITCODE) { exit 1 }
+            Start-Process $new -ArgumentList "/S" -Wait
+            node e2e/windows.mjs $app shots upgraded
+            if ($LASTEXITCODE) { exit 1 }
+            Start-Sleep 3
+            Remove-Item -Recurse -Force "$env:APPDATA\com.junwoo314.superapp", "$env:LOCALAPPDATA\com.junwoo314.superapp" -ErrorAction SilentlyContinue
+            if (Test-Path "$env:APPDATA\com.junwoo314.superapp\superapp.db") { throw "이전 데이터를 지우지 못했다" }
+          } else {
+            Start-Process $new -ArgumentList "/S" -Wait
+          }
+          node e2e/windows.mjs $app shots fresh
       - if: always()
         uses: actions/upload-artifact@v7
         with:

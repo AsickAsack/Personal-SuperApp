@@ -1,10 +1,11 @@
 // 설치한 윈도우 앱을 실제로 켜서 시험한다. build 워크플로가 설치 파일을 만든 뒤 돌린다.
-// 실행: node e2e/windows.mjs <superapp.exe 경로> <스크린샷 폴더>
+// 실행: node e2e/windows.mjs <superapp.exe 경로> <스크린샷 폴더> [fresh|seed|upgraded]
+// fresh: 빈 저장소에서 모든 기능. seed: 예전 버전으로 데이터를 적어 둔다. upgraded: 덮어 설치한 뒤 그 데이터가 그대로인지 본다.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { chromium } from "playwright-core";
 
-const [exe, shots] = process.argv.slice(2);
+const [exe, shots, mode = "fresh"] = process.argv.slice(2);
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const powershell = (script) => execFileSync("powershell", ["-NoProfile", "-Command", script], { encoding: "utf8" }).trim();
@@ -79,6 +80,15 @@ const shot = async (name) => {
 };
 const title = () => page.getByLabel("제목", { exact: true });
 const lines = () => page.locator(".bn-editor .bn-inline-content").allTextContents();
+
+async function search(query) {
+  await page.keyboard.press("Control+k");
+  await page.getByPlaceholder("제목과 본문에서 찾기").fill(query);
+}
+async function closeSearch() {
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+}
 
 const steps = {
   async "앱이 켜지고 저장소가 열린다"() {
@@ -165,29 +175,112 @@ const steps = {
   },
   async "전체 검색이 모든 기능에서 찾는다"() {
     for (const [query, label] of [["회의", "메모"], ["치과", "캘린더"], ["견적", "프로젝트"], ["이마트", "가계부"]]) {
-      await page.keyboard.press("Control+k");
-      await page.getByPlaceholder("제목과 본문에서 찾기").fill(query);
+      await search(query);
       await page.locator("[cmdk-group-heading]").getByText(label, { exact: true }).waitFor();
-      await page.keyboard.press("Escape");
-      await page.getByRole("dialog").waitFor({ state: "detached" });
+      await closeSearch();
     }
+  },
+  async "메모 그룹: 비밀번호로 잠그면 가려지고, 다시 켜도 잠겨 있다"() {
+    await go("#/notes");
+    await page.getByRole("complementary").getByRole("button", { name: "새 그룹" }).click();
+    await page.getByLabel("그룹 이름").fill("일기");
+    await page.getByRole("dialog").getByRole("button", { name: "노을", exact: true }).click();
+    await button("만들기").click();
+    await page.getByRole("main").getByRole("button", { name: "새 페이지" }).click();
+    await title().fill("비밀 이야기");
+    await page.getByText("저장됨").waitFor();
+    const secret = await page.evaluate(() => location.hash);
+    await page.getByRole("complementary").getByRole("button", { name: "일기", exact: true }).click();
+    await shot("5-메모 그룹");
+    await button("비밀번호 걸기").click();
+    await page.getByLabel("새 비밀번호").fill("1234");
+    await page.getByLabel("한 번 더").fill("1234");
+    await page.getByRole("dialog").getByRole("button", { name: "비밀번호 걸기" }).click();
+    await button("지금 잠그기").click();
+    const password = () => page.getByLabel("비밀번호", { exact: true });
+    await password().waitFor();
+    await search("비밀");
+    await sleep(500);
+    assert.ok(!(await page.getByRole("dialog").innerText()).includes("이야기"));
+    await closeSearch();
+    await close();
+    await launch();
+    await go(secret);
+    await password().waitFor();
+    assert.ok(!(await page.locator("body").innerText()).includes("비밀 이야기"));
+    await shot("6-잠긴 그룹");
+    await password().fill("0000");
+    await page.keyboard.press("Enter");
+    await page.getByText("비밀번호가 맞지 않습니다.").waitFor();
+    await password().fill("1234");
+    await page.keyboard.press("Enter");
+    await title().waitFor();
+    assert.equal(await title().inputValue(), "비밀 이야기");
+  },
+  async "테마: 내 이미지로 만들고, 다시 켜도 남는다"() {
+    await button("테마").click();
+    await page.getByLabel("캐릭터 추가 파일").setInputFiles({ name: "내 캐릭터.png", mimeType: "image/png", buffer: PNG });
+    await page.getByRole("slider", { name: "색" }).fill("200");
+    await page.keyboard.press("Escape");
+    const companion = () => button("캐릭터 쓰다듬기").locator("img");
+    await companion().waitFor();
+    await close();
+    await launch();
+    await companion().waitFor();
+    assert.equal(await companion().evaluate((e) => e.decode().then(() => e.naturalWidth)), 1);
+    assert.equal(await page.evaluate(() => document.documentElement.style.getPropertyValue("--theme-hue")), "200");
+    await shot("7-테마");
+  },
+  async "덮어 설치해도 예전 버전에서 적은 것이 그대로다"() {
+    await go("#/notes");
+    await page.getByRole("complementary").getByRole("button", { name: "회의록", exact: true }).click();
+    await page.locator(".bn-editor img[src^='blob:']").waitFor();
+    assert.equal(await title().inputValue(), "회의록");
+    assert.deepEqual((await lines()).slice(0, 2), ["닭볶음탕 먹고 회의", "둘째 줄"]);
+    await shot("8-덮어 설치한 뒤");
+    await go("#/calendar/month");
+    await page.locator("button[data-event]").filter({ hasText: "치과" }).first().waitFor();
+    await go("#/projects");
+    await page.getByRole("complementary").getByText("이사", { exact: true }).click();
+    await page.locator("[data-item]").first().waitFor();
+    assert.equal(await page.locator("[data-item]").getByLabel("작업 이름").first().inputValue(), "견적 받기");
+    await go("#/ledger/summary");
+    await page.getByRole("main").getByText("965,000").first().waitFor();
+    await page.getByRole("main").getByText("이마트").first().waitFor();
+  },
+  async "창을 닫는다"() {
+    await close();
   },
   async "콘솔 오류가 없다"() {
     assert.deepEqual([...new Set(errors)], []);
   },
 };
 
+const names = Object.keys(steps);
+const pick = (...starts) =>
+  starts.map((start) => {
+    const name = names.find((n) => n.startsWith(start));
+    assert.ok(name, `"${start}"로 시작하는 시험이 없다`);
+    return name;
+  });
+const plans = {
+  fresh: names.filter((name) => !name.startsWith("덮어 설치")),
+  seed: pick("앱이 켜지고", "메모: 한글", "캘린더", "프로젝트", "가계부", "창을 닫는다"),
+  upgraded: pick("앱이 켜지고", "덮어 설치", "전체 검색", "콘솔 오류", "창을 닫는다"),
+};
+
 let failed = 0;
-for (const [name, run] of Object.entries(steps)) {
+for (const name of plans[mode]) {
+  const run = steps[name];
   try {
     await run();
-    console.log("ok  ", name);
+    console.log("ok  ", `[${mode}]`, name);
   } catch (e) {
     failed++;
     const message = e.message.split("\n").slice(0, 14).join("\n");
-    console.log("FAIL", name, "\n", message);
+    console.log("FAIL", `[${mode}]`, name, "\n", message);
     console.log(`::error title=${name}::${message.replaceAll("\n", "%0A")}`);
-    await page?.screenshot({ path: `${shots}/실패-${failed}.png` }).catch(() => {});
+    await page?.screenshot({ path: `${shots}/실패-${mode}-${failed}.png` }).catch(() => {});
     if (!page) break;
   }
 }
