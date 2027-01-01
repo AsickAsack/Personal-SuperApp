@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { isTauri } from "@/data/db";
 import { cn } from "@/lib/utils";
 
+// 맥 앱의 주소(tauri://)에서는 라이브러리가 이 파일을 blob:으로 감싸 띄운다. 그래서 tauri.conf.json의 worker-src에 blob:이 있어야 한다.
 setWorkerUrl(workerUrl);
 
 /** 키도 가입도 필요 없는 공개 지도(https://openfreemap.org). tauri.conf.json의 connect-src에도 있어야 한다. */
