@@ -72,7 +72,8 @@ function Workspace({ storage, spaces, space }: { storage: Storage; spaces: Space
             <main className="@container/main flex min-h-0 min-w-0 flex-1 flex-col">
               <Suspense>
                 {/* 공간을 바꾸면 화면을 새로 시작해, 열어 둔 창이나 고른 항목이 다른 공간으로 넘어가지 않게 한다. */}
-                <div key={`${space.id}/${route.feature}`} className="flex min-h-0 min-w-0 flex-1 animate-fade flex-col">
+                {/* 전체를 서서히 나타내지 않는다. 늘 같은 자리에 있는 맨 윗줄의 단추까지 사라졌다 나타나 깜빡인다. 움직임은 본문에만 둔다. */}
+                <div key={`${space.id}/${route.feature}`} className="flex min-h-0 min-w-0 flex-1 flex-col">
                   <Page />
                 </div>
               </Suspense>

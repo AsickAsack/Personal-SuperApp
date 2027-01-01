@@ -90,7 +90,7 @@ export function Sidebar(props: { top?: ReactNode; onPanelSlot: (el: HTMLElement 
           </nav>
         </div>
         <div className={cn("mx-4 mt-3 h-px shrink-0 bg-sidebar-border", (keyboard || low) && "mt-1")} />
-        <div ref={props.onPanelSlot} className="flex min-h-0 flex-1 flex-col overflow-hidden px-2 pt-2 *:animate-fade" />
+        <div ref={props.onPanelSlot} className="flex min-h-0 flex-1 flex-col overflow-hidden px-2 pt-2" />
         {!keyboard && !low && <Companion />}
         <div className={cn("shrink-0 p-2", low && "flex py-1 *:w-auto *:min-w-0 *:gap-1.5 *:px-1.5 *:text-xs", keyboard && "hidden")}>
           <SyncButton />
