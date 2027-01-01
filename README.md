@@ -98,15 +98,21 @@
 
 ## 설치
 
-윈도우는 [최신 릴리스](https://github.com/AsickAsack/Personal-SuperApp/releases/latest)에서 `setup.exe` 파일을 받아 실행합니다. 코드 서명이 없어 경고가 뜨면 "추가 정보 > 실행"을 누르세요. 맥과 안드로이드는 아직 공개한 설치 파일이 없어 [소스에서 빌드](#설치-파일)해야 합니다.
+[최신 릴리스](https://github.com/AsickAsack/Personal-SuperApp/releases/latest)에서 기기에 맞는 파일을 받습니다.
+
+- **윈도우:** `setup.exe`를 실행합니다. 경고가 뜨면 "추가 정보 > 실행"을 누릅니다.
+- **맥:** `.dmg`를 열어 앱을 응용 프로그램 폴더로 옮기고 한 번 실행합니다. 확인할 수 없는 앱이라고 막으면 창을 닫고 **시스템 설정 > 개인정보 보호 및 보안**을 맨 아래로 내려 **그래도 열기**를 누릅니다. 이 단추는 앱을 열어 본 뒤 한 시간쯤 보입니다([Apple 안내](https://support.apple.com/ko-kr/guide/mac-help/mh40616/mac)). 인텔과 애플 칩 모두 됩니다.
+- **안드로이드:** `.apk`를 받아 엽니다. 브라우저에 앱 설치를 허용할지 물으면 허용합니다. 안드로이드 7 이상, 64비트 ARM 기기에서 됩니다.
+
+경고가 뜨는 것은 유료 개발자 인증서로 서명하지 않았기 때문입니다.
 
 | 운영체제 | 상태 |
 | --- | --- |
 | 윈도우 | 설치 파일로 실제 앱까지 자동 시험 |
-| 맥 | 빌드 가능, 실제 기기 확인 전 |
-| 안드로이드 | 시험판 |
+| 맥 | 설치 파일로 실제 앱까지 자동 시험 |
+| 안드로이드 | 에뮬레이터에서 실제 앱까지 자동 시험 |
 
-0.4.0부터는 새 버전이 나오면 사이드바 아래에 표시되고, 앱 안에서 바로 설치할 수 있습니다.
+새 버전이 나오면 사이드바 아래에 표시됩니다. 윈도우와 맥은 앱 안에서 바로 설치하고, 안드로이드는 누르면 새 APK를 받습니다.
 
 ## 개발
 
@@ -126,19 +132,19 @@ pnpm test           # 단위 시험
 pnpm tauri build --bundles dmg                       # 맥
 pnpm tauri android build --apk --target aarch64      # 안드로이드
 ```
-윈도우는 GitHub의 Actions > build > Run workflow에서 만든다. 만든 설치 파일로 설치해 `e2e/windows.mjs`로 실제 앱까지 시험하고, 통과하면 초안 릴리스에 올린다.
+세 가지 모두 GitHub의 Actions > build > Run workflow에서 만든다. 만든 파일로 설치해 실제 앱을 시험하고(`e2e/windows.mjs`, `macos.mjs`, `android.mjs`), 통과하면 초안 릴리스에 올린다.
 
 ### 새 버전 내기
 앱은 공개된 최신 릴리스의 `latest.json`을 보고 새 버전을 찾고, `tauri.conf.json`에 든 공개 키로 서명을 확인한 뒤에만 설치한다.
 1. `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`의 버전을 올리고 `CHANGELOG.md`에 바뀐 점을 적는다.
-2. Actions의 build를 실행한다. 지난 릴리스 위에 덮어 설치하기와 앱 안 업데이트까지 시험한다.
-3. `scripts/publish.sh <서명 키 폴더> <소유자/저장소>`로 서명하고 공개한다.
+2. Actions의 build를 platform `all`로 실행한다. 덮어 설치하기와 앱 안 업데이트까지 시험한다.
+3. `ANDROID_HOME=<SDK 폴더> scripts/publish.sh <서명 키 폴더> <소유자/저장소>`로 서명하고 공개한다. 윈도우, 맥, 안드로이드 파일이 다 있어야 한다. 키는 GitHub에 올리지 않고 서명만 보낸다. APK도 서명 덩어리만 떼어 보내 그쪽에서 끼운다(`scripts/apk-signature.mjs`).
 
 - 서명 키를 잃으면 이미 설치된 앱은 더 이상 업데이트를 받지 못한다. 저장소에는 넣지 않는다.
 - 아이콘은 `branding/`의 SVG를 고친 뒤 `scripts/icons.sh`로 모두 다시 만든다.
 - 앱 이름(`productName`)을 바꿀 때는 `src-tauri/windows/hooks.nsh`에 새 이름도 더한다. 릴리스했던 이름이 모두 있어야 예전 설치와 바로가기가 이어진다. `identifier`, `mainBinaryName`, `superapp.db`는 바꾸지 않는다. 데이터와 예전 설치를 이 값으로 찾는다.
 
-안드로이드 서명 정보는 `src-tauri/gen/android/keystore.properties`(커밋하지 않음)에 둔다. 서명 키가 바뀌면 앱을 지우고 다시 깔아야 하고, 그때 폰의 데이터도 지워진다.
+직접 빌드한 APK에 서명하려면 서명 정보를 `src-tauri/gen/android/keystore.properties`(커밋하지 않음)에 둔다. 서명 키가 바뀌면 앱을 지우고 다시 깔아야 하고, 그때 폰의 데이터도 지워진다.
 
 ### 구조
 - `migrations/<번호>_<이름>.sql`: SQLite 스키마. 번호는 겹치면 안 되고, 병합된 파일은 고치지 않는다. 앱은 `src-tauri/build.rs`가, 브라우저는 `browserDb`가 자동으로 모으므로 따로 등록하지 않는다.

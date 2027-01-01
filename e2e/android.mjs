@@ -115,6 +115,9 @@ const server = createServer((_, res) => {
   const latest = { version, notes: "시험용 안내", platforms: {}, android: { url: "http://10.0.2.2:8787/app.apk" } };
   res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(latest));
 }).listen(8787);
+// 느린 에뮬레이터에서는 홈 화면 앱의 "응답 없음" 창이 우리 앱을 가린다.
+shell("settings put global hide_error_dialogs 1");
+shell("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS");
 let failed = 0;
 for (const [name, run] of Object.entries(steps)) {
   try {
