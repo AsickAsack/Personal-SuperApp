@@ -220,6 +220,64 @@ const checks = {
     await page.getByText("막대를 끌어 옮기고").waitFor();
     if (shots) await page.screenshot({ path: `${shots}/타임라인.png` });
   },
+  async "프로젝트: 하위의 하위 작업을 넣고 모든 보기에서 본다"(page) {
+    await newProject(page);
+    const row = (title) => page.locator(`[data-item]:has(input[value="${title}"])`);
+    const depth = (title) => row(title).getAttribute("data-depth");
+    for (const [parent, title] of [["견적 받기", "이삿짐 센터"], ["이삿짐 센터", "전화하기"], ["전화하기", "번호 찾기"]]) {
+      await row(parent).hover();
+      await button(page, `${parent}에 하위 작업 추가`).click();
+      await page.keyboard.type(title);
+      await page.keyboard.press("Enter");
+      await row(title).waitFor();
+    }
+    assert.deepEqual(await names(page), ["견적 받기", "이삿짐 센터", "전화하기", "번호 찾기", "짐 싸기"]);
+    assert.deepEqual(await Promise.all(["견적 받기", "이삿짐 센터", "전화하기", "번호 찾기"].map(depth)), ["0", "1", "2", "3"]);
+    await page.waitForTimeout(200);
+    await page.reload();
+    await row("견적 받기").waitFor();
+    assert.deepEqual(await names(page), ["견적 받기", "짐 싸기"]);
+
+    // 찾으면 깊이 있는 작업까지 저절로 펼쳐지고, 상세에서 위로 올라간다.
+    await page.getByPlaceholder("작업 검색").fill("번호");
+    await row("번호 찾기").hover();
+    await button(page, "번호 찾기 열기").click();
+    const panel = page.getByRole("complementary", { name: "작업 상세" });
+    await panel.getByLabel("하위 작업 추가").fill("114에 묻기");
+    await page.keyboard.press("Enter");
+    await page.getByPlaceholder("작업 검색").fill("");
+    await panel.getByRole("navigation", { name: "상위 작업" }).getByRole("button", { name: "견적 받기" }).click();
+    await panel.locator("[data-sub]").nth(3).waitFor();
+    await panel.locator("[data-sub]").nth(0).hover();
+    await button(panel, "이삿짐 센터에 하위 작업 추가").click();
+    await page.keyboard.type("방문 견적");
+    await page.keyboard.press("Enter");
+    assert.deepEqual(await panel.getByLabel("하위 작업 이름").evaluateAll((all) => all.map((e) => e.value)), ["이삿짐 센터", "전화하기", "번호 찾기", "114에 묻기", "방문 견적"]);
+    if (shots) await page.screenshot({ path: `${shots}/하위의 하위.png` });
+
+    // 묶음을 옮기면 모두 따라가고, 중간 작업을 지우면 그 아래만 사라졌다가 되돌아온다.
+    await panel.getByLabel("묶음", { exact: true }).click();
+    await page.getByRole("option", { name: "다음" }).click();
+    await page.waitForTimeout(200);
+    assert.deepEqual(await names(page), ["짐 싸기", "견적 받기", "이삿짐 센터", "전화하기", "번호 찾기", "방문 견적"]);
+    await panel.locator("[data-sub]").nth(1).hover();
+    await panel.locator("[data-sub]").nth(1).getByRole("button", { name: "열기" }).click();
+    await button(panel, "작업 메뉴").click();
+    await page.getByRole("menuitem", { name: "작업 삭제" }).click();
+    await page.getByText("하위 작업 2개와 함께 지웠습니다.").waitFor();
+    assert.deepEqual(await names(page), ["짐 싸기", "견적 받기", "이삿짐 센터", "방문 견적"]);
+    await button(page, "되돌리기").click();
+    await row("번호 찾기").waitFor();
+    await panel.getByLabel("닫기").click();
+
+    await page.getByRole("tab", { name: "보드" }).click();
+    await page.getByRole("button", { name: "하위 작업 0/1" }).click();
+    assert.deepEqual(await page.locator("li [data-depth]").evaluateAll((all) => all.map((e) => e.dataset.depth)), ["1", "2", "3", "4", "2"]);
+    await page.getByRole("main").getByRole("button", { name: /^번호 찾기/ }).click();
+    await panel.getByLabel("기간").first().waitFor();
+    await page.getByRole("tab", { name: "타임라인" }).click();
+    await page.getByText("막대를 끌어 옮기고").waitFor();
+  },
   async "프로젝트: 메모를 연결하고, 완전히 지우면 목록에서 빠진다"(page) {
     await newProject(page);
     await page.getByRole("tab", { name: "문서" }).click();

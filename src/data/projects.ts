@@ -30,7 +30,9 @@ export interface ProjectStatus extends ProjectGroup {
 export type Priority = 0 | 1 | 2 | 3 | 4;
 export interface ProjectItem {
   id: string;
+  /** 하위 작업은 맨 위 작업의 묶음을 따른다. */
   groupId: string;
+  /** 상위 작업. 몇 단계든 이어질 수 있다. */
   parentId: string | null;
   title: string;
   description: string;
@@ -129,7 +131,7 @@ export interface ProjectsRepository {
   moveToSpace(id: string, spaceId: string): Promise<void>;
   add<K extends PartKind>(projectId: string, kind: K, id: string, value: PartPatch<K>): Promise<void>;
   patch<K extends PartKind>(kind: K, id: string, patch: PartPatch<K>): Promise<void>;
-  /** 작업을 지우면 하위 작업도, 묶음을 지우면 그 안의 작업도 함께 지운다. */
+  /** 작업을 지우면 그 아래 모든 단계의 하위 작업도, 묶음을 지우면 그 안의 작업도 함께 지운다. */
   removePart(kind: PartKind, id: string): Promise<void>;
   restoreItem(id: string): Promise<void>;
   setValue(projectId: string, itemId: string, columnId: string, value: string): Promise<void>;
@@ -207,22 +209,26 @@ export function createProjectsRepository(db: SqlDb, spaceId: string, now: () => 
     );
   };
 
+  // 작업 i의 맨 위 작업이 속한 묶음. 자신이나 상위 작업, 묶음이 지워졌으면 NULL이다.
+  // 하위 작업에 적힌 묶음은 쓰지 않는다. 0.4.0 앱은 묶음을 옮길 때 바로 아래 작업까지만 고친다.
+  const liveGroup = `(WITH RECURSIVE up(id, parent_id, group_id, deleted) AS (
+      SELECT i.id, i.parent_id, i.group_id, i.deleted
+      UNION SELECT a.id, a.parent_id, a.group_id, a.deleted FROM up JOIN project_items a ON a.id = up.parent_id)
+    SELECT g.id FROM up JOIN project_groups g ON g.id = up.group_id AND g.deleted = 0
+    WHERE up.parent_id IS NULL AND NOT EXISTS (SELECT 1 FROM up WHERE deleted = 1))`;
   // 이름은 화면에서 쓰는 형태로 바꾼다.
-  const itemColumns = `i.id, i.group_id AS groupId, i.parent_id AS parentId, i.title, i.description,
+  const itemColumns = `i.id, ${liveGroup} AS groupId, i.parent_id AS parentId, i.title, i.description,
     i.status_id AS statusId, i.priority, i.start_date AS startDate, i.due_date AS dueDate, i.sort_key AS sortKey,
     i.created_at AS createdAt, i.updated_at AS updatedAt`;
-  const live = `JOIN project_groups g ON g.id = i.group_id AND g.deleted = 0
-    LEFT JOIN project_items p ON p.id = i.parent_id
-    LEFT JOIN project_statuses s ON s.id = i.status_id AND s.deleted = 0`;
-  const liveWhere = "i.deleted = 0 AND (i.parent_id IS NULL OR p.deleted = 0)";
+  const withStatus = "LEFT JOIN project_statuses s ON s.id = i.status_id AND s.deleted = 0";
 
   /** where에는 첫 매개변수 $1만 쓸 수 있다. $2는 공간이다. */
   const acrossProjects = (where: string, order: string, limit: number, param: unknown) =>
     db.select<ProjectTask>(
       `SELECT ${itemColumns}, pr.id AS projectId, pr.name AS projectName, pr.color AS projectColor,
          s.name AS statusName, s.color AS statusColor
-       FROM project_items i ${live} JOIN projects pr ON pr.id = i.project_id AND pr.deleted = 0 AND pr.space_id = $2
-       WHERE ${liveWhere} AND ${where} ORDER BY ${order} LIMIT ${limit}`,
+       FROM project_items i ${withStatus} JOIN projects pr ON pr.id = i.project_id AND pr.deleted = 0 AND pr.space_id = $2
+       WHERE i.deleted = 0 AND ${where} AND ${liveGroup} IS NOT NULL ORDER BY ${order} LIMIT ${limit}`,
       [param, spaceId],
     );
 
@@ -239,7 +245,8 @@ export function createProjectsRepository(db: SqlDb, spaceId: string, now: () => 
            MAX(pr.updated_at, COALESCE(MAX(t.updated_at), 0)) AS updatedAt
          FROM projects pr LEFT JOIN (
            SELECT i.id, i.project_id, i.due_date, i.updated_at, COALESCE(s.is_done, 0) AS done
-           FROM project_items i ${live} WHERE ${liveWhere} AND i.parent_id IS NULL
+           FROM project_items i JOIN project_groups g ON g.id = i.group_id AND g.deleted = 0 ${withStatus}
+           WHERE i.deleted = 0 AND i.parent_id IS NULL
          ) t ON t.project_id = pr.id
          WHERE pr.deleted = 0 AND pr.space_id = $1 GROUP BY pr.id ORDER BY pr.archived, pr.sort_key, pr.id`,
         [spaceId],
@@ -269,8 +276,8 @@ export function createProjectsRepository(db: SqlDb, spaceId: string, now: () => 
         ),
         q<Omit<ProjectColumn, "options"> & { options: string }>("id, type, name, options, sort_key AS sortKey", "project_columns"),
         db.select<ProjectItem>(
-          `SELECT ${itemColumns} FROM project_items i ${live}
-           WHERE i.project_id = $1 AND ${liveWhere} ORDER BY i.sort_key, i.id`,
+          `SELECT ${itemColumns} FROM project_items i
+           WHERE i.project_id = $1 AND i.deleted = 0 AND ${liveGroup} IS NOT NULL ORDER BY i.sort_key, i.id`,
           [id],
         ),
         db.select<{ item_id: string; column_id: string; value: string }>(
@@ -381,7 +388,7 @@ export function createProjectsRepository(db: SqlDb, spaceId: string, now: () => 
         `SELECT l.project_id AS projectId, pr.name AS projectName, l.item_id AS itemId, i.title AS itemTitle
          FROM project_notes l JOIN projects pr ON pr.id = l.project_id AND pr.deleted = 0 AND pr.space_id = $2
          LEFT JOIN project_items i ON i.id = l.item_id
-         WHERE l.note_id = $1 AND l.deleted = 0 AND (l.item_id IS NULL OR i.deleted = 0)
+         WHERE l.note_id = $1 AND l.deleted = 0 AND (l.item_id IS NULL OR ${liveGroup} IS NOT NULL)
          ORDER BY pr.sort_key, l.item_id IS NOT NULL, l.created_at`,
         [noteId, spaceId],
       ),

@@ -1,6 +1,6 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronDown, ChevronRight, FileText, GripVertical, ListTree, MoreHorizontal, PanelRightOpen, Plus } from "lucide-react";
-import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { ColorPicker } from "@/components/ColorPicker";
 import { useGlide } from "@/components/motion";
 import { Button } from "@/components/ui/button";
@@ -18,16 +18,24 @@ import type { ProjectViewProps } from "./view";
 
 type Row =
   | { type: "group"; key: string; group: ProjectGroup; items: ProjectItem[] }
-  | { type: "item"; key: string; group: ProjectGroup; item: ProjectItem; sub: boolean }
-  | { type: "add"; key: string; group: ProjectGroup; parentId: string | null }
+  /** root는 이 줄이 속한 최상위 작업 */
+  | { type: "item"; key: string; group: ProjectGroup; item: ProjectItem; depth: number; open: boolean; root: ProjectItem }
+  | { type: "add"; key: string; group: ProjectGroup; parentId: string | null; depth: number; last: boolean }
   | { type: "summary"; key: string; group: ProjectGroup; items: ProjectItem[] }
   | { type: "add-group"; key: string };
 const LINE = TOUCH ? 44 : 36;
-const HEIGHT = { group: 52, item: LINE, add: LINE, summary: 40, "add-group": 60 } as const;
+const HEIGHT = { group: 64, item: LINE, add: LINE, summary: LINE, "add-group": 64 } as const;
 
 /** 이보다 좁은 칸에서는 열을 나누지 않고 작업마다 두 줄로 보여 준다. 나머지 열은 작업을 열어 고친다. */
 const COMPACT = 560;
 const COMPACT_ITEM = 58;
+
+/** 단계마다 들여쓰는 폭. 아주 깊은 단계는 이름이 보이도록 MAX_INDENT에서 멈춘다. */
+const STEP = { wide: 22, compact: 16 } as const;
+/** 최상위 작업의 펼치기 단추 가운데. 하위로 내려가는 줄이 여기서 시작한다. */
+const TRUNK = { wide: 30, compact: 20 } as const;
+const MAX_INDENT = 6;
+const indentOf = (depth: number, size: keyof typeof STEP) => Math.min(depth, MAX_INDENT) * STEP[size];
 
 const CUSTOM_WIDTH: Record<ColumnType, number> = { text: 160, number: 120, select: 130, date: 120, checkbox: 90, link: 170 };
 
@@ -37,6 +45,8 @@ export function TableView(props: ProjectViewProps) {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [drop, setDrop] = useState<{ id: string; target: Drop }>();
   const [newGroup, setNewGroup] = useState<string>();
+  /** 방금 누른 하위 작업 추가. 같은 작업에서 다시 눌러도 입력 칸으로 가도록 매번 새 값이다. */
+  const [adding, setAdding] = useState<{ parentId: string; at: number }>();
   const scroller = useRef<HTMLDivElement>(null);
   const compact = useNarrow(scroller, COMPACT);
   const toggle = (set: ReadonlySet<string>, id: string) => {
@@ -47,23 +57,38 @@ export function TableView(props: ProjectViewProps) {
 
   const rows = useMemo(() => {
     const result: Row[] = [];
+    const isOpen = (i: ProjectItem) => expanded.has(i.id) || index.hitBelow(i);
     for (const group of data.groups) {
       const items = index.roots.filter((i) => i.groupId === group.id);
       if (isFiltering(filter) && !items.length) continue;
       result.push({ type: "group", key: group.id, group, items });
       if (collapsed.has(group.id)) continue;
-      for (const item of items) {
-        result.push({ type: "item", key: item.id, group, item, sub: false });
-        if (!expanded.has(item.id)) continue;
-        for (const child of index.children(item.id)) result.push({ type: "item", key: child.id, group, item: child, sub: true });
-        result.push({ type: "add", key: `add:${item.id}`, group, parentId: item.id });
+      for (const root of items) {
+        // 펼친 작업마다 그 아래 맨 끝에 추가 줄을 둔다. 단계를 잇는 줄이 여기서 끝난다.
+        const push = (item: ProjectItem, depth: number) => {
+          const open = isOpen(item);
+          result.push({ type: "item", key: item.id, group, item, depth, open, root });
+          if (!open) return;
+          for (const child of index.children(item.id)) push(child, depth + 1);
+          result.push({ type: "add", key: `add:${item.id}`, group, parentId: item.id, depth: depth + 1, last: false });
+        };
+        push(root, 0);
       }
-      result.push({ type: "add", key: `add:${group.id}`, group, parentId: null });
-      if (items.length && !compact) result.push({ type: "summary", key: `sum:${group.id}`, group, items });
+      const sums = !compact && items.length > 0 && data.columns.some((c) => c.type === "number");
+      result.push({ type: "add", key: `add:${group.id}`, group, parentId: null, depth: 0, last: !sums });
+      if (sums) result.push({ type: "summary", key: `sum:${group.id}`, group, items });
     }
     if (!isFiltering(filter)) result.push({ type: "add-group", key: "add-group" });
     return result;
-  }, [data.groups, index, filter, collapsed, expanded, compact]);
+  }, [data.groups, data.columns, index, filter, collapsed, expanded, compact]);
+
+  // 다른 화면이나 상세에서 하위 작업을 열면 표에서도 그 줄이 보이게 위 작업들을 펼친다.
+  const { openId } = props;
+  const opened = data.items.find((i) => i.id === openId);
+  const path = opened ? index.ancestors(opened).map((i) => i.id).join() : "";
+  useEffect(() => {
+    if (path) setExpanded((now) => new Set([...now, ...path.split(",")]));
+  }, [path]);
 
   const body = useRef<HTMLDivElement>(null);
   useGlide(body, rows);
@@ -76,8 +101,14 @@ export function TableView(props: ProjectViewProps) {
     scrollMargin: 0,
   });
   useLayoutEffect(() => list.measure(), [list, compact]);
+  useEffect(() => {
+    const at = adding ? rows.findIndex((r) => r.key === `add:${adding.parentId}`) : -1;
+    if (at >= 0) list.scrollToIndex(at);
+  }, [adding]);
 
-  const name = useNarrow(scroller, 700) ? 224 : 320;
+  // 깊이 펼칠수록 이름 칸을 넓혀 들여쓴 이름이 잘리지 않게 한다.
+  const deepest = rows.reduce((d, r) => (r.type === "item" ? Math.max(d, r.depth) : d), 0);
+  const name = (useNarrow(scroller, 700) ? 224 : 320) + indentOf(Math.max(0, deepest - 1), "wide");
   const template = `minmax(${name}px, 1fr) 124px 96px 176px ${data.columns.map((c) => `${CUSTOM_WIDTH[c.type]}px`).join(" ")} 48px`;
   const minWidth = name + 124 + 96 + 176 + data.columns.reduce((w, c) => w + CUSTOM_WIDTH[c.type], 0) + 48;
   const canDrag = filter.sort === "manual";
@@ -105,10 +136,11 @@ export function TableView(props: ProjectViewProps) {
     });
   };
 
+  const size = compact ? "compact" : "wide";
   return (
     <div ref={scroller} className="min-h-0 flex-1 overflow-auto [scrollbar-gutter:stable]">
       <div style={{ minWidth: compact ? undefined : minWidth }} className="px-4 pb-10">
-        {!compact && <div className="sticky top-0 z-20 grid h-9 border-b bg-background text-xs text-muted-foreground" style={{ gridTemplateColumns: template }}>
+        {!compact && <div className="sticky top-0 z-20 grid h-9 border-x border-b border-x-transparent bg-background text-xs text-muted-foreground" style={{ gridTemplateColumns: template }}>
           <span className="sticky left-0 z-10 flex items-center bg-background pl-9">작업</span>
           <button type="button" className="flex items-center justify-center rounded-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring" onClick={() => props.onEditLabels("status")}>
             상태
@@ -134,29 +166,35 @@ export function TableView(props: ProjectViewProps) {
                     key={v.key}
                     style={place}
                     data-drop={JSON.stringify({ groupId: row.group.id, before: first?.id ?? null, next: first?.id } satisfies Drop)}
-                    className="absolute inset-x-0 top-0 flex items-end pb-1.5"
+                    className="absolute inset-x-0 top-0 pt-4"
                   >
-                    <GroupHead {...props} group={row.group} items={row.items} open={open} onToggle={() => setCollapsed(toggle(collapsed, row.group.id))} autoFocus={newGroup === row.group.id} />
+                    <GroupHead {...props} compact={compact} group={row.group} items={row.items} open={open} onToggle={() => setCollapsed(toggle(collapsed, row.group.id))} autoFocus={newGroup === row.group.id} />
                   </div>
                 );
               }
               case "item": {
-                const { item, sub } = row;
+                const { item, depth, open } = row;
+                const sub = depth > 0;
                 const done = index.isDone(item);
-                const kids = sub ? [] : index.children(item.id);
-                const siblings = sub ? [] : index.roots.filter((i) => i.groupId === item.groupId && i.id !== drop?.id);
-                const next = siblings[siblings.findIndex((i) => i.id === item.id) + 1]?.id ?? null;
+                const kids = index.children(item.id);
+                // 하위 작업 위에 놓으면 그 최상위 작업의 다음 자리로 본다.
+                const siblings = index.roots.filter((i) => i.groupId === row.root.groupId && i.id !== drop?.id);
+                const next = siblings[siblings.findIndex((i) => i.id === row.root.id) + 1]?.id ?? null;
+                const dropOn: Drop = { groupId: row.root.groupId, before: sub ? next : item.id, next };
                 const marked = !!drop && !sub && drop.target.groupId === item.groupId && drop.target.before === item.id;
+                const color = tagSolid(row.group.color);
+                const rowStyle = { ...place, ...cardStyle(row.group.color, depth) };
                 if (compact) {
                   return (
                     <div
                       key={v.key}
                       data-item={item.id}
-                      data-drop={sub ? undefined : JSON.stringify({ groupId: item.groupId, before: item.id, next } satisfies Drop)}
-                      style={place}
-                      className={cn("absolute inset-x-0 top-0 border-b", drop?.id === item.id && "opacity-40", marked && "shadow-[inset_0_2px_0_var(--primary)]")}
+                      data-depth={depth}
+                      data-drop={JSON.stringify(dropOn)}
+                      style={rowStyle}
+                      className={cn("absolute inset-x-0 top-0 border-x border-b bg-(--row)", drop?.id === row.root.id && "opacity-40", marked && "shadow-[inset_0_2px_0_var(--primary)]")}
                     >
-                      <CompactItem {...props} item={item} color={row.group.color} kids={kids} sub={sub} open={expanded.has(item.id)} onToggle={() => setExpanded(toggle(expanded, item.id))} onDrag={canDrag && !sub ? (e) => drag(e, item) : undefined} />
+                      <CompactItem {...props} item={item} color={row.group.color} kids={kids} depth={depth} open={open} onToggle={() => setExpanded(toggle(expanded, item.id))} onDrag={canDrag && !sub ? (e) => drag(e, item) : undefined} />
                     </div>
                   );
                 }
@@ -164,20 +202,21 @@ export function TableView(props: ProjectViewProps) {
                   <div
                     key={v.key}
                     data-item={item.id}
-                    data-drop={sub ? undefined : JSON.stringify({ groupId: item.groupId, before: item.id, next } satisfies Drop)}
-                    style={{ ...place, gridTemplateColumns: template }}
+                    data-depth={depth}
+                      data-drop={JSON.stringify(dropOn)}
+                    style={{ ...rowStyle, gridTemplateColumns: template }}
                     className={cn(
-                      "group/row absolute inset-x-0 top-0 grid border-b *:border-r [&>*:last-child]:border-r-0",
-                      drop?.id === item.id && "opacity-40",
+                      "group/row absolute inset-x-0 top-0 grid border-x border-b bg-(--row) *:border-r [&>*:last-child]:border-r-0",
+                      drop?.id === row.root.id && "opacity-40",
                       marked && "shadow-[inset_0_2px_0_var(--primary)]",
                     )}
                   >
                     <div
                       className={cn(
-                        "sticky left-0 z-10 flex min-w-0 items-center bg-background",
-                        props.openId === item.id ? "bg-accent" : "group-hover/row:bg-[color-mix(in_oklab,var(--accent)_50%,var(--background))]",
+                        "sticky left-0 z-10 flex min-w-0 items-center bg-(--row)",
+                        props.openId === item.id ? "bg-[color-mix(in_oklab,var(--primary)_16%,var(--row))]" : "group-hover/row:bg-[color-mix(in_oklab,var(--accent)_60%,var(--row))]",
                       )}
-                      style={{ boxShadow: `inset 4px 0 0 ${tagSolid(row.group.color)}` }}
+                      style={{ boxShadow: barOf(row.group.color, depth) }}
                     >
                       <span
                         aria-hidden
@@ -186,28 +225,25 @@ export function TableView(props: ProjectViewProps) {
                       >
                         <GripVertical className="size-3.5" />
                       </span>
-                      {sub ? (
-                        <span className="w-8 shrink-0" />
-                      ) : (
-                        <button
-                          type="button"
-                          aria-label={expanded.has(item.id) ? "하위 작업 접기" : "하위 작업 펼치기"}
-                          aria-expanded={expanded.has(item.id)}
-                          onClick={() => setExpanded(toggle(expanded, item.id))}
-                          className={cn(
-                            "flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground outline-none hover:bg-accent focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring",
-                            !kids.length && !expanded.has(item.id) && "opacity-0 group-hover/row:opacity-100 touch:opacity-100",
-                          )}
-                        >
-                          <ChevronRight className={cn("size-3.5 transition-transform", expanded.has(item.id) && "rotate-90")} />
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        aria-label={open ? "하위 작업 접기" : "하위 작업 펼치기"}
+                        aria-expanded={open}
+                        onClick={() => setExpanded(toggle(expanded, item.id))}
+                        style={{ marginLeft: indentOf(depth, "wide") }}
+                        className={cn(
+                          "z-1 flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground outline-none hover:bg-accent focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring",
+                          !kids.length && !open && "opacity-0 group-hover/row:opacity-100 touch:opacity-100",
+                        )}
+                      >
+                        <ChevronRight className={cn("size-3.5 transition-transform", open && "rotate-90")} />
+                      </button>
                       <TextCell
                         label="작업 이름"
                         value={item.title}
                         placeholder="제목 없음"
                         onSave={(title) => actions.patch("item", item.id, { title: title.trim() })}
-                        className={cn("flex-1 truncate px-1.5", done && "text-muted-foreground line-through decoration-muted-foreground/50")}
+                        className={cn("flex-1 truncate px-1.5", sub ? "text-[0.8125rem]" : "font-medium", done && "text-muted-foreground line-through decoration-muted-foreground/50")}
                       />
                       {kids.length > 0 && (
                         <Meta icon={<ListTree />} label="하위 작업">
@@ -222,12 +258,26 @@ export function TableView(props: ProjectViewProps) {
                       <Button
                         variant="ghost"
                         size="icon-xs"
+                        aria-label={`${item.title || "제목 없음"}에 하위 작업 추가`}
+                        title="하위 작업 추가"
+                        className="text-muted-foreground opacity-0 group-hover/row:opacity-100 touch:hidden focus-visible:opacity-100"
+                        onClick={() => {
+                          setExpanded(new Set([...expanded, item.id]));
+                          setAdding({ parentId: item.id, at: Date.now() });
+                        }}
+                      >
+                        <Plus />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
                         aria-label={`${item.title || "제목 없음"} 열기`}
                         className="mr-1 text-muted-foreground opacity-0 group-hover/row:opacity-100 touch:opacity-100 focus-visible:opacity-100"
                         onClick={() => props.onOpen(item.id)}
                       >
                         <PanelRightOpen />
                       </Button>
+                      <Guides depth={depth} open={open} color={color} size="wide" />
                     </div>
                     <StatusCell {...props} item={item} />
                     <PriorityCell value={item.priority} onChange={(priority) => actions.patch("item", item.id, { priority })} />
@@ -245,32 +295,49 @@ export function TableView(props: ProjectViewProps) {
                   </div>
                 );
               }
-              case "add":
+              case "add": {
+                // 추가 줄이 여러 개 이어질 수 있어 둘째 단계부터는 어디에 넣는지 적는다.
+                const parent = row.depth > 1 ? data.items.find((i) => i.id === row.parentId) : undefined;
                 return (
                   <div
                     key={v.key}
-                    style={place}
+                    style={{ ...place, ...cardStyle(row.group.color, row.depth), borderBottomColor: row.last ? groupBorder(row.group.color) : undefined }}
                     data-drop={row.parentId ? undefined : JSON.stringify({ groupId: row.group.id, before: null } satisfies Drop)}
-                    className={cn("absolute inset-x-0 top-0 flex border-b", drop && !row.parentId && drop.target.groupId === row.group.id && drop.target.before === null && "shadow-[inset_0_2px_0_var(--primary)]")}
+                    className={cn(
+                      "absolute inset-x-0 top-0 flex border-x border-b bg-(--row)",
+                      row.last && "overflow-clip rounded-b-lg",
+                      drop && !row.parentId && drop.target.groupId === row.group.id && drop.target.before === null && "shadow-[inset_0_2px_0_var(--primary)]",
+                    )}
                   >
-                    <div className={cn("sticky left-0", compact ? "w-full" : "w-80", row.parentId ? "pl-12" : "pl-9")} style={{ boxShadow: `inset 4px 0 0 color-mix(in oklab, ${tagSolid(row.group.color)} 40%, transparent)` }}>
+                    <div
+                      className={cn("sticky left-0", compact && "w-full")}
+                      style={{
+                        width: compact ? undefined : name,
+                        paddingLeft: TRUNK[size] + (compact ? 10 : 6) + indentOf(row.depth, size),
+                        boxShadow: barOf(row.group.color, Math.max(1, row.depth)),
+                      }}
+                    >
+                      {row.depth > 0 && <Guides depth={row.depth} end color={tagSolid(row.group.color)} size={size} />}
                       <AddItem
-                        label={row.parentId ? "하위 작업 추가" : "작업 추가"}
+                        key={adding && adding.parentId === row.parentId ? adding.at : undefined}
+                        autoFocus={!!adding && adding.parentId === row.parentId}
+                        label={!row.parentId ? "작업 추가" : row.depth > 1 ? `${parent?.title || "제목 없음"}에 추가` : "하위 작업 추가"}
                         onAdd={(title) => actions.addItem({ title, groupId: row.group.id, parentId: row.parentId })}
                       />
                     </div>
                   </div>
                 );
+              }
               case "summary":
                 return (
-                  <div key={v.key} style={{ ...place, gridTemplateColumns: template }} className="absolute inset-x-0 top-0 grid items-center text-sm">
-                    <span className="sticky left-0" />
-                    <StatusBar items={row.items} {...props} className="mx-1.5" />
+                  <div key={v.key} style={{ ...place, ...cardStyle(row.group.color, 1), borderBottomColor: groupBorder(row.group.color), gridTemplateColumns: template }} className="absolute inset-x-0 top-0 grid items-center overflow-clip rounded-b-lg border-x border-b bg-(--row) text-xs text-muted-foreground">
+                    <span className="sticky left-0 flex h-full items-center pl-9" style={{ boxShadow: barOf(row.group.color, 1) }}>합계</span>
                     <span />
-                    <span className="text-center text-xs text-muted-foreground tabular-nums">{spanOf(row.items)}</span>
+                    <span />
+                    <span />
                     {data.columns.map((c) => (
-                      <span key={c.id} className="truncate px-2 text-right text-xs text-muted-foreground tabular-nums">
-                        {c.type === "number" && `합계 ${numberSum(c, row.items, data.values).toLocaleString("ko-KR")}`}
+                      <span key={c.id} className="truncate px-2 text-right font-medium text-foreground tabular-nums">
+                        {c.type === "number" && numberSum(c, row.items, data.values).toLocaleString("ko-KR")}
                       </span>
                     ))}
                     <span />
@@ -293,24 +360,52 @@ export function TableView(props: ProjectViewProps) {
   );
 }
 
+/** 묶음을 한 장의 카드로 보이게 하는 테두리와, 아래 단계일수록 묶음 색이 짙어지는 바탕(--row) */
+const cardStyle = (color: TagColor, depth: number) =>
+  ({
+    "--row": depth ? `color-mix(in oklab, var(--tag-${color}-bg) ${Math.min(25 + depth * 20, 85)}%, var(--background))` : "var(--background)",
+    borderInlineColor: groupBorder(color),
+  }) as CSSProperties;
+const groupBorder = (color: TagColor) => `color-mix(in oklab, ${tagSolid(color)} 35%, var(--border))`;
+const barOf = (color: TagColor, depth: number) => `inset 4px 0 0 ${depth ? `color-mix(in oklab, ${tagSolid(color)} 40%, transparent)` : tagSolid(color)}`;
+
+/** 상위 작업에서 하위 작업으로 내려오는 줄. end는 그 단계의 마지막 줄에서 꺾여 끝난다. */
+function Guides({ depth, open, end, color, size }: { depth: number; open?: boolean; end?: boolean; color: string; size: keyof typeof STEP }) {
+  if (!depth && !open) return null;
+  const level = Math.min(depth, MAX_INDENT);
+  const at = (k: number) => TRUNK[size] + k * STEP[size];
+  const line = { borderColor: `color-mix(in oklab, ${color} 45%, transparent)` };
+  return (
+    <span aria-hidden className="pointer-events-none absolute inset-0">
+      {Array.from({ length: level }, (_, k) => (
+        <span key={k} className={cn("absolute top-0 border-l-[1.5px]", end && k === level - 1 ? "h-1/2" : "-bottom-px")} style={{ left: at(k), ...line }} />
+      ))}
+      {level > 0 && <span className="absolute top-1/2 border-t-[1.5px]" style={{ left: at(level - 1), width: STEP[size] - 10, ...line }} />}
+      {open && level < MAX_INDENT && <span className="absolute top-[calc(50%+9px)] -bottom-px border-l-[1.5px]" style={{ left: at(level), ...line }} />}
+    </span>
+  );
+}
+
 /** 좁은 칸의 작업 한 줄. 누르면 상세가 열리고, 길게 눌러 끌면 순서를 바꾼다. */
-function CompactItem(props: ProjectViewProps & { item: ProjectItem; color: TagColor; kids: ProjectItem[]; sub: boolean; open: boolean; onToggle: () => void; onDrag?: (e: ReactPointerEvent) => void }) {
-  const { item, index, kids, sub, open } = props;
+function CompactItem(props: ProjectViewProps & { item: ProjectItem; color: TagColor; kids: ProjectItem[]; depth: number; open: boolean; onToggle: () => void; onDrag?: (e: ReactPointerEvent) => void }) {
+  const { item, index, kids, depth, open } = props;
   const done = index.isDone(item);
   const priority = PRIORITIES.find((p) => p.value === item.priority);
   const range = formatRange(item.startDate, item.dueDate);
   const notes = index.noteCount(item.id);
   return (
-    <div className={cn("flex h-full items-center", props.openId === item.id && "bg-accent")} style={{ boxShadow: `inset 4px 0 0 ${tagSolid(props.color)}` }}>
+    <div className={cn("relative flex h-full items-center", props.openId === item.id && "bg-[color-mix(in_oklab,var(--primary)_16%,var(--row))]")} style={{ boxShadow: barOf(props.color, depth) }}>
+      <Guides depth={depth} open={open} color={tagSolid(props.color)} size="compact" />
+      <span className="shrink-0" style={{ width: indentOf(depth, "compact") }} />
       {kids.length > 0 ? (
         <button type="button" aria-label={open ? "하위 작업 접기" : "하위 작업 펼치기"} aria-expanded={open} onClick={props.onToggle} className="ml-1 flex h-full w-8 shrink-0 items-center justify-center text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
           <ChevronRight className={cn("size-4 transition-transform", open && "rotate-90")} />
         </button>
       ) : (
-        <span className={cn("shrink-0", sub ? "w-9" : "w-3")} />
+        <span className="w-9 shrink-0" />
       )}
       <button type="button" onPointerDown={props.onDrag} onClick={() => props.onOpen(item.id)} className="flex h-full min-w-0 flex-1 flex-col justify-center gap-1 text-left text-sm outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
-        <span className={cn("w-full truncate px-1", done && "text-muted-foreground line-through decoration-muted-foreground/50")}>{item.title || "제목 없음"}</span>
+        <span className={cn("w-full truncate px-1", depth ? "text-[0.8125rem]" : "font-medium", done && "text-muted-foreground line-through decoration-muted-foreground/50")}>{item.title || "제목 없음"}</span>
         {(priority || range || kids.length > 0 || notes > 0) && (
           <span className="flex w-full items-center gap-2 overflow-hidden px-1 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
             {priority && <span className="rounded px-1 font-medium" style={tagStyle(priority.color)}>{priority.label}</span>}
@@ -379,7 +474,7 @@ function Meta({ icon, label, children }: { icon: ReactNode; label: string; child
   );
 }
 
-export function AddItem({ label, onAdd, className }: { label: string; onAdd: (title: string) => void; className?: string }) {
+export function AddItem({ label, onAdd, autoFocus, className }: { label: string; onAdd: (title: string) => void; autoFocus?: boolean; className?: string }) {
   const [title, setTitle] = useState("");
   const add = () => {
     if (title.trim()) onAdd(title.trim().normalize("NFC"));
@@ -388,6 +483,7 @@ export function AddItem({ label, onAdd, className }: { label: string; onAdd: (ti
   return (
     <input
       value={title}
+      autoFocus={autoFocus}
       onChange={(e) => setTitle(e.target.value)}
       onBlur={add}
       onKeyDown={(e) => {
@@ -405,65 +501,83 @@ export function AddItem({ label, onAdd, className }: { label: string; onAdd: (ti
   );
 }
 
-function GroupHead(props: ProjectViewProps & { group: ProjectGroup; items: ProjectItem[]; open: boolean; onToggle: () => void; autoFocus: boolean }) {
+function GroupHead(props: ProjectViewProps & { group: ProjectGroup; items: ProjectItem[]; open: boolean; compact: boolean; onToggle: () => void; autoFocus: boolean }) {
   const { group, items, open, data, actions, index } = props;
   const at = data.groups.findIndex((g) => g.id === group.id);
+  const span = spanOf(items);
+  const counts = data.statuses.filter((s) => !s.isDone).map((s) => ({ s, n: items.filter((i) => index.statusOf(i)?.id === s.id).length }));
   return (
-    <div className="group/head sticky left-0 flex h-8 items-center gap-1">
-      <button
-        type="button"
-        aria-label={open ? "묶음 접기" : "묶음 펼치기"}
-        aria-expanded={open}
-        onClick={props.onToggle}
-        className="flex size-6 items-center justify-center rounded outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-        style={{ color: tagSolid(group.color) }}
-      >
-        <ChevronRight className={cn("size-4 transition-transform", open && "rotate-90")} />
-      </button>
-      <span className="grid" style={{ color: `var(--tag-${group.color}-fg)` }}>
-        <span aria-hidden className="invisible col-start-1 row-start-1 min-w-16 px-1.5 text-base font-semibold whitespace-pre">{group.name}</span>
-        <span className="col-start-1 row-start-1 min-w-0">
-          <TextCell
-            label="묶음 이름"
-            autoFocus={props.autoFocus}
-            value={group.name}
-            required
-            onSave={(name) => actions.patch("group", group.id, { name })}
-            className="rounded px-1.5 text-base font-semibold"
-          />
+    <div
+      className={cn("h-full border", open ? "rounded-t-lg" : "rounded-lg")}
+      style={{ backgroundColor: `var(--tag-${group.color}-bg)`, borderColor: groupBorder(group.color), boxShadow: barOf(group.color, 0) }}
+    >
+      <div className="group/head sticky left-0 flex h-full w-fit max-w-[100cqw] items-center gap-1 pl-2">
+        <button
+          type="button"
+          aria-label={open ? "묶음 접기" : "묶음 펼치기"}
+          aria-expanded={open}
+          onClick={props.onToggle}
+          className="flex size-6 items-center justify-center rounded outline-none hover:bg-background/60 focus-visible:ring-2 focus-visible:ring-ring"
+          style={{ color: tagSolid(group.color) }}
+        >
+          <ChevronRight className={cn("size-4 transition-transform", open && "rotate-90")} />
+        </button>
+        <span className="grid" style={{ color: `var(--tag-${group.color}-fg)` }}>
+          <span aria-hidden className="invisible col-start-1 row-start-1 min-w-16 px-1.5 text-base font-semibold whitespace-pre">{group.name}</span>
+          <span className="col-start-1 row-start-1 min-w-0">
+            <TextCell
+              label="묶음 이름"
+              autoFocus={props.autoFocus}
+              value={group.name}
+              required
+              onSave={(name) => actions.patch("group", group.id, { name })}
+              className="rounded px-1.5 text-base font-semibold"
+            />
+          </span>
         </span>
-      </span>
-      <span className="text-xs text-muted-foreground tabular-nums">
-        {items.filter(index.isDone).length}/{items.length} 완료
-      </span>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon-xs" aria-label={`${group.name} 메뉴`} className="text-muted-foreground opacity-0 group-hover/head:opacity-100 touch:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100">
-            <MoreHorizontal />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent className="w-44">
-          <div className="p-2">
-            <ColorPicker value={group.color} onChange={(color) => actions.patch("group", group.id, { color })} />
-          </div>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem disabled={at === 0} onSelect={() => actions.shift("group", group.id, -1)}>
-            위로 옮기기
-          </DropdownMenuItem>
-          <DropdownMenuItem disabled={at === data.groups.length - 1} onSelect={() => actions.shift("group", group.id, 1)}>
-            아래로 옮기기
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger disabled={data.groups.length === 1}>묶음 삭제</DropdownMenuSubTrigger>
-            <DropdownMenuSubContent>
-              <DropdownMenuItem variant="destructive" onSelect={() => actions.remove("group", group.id)}>
-                작업 {data.items.filter((i) => i.groupId === group.id && !i.parentId).length}개도 함께 삭제
-              </DropdownMenuItem>
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
-        </DropdownMenuContent>
-      </DropdownMenu>
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {items.filter(index.isDone).length}/{items.length} 완료
+        </span>
+        {!props.compact && (
+          <span className="ml-3 flex items-center gap-3 text-xs whitespace-nowrap text-muted-foreground tabular-nums @max-3xl/main:hidden">
+            {counts.map(({ s, n }) => n > 0 && (
+              <span key={s.id} className="flex items-center gap-1.5">
+                <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: tagSolid(s.color) }} />
+                {s.name} {n}
+              </span>
+            ))}
+            {span && <span>{span}</span>}
+          </span>
+        )}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon-xs" aria-label={`${group.name} 메뉴`} className="text-muted-foreground opacity-0 group-hover/head:opacity-100 touch:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100">
+              <MoreHorizontal />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="w-44">
+            <div className="p-2">
+              <ColorPicker value={group.color} onChange={(color) => actions.patch("group", group.id, { color })} />
+            </div>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem disabled={at === 0} onSelect={() => actions.shift("group", group.id, -1)}>
+              위로 옮기기
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={at === data.groups.length - 1} onSelect={() => actions.shift("group", group.id, 1)}>
+              아래로 옮기기
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger disabled={data.groups.length === 1}>묶음 삭제</DropdownMenuSubTrigger>
+              <DropdownMenuSubContent>
+                <DropdownMenuItem variant="destructive" onSelect={() => actions.remove("group", group.id)}>
+                  작업 {data.items.filter((i) => i.groupId === group.id && !i.parentId).length}개도 함께 삭제
+                </DropdownMenuItem>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
     </div>
   );
 }

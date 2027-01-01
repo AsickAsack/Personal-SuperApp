@@ -1,5 +1,5 @@
-import { MoreHorizontal, Plus, Send, Trash2, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { ChevronRight, MoreHorizontal, Plus, Send, Trash2, X } from "lucide-react";
+import { Fragment, useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { toast } from "sonner";
 import { useRepos } from "@/app/context";
 import { useLeaving } from "@/components/motion";
@@ -24,11 +24,9 @@ import type { ProjectViewProps } from "./view";
 export function ItemPanel(props: ProjectViewProps & { item: ProjectItem; tree: NoteTree | undefined; onOpenDoc: (noteId: string) => void; onClose: () => void }) {
   const { item, data, index, actions, tree } = props;
   const leaving = useLeaving();
-  const parent = data.items.find((i) => i.id === item.parentId);
-  const kids = index.children(item.id);
+  const above = index.ancestors(item);
+  const parent = above.at(-1);
   const links = data.notes.filter((n) => n.itemId === item.id);
-  const doneStatus = data.statuses.find((s) => s.isDone);
-  const openStatus = data.statuses.find((s) => !s.isDone);
   const { projects: repo } = useRepos();
   const images = useLoaded<ProjectImage[]>(() => repo.images(item.id), item.id) ?? [];
   const saveImages = useSaveImages();
@@ -49,9 +47,17 @@ export function ItemPanel(props: ProjectViewProps & { item: ProjectItem; tree: N
     >
       <header className="flex h-11 shrink-0 items-center gap-1 pr-2 pl-5 text-xs text-muted-foreground">
         {parent ? (
-          <button type="button" className="truncate rounded outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring" onClick={() => props.onOpen(parent.id)}>
-            {parent.title || "제목 없음"}의 하위 작업
-          </button>
+          <nav aria-label="상위 작업" className="flex min-w-0 items-center">
+            {above.map((a, i) => (
+              <Fragment key={a.id}>
+                {i > 0 && <ChevronRight aria-hidden className="size-3 shrink-0" />}
+                <button type="button" title={a.title} className="min-w-4 truncate rounded px-1 py-1 outline-none first:-ml-1 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring touch:py-2" onClick={() => props.onOpen(a.id)}>
+                  {a.title || "제목 없음"}
+                </button>
+              </Fragment>
+            ))}
+            <ChevronRight aria-hidden className="size-3 shrink-0" />
+          </nav>
         ) : (
           <Select value={item.groupId} onValueChange={(groupId) => actions.moveItem(item.id, null, { groupId })}>
             <SelectTrigger aria-label="묶음" className="-ml-2 h-7 w-auto max-w-52 border-none px-2 text-xs shadow-none">
@@ -126,32 +132,7 @@ export function ItemPanel(props: ProjectViewProps & { item: ProjectItem; tree: N
           </WritingBox>
         </Section>
 
-        {!item.parentId && (
-          <Section title={`하위 작업${kids.length ? ` ${kids.filter(index.isDone).length}/${kids.length}` : ""}`}>
-            {kids.map((k) => (
-              <div key={k.id} className="group/kid flex h-8 touch:h-10 items-center gap-1 rounded-md hover:bg-accent/60">
-                <Checkbox
-                  aria-label={`${k.title} 완료`}
-                  className="ml-1.5"
-                  checked={index.isDone(k)}
-                  onCheckedChange={(on) => actions.patch("item", k.id, { statusId: (on ? doneStatus : openStatus)?.id ?? null })}
-                />
-                <TextCell
-                  label="하위 작업 이름"
-                  value={k.title}
-                  onSave={(title) => actions.patch("item", k.id, { title: title.trim() })}
-                  className={cn("flex-1", index.isDone(k) && "text-muted-foreground line-through")}
-                />
-                <Button variant="ghost" size="xs" className="mr-1 text-muted-foreground opacity-0 group-hover/kid:opacity-100 touch:opacity-100 focus-visible:opacity-100" onClick={() => props.onOpen(k.id)}>
-                  열기
-                </Button>
-              </div>
-            ))}
-            <div className="h-8 touch:h-10">
-              <AddItem label="하위 작업 추가" onAdd={(title) => actions.addItem({ title, groupId: item.groupId, parentId: item.id })} />
-            </div>
-          </Section>
-        )}
+        <SubItems key={`subs:${item.id}`} {...props} />
 
         <Section
           title="연결한 메모"
@@ -188,6 +169,62 @@ export function ItemPanel(props: ProjectViewProps & { item: ProjectItem; tree: N
         <Updates key={`updates:${item.id}`} projectId={data.project.id} itemId={item.id} />
       </div>
     </aside>
+  );
+}
+
+/** 모든 단계의 하위 작업. 어느 줄에서든 그 아래에 더 넣을 수 있다. */
+function SubItems({ item, data, index, actions, onOpen }: ProjectViewProps & { item: ProjectItem }) {
+  /** 아래에 추가 칸을 연 하위 작업 */
+  const [adding, setAdding] = useState<string>();
+  const kids = index.children(item.id);
+  const doneStatus = data.statuses.find((s) => s.isDone);
+  const openStatus = data.statuses.find((s) => !s.isDone);
+  const addTo = (parentId: string) => (title: string) => actions.addItem({ title, groupId: item.groupId, parentId });
+
+  const rows = (parentId: string, level: number): ReactNode =>
+    index.children(parentId).map((k) => (
+      <Fragment key={k.id}>
+        <div data-sub={k.id} className="group/kid flex h-8 touch:h-10 items-center gap-1 rounded-md hover:bg-accent/60">
+          <Checkbox
+            aria-label={`${k.title} 완료`}
+            className="ml-1.5"
+            checked={index.isDone(k)}
+            onCheckedChange={(on) => actions.patch("item", k.id, { statusId: (on ? doneStatus : openStatus)?.id ?? null })}
+          />
+          <TextCell
+            label="하위 작업 이름"
+            value={k.title}
+            onSave={(title) => actions.patch("item", k.id, { title: title.trim() })}
+            className={cn("flex-1", index.isDone(k) && "text-muted-foreground line-through")}
+          />
+          <Button variant="ghost" size="icon-xs" aria-label={`${k.title || "제목 없음"}에 하위 작업 추가`} title="하위 작업 추가" className="text-muted-foreground opacity-0 group-hover/kid:opacity-100 touch:opacity-100 focus-visible:opacity-100" onClick={() => setAdding(k.id)}>
+            <Plus />
+          </Button>
+          <Button variant="ghost" size="xs" className="mr-1 text-muted-foreground opacity-0 group-hover/kid:opacity-100 touch:opacity-100 focus-visible:opacity-100" onClick={() => onOpen(k.id)}>
+            열기
+          </Button>
+        </div>
+        {(index.children(k.id).length > 0 || adding === k.id) && (
+          // 깊은 단계에서도 이름이 보이도록 다섯 단계부터는 더 들이지 않는다.
+          <div className={cn("border-l-[1.5px]", level < 5 ? "ml-3.5 pl-2" : "ml-0")}>
+            {rows(k.id, level + 1)}
+            {adding === k.id && (
+              <div className="h-8 touch:h-10" onBlur={() => setAdding(undefined)}>
+                <AddItem label={`${k.title || "제목 없음"}의 하위 작업`} autoFocus onAdd={addTo(k.id)} />
+              </div>
+            )}
+          </div>
+        )}
+      </Fragment>
+    ));
+
+  return (
+    <Section title={`하위 작업${kids.length ? ` ${kids.filter(index.isDone).length}/${kids.length}` : ""}`}>
+      {rows(item.id, 0)}
+      <div className="h-8 touch:h-10">
+        <AddItem label="하위 작업 추가" onAdd={addTo(item.id)} />
+      </div>
+    </Section>
   );
 }
 

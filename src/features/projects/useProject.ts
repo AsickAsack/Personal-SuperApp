@@ -7,6 +7,11 @@ const LIST = { group: "groups", status: "statuses", column: "columns", item: "it
 
 export type ProjectActions = ReturnType<typeof useProject>["actions"];
 
+/** 아래로 이어지는 모든 단계의 하위 작업 */
+function below(items: ProjectItem[], id: string): ProjectItem[] {
+  return items.filter((i) => i.parentId === id).flatMap((i) => [i, ...below(items, i.id)]);
+}
+
 /** 프로젝트 하나를 읽고 고친다. 화면을 먼저 바꾸고 저장하며, 저장이 모두 끝나면 다시 읽어 맞춘다. */
 export function useProject(id: string) {
   const { projects: repo } = useRepos();
@@ -82,17 +87,20 @@ export function useProject(id: string) {
         return add("item", { statusId: first?.id ?? null, ...value });
       },
       remove(kind: PartKind, partId: string) {
-        const before = current.current!.items.find((i) => i.id === partId);
+        const { items } = current.current!;
+        const before = items.find((i) => i.id === partId);
+        const subs = kind === "item" ? below(items, partId) : [];
+        const gone = new Set([partId, ...subs.map((i) => i.id)]);
         mutate(
           (d) => ({
             ...d,
-            [LIST[kind]]: (d[LIST[kind]] as { id: string }[]).filter((x) => x.id !== partId && (x as ProjectItem).parentId !== partId),
+            [LIST[kind]]: (d[LIST[kind]] as { id: string }[]).filter((x) => !gone.has(x.id)),
             ...(kind === "group" && { items: d.items.filter((i) => i.groupId !== partId) }),
           }),
           () => repo.removePart(kind, partId),
         );
         if (kind === "item") {
-          toast(`"${before?.title || "제목 없음"}" 작업을 지웠습니다.`, {
+          toast(`"${before?.title || "제목 없음"}" 작업을 ${subs.length ? `하위 작업 ${subs.length}개와 함께 ` : ""}지웠습니다.`, {
             action: { label: "되돌리기", onClick: () => void repo.restoreItem(partId) },
           });
         }
@@ -102,7 +110,7 @@ export function useProject(id: string) {
         if (itemId === beforeId) return;
         const d = current.current!;
         const sortKey = sortKeyBefore([...d.items].filter((i) => i.id !== itemId).sort(bySortKey), beforeId);
-        const children = value.groupId ? d.items.filter((i) => i.parentId === itemId) : [];
+        const children = value.groupId ? below(d.items, itemId) : [];
         mutate(
           (x) =>
             children.reduce(

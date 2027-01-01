@@ -66,6 +66,46 @@ test("메모를 연결하고 끊고 다시 연결한다", async () => {
   expect((await projects.get(id))!.notes).toEqual([]);
 });
 
+test("여러 단계 아래의 작업도 상위 작업과 묶음을 따른다", async () => {
+  const a = await add("집 구하기");
+  const b = await add("대출", { parentId: a });
+  const c = await add("서류", { parentId: b, dueDate: "2020-01-01" });
+  const d = await add("등본", { parentId: c, dueDate: "2020-01-01" });
+  const titles = async () => (await projects.get(id))!.items.map((i) => i.title).sort();
+  expect(await titles()).toEqual(["대출", "등본", "서류", "집 구하기"]);
+
+  // 0.4.0 앱은 묶음을 옮길 때 바로 아래 작업까지만 고친다. 옛 묶음을 지워도 더 아래 작업이 남아야 한다.
+  const [from, to] = (await projects.get(id))!.groups;
+  for (const item of [a, b]) await projects.patch("item", item, { groupId: to.id });
+  await projects.removePart("group", from.id);
+  expect((await projects.get(id))!.items.map((i) => i.groupId)).toEqual([to.id, to.id, to.id, to.id]);
+
+  await db.execute("INSERT INTO notes (id, title, created_at, updated_at) VALUES ('n2', '등기', 1, 1)");
+  await projects.linkNote(id, d, "n2");
+  await projects.removePart("item", b);
+  expect(await titles()).toEqual(["집 구하기"]);
+  expect(await projects.upcoming("2020-01-02")).toEqual([]);
+  expect(await projects.search("등본")).toEqual([]);
+  expect(await projects.linksOf("n2")).toEqual([]);
+  await projects.restoreItem(b);
+  expect(await titles()).toHaveLength(4);
+  expect(await projects.linksOf("n2")).toHaveLength(1);
+
+  // 다른 기기와 엇갈려 서로의 아래로 들어가도 읽기가 끝난다.
+  await projects.patch("item", b, { parentId: d });
+  expect(await titles()).toEqual(["집 구하기"]);
+});
+
+test("작업이 많고 깊어도 금방 읽는다", async () => {
+  const { groups } = (await projects.get(id))!;
+  const rows = Array.from({ length: 5000 }, (_, i) => `('i${i}', '${id}', '${groups[0].id}', ${i % 10 ? `'i${i - 1}'` : "NULL"}, '작업 ${i}', 1, 1)`);
+  await db.execute(`INSERT INTO project_items (id, project_id, group_id, parent_id, title, created_at, updated_at) VALUES ${rows.join(",")}`);
+  const start = performance.now();
+  expect((await projects.get(id))!.items).toHaveLength(5000);
+  expect(await projects.search("작업 4")).toHaveLength(30);
+  expect(performance.now() - start).toBeLessThan(1500);
+});
+
 test("사진은 설명과 기록에 따로 붙고, 지웠다 되돌릴 수 있다", async () => {
   const item = await add("견적");
   await projects.addImages(id, item, ["superapp-file:1", "superapp-file:2"]);
