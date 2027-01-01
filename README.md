@@ -26,6 +26,7 @@ pnpm tauri android build --apk --target aarch64      # 안드로이드
 - `src/app/`: 공통 화면 틀. 기능 화면은 `features.tsx`에 등록한다.
 - `src/features/<기능>/`: 기능별 화면. BlockNote는 `src/features/notes/`에서만 쓴다.
 - `src/components/ui/`: 공통 컴포넌트(shadcn/ui 방식).
+- `src/features/ledger/`: 가계부. 계산은 `calc.ts`, 반복 내역과 카드 대금 자동 기록은 `autopost.ts`, 문자 읽기는 `sms.ts`.
 - `docs/hangul-test.md`: 폰에서 하는 한글 입력 시험.
 
 ### 기능 화면 만들기

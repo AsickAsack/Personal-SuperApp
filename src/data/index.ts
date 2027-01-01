@@ -1,5 +1,6 @@
 import { isTauri } from "./db";
 import { createFilesRepository } from "./files";
+import { createLedgerRepository } from "./ledger";
 import { createNotesRepository } from "./notes";
 
 export async function openRepositories() {
@@ -9,6 +10,7 @@ export async function openRepositories() {
   return {
     notes: createNotesRepository(db),
     files: createFilesRepository(db, files),
+    ledger: createLedgerRepository(db),
   };
 }
 
