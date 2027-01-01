@@ -195,6 +195,76 @@ const checks = {
     await count(4);
     assert.ok(await give(page.locator("[data-item]").first(), "dragover", red), "받지 않는 곳에 놓아도 앱이 그 파일을 열지 않는다");
   },
+  async "사진: 큰 것은 줄여 넣고, 원본은 그대로 둔다"(page) {
+    await newProject(page);
+    await page.locator("[data-item]").first().hover();
+    await button(page, "견적 받기 열기").click();
+    const files = await page.evaluate(async () => {
+      const canvas = Object.assign(document.createElement("canvas"), { width: 4000, height: 3000 });
+      const g = canvas.getContext("2d");
+      const blob = (type, q) => new Promise((done) => canvas.toBlob(done, type, q));
+      const text = async (b) => btoa(Array.from(new Uint8Array(await b.arrayBuffer()), (c) => String.fromCharCode(c)).join(""));
+      for (let i = 0; i < 6000; i++) {
+        g.fillStyle = `hsl(${(i * 47) % 360} 60% 50%)`;
+        g.fillRect((i * 733) % 4000, (i * 397) % 3000, 90, 60);
+      }
+      const jpeg = await text(await blob("image/jpeg", 0.98));
+      // 투명한 바탕에 글자를 가득 쓴 화면 캡처
+      Object.assign(canvas, { width: 1920, height: 1080 });
+      for (let i = 0; i < 90; i++) {
+        g.fillStyle = `hsl(${i * 31} 70% 35%)`;
+        g.fillText(`${i}번째 줄 회의에서 정한 내용 ${Math.sin(i)}`.repeat(6), 20, 12 * i + 20);
+      }
+      return { jpeg, png: await text(await blob("image/png")) };
+    });
+    const png = Buffer.from(files.png, "base64");
+    const input = page.getByLabel("설명에 사진 넣기 파일");
+    const big = { name: "사진.jpg", mimeType: "image/jpeg", buffer: Buffer.from(files.jpeg, "base64") };
+    const shots = page.locator("aside[aria-label='작업 상세'] button[aria-label$='크게 보기'] img");
+    const add = async (file, count) => {
+      await input.setInputFiles([file]);
+      await page.waitForFunction((n) => document.querySelectorAll("aside[aria-label='작업 상세'] button[aria-label$='크게 보기'] img").length === n, count, { timeout: 15000 });
+    };
+    const last = () =>
+      shots.last().evaluate(async (img) => {
+        await img.decode();
+        const blob = await (await fetch(img.src)).blob();
+        const canvas = Object.assign(document.createElement("canvas"), { width: img.naturalWidth, height: img.naturalHeight });
+        const g = canvas.getContext("2d");
+        g.drawImage(img, 0, 0);
+        const { data } = g.getImageData(0, 0, canvas.width, canvas.height);
+        // 흰 바탕에 놓았을 때의 색이 앞에 본 사진과 가장 많이 다른 정도
+        const shown = data.map((v, i) => (i % 4 === 3 ? v : 255 + ((v - 255) * data[i - (i % 4) + 3]) / 255));
+        const change = window.seen?.length === shown.length ? shown.reduce((max, v, i) => Math.max(max, Math.abs(v - window.seen[i])), 0) : -1;
+        window.seen = shown;
+        return { type: blob.type, size: blob.size, width: img.naturalWidth, height: img.naturalHeight, corner: data[3], change };
+      });
+    assert.ok(big.buffer.length > 1e6 && png.length > 3e5, `${big.buffer.length} ${png.length}`);
+
+    await add(big, 1);
+    const photo = await last();
+    assert.deepEqual([photo.type, photo.width, photo.height], ["image/webp", 2560, 1920]);
+    assert.ok(photo.size < big.buffer.length / 2);
+
+    await page.evaluate(() => (HTMLInputElement.prototype.click = () => {})); // 파일 고르는 창은 띄우지 않는다
+    await button(page, "설명에 사진 넣기").click();
+    await page.getByRole("menuitem", { name: "원본 그대로 넣기" }).click();
+    await add(big, 2);
+    assert.deepEqual([(await last()).type, (await last()).size], ["image/jpeg", big.buffer.length]);
+
+    await button(page, "설명에 사진 넣기").click();
+    await page.getByRole("menuitem", { name: "원본 그대로 넣기" }).click();
+    const capture = { name: "캡처.png", mimeType: "image/png", buffer: png };
+    await add(capture, 3);
+    const before = await last();
+    await add(capture, 4);
+    const after = await last();
+    console.log("    사진", big.buffer.length, "→", photo.size, " 캡처", png.length, "→", after.size);
+    assert.equal(after.type, "image/webp");
+    assert.ok(after.size < before.size);
+    assert.deepEqual([after.width, after.height, after.corner], [before.width, before.height, 0], "화면 캡처는 크기와 투명한 바탕이 그대로다");
+    assert.ok(after.change >= 0 && after.change <= 3, `화면 캡처의 색은 눈에 띄게 달라지지 않는다 (${after.change})`);
+  },
   async "프로젝트: 이름을 비우면 원래 이름으로 돌아간다"(page) {
     await newProject(page);
     for (const label of ["묶음 이름", "프로젝트 이름"]) {

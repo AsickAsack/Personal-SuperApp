@@ -61,6 +61,7 @@ pub fn run() {
             files::write_file,
             files::read_file,
             files::list_files,
+            files::remove_file,
             sql::sql_batch
         ])
         .run(tauri::generate_context!())

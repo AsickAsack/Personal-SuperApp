@@ -137,6 +137,8 @@ export function createApi(server: string, token?: string, send: Fetch = defaultF
       ),
     putFile: (id: string, body: Uint8Array) => request("PUT", `files/${id}`, { body, timeout: LONG }),
     getFile: (id: string) => request("GET", `files/${id}`, { timeout: LONG }),
+    /** 서버의 끝이 since와 같을 때만 지운다. 그 사이 다른 기기가 그 파일을 쓰기 시작했을 수 있다. */
+    deleteFile: (id: string, since: string) => request("DELETE", `files/${id}?since=${encodeURIComponent(since)}`),
     devices: () => json<SyncDevice[]>("GET", "devices"),
     removeDevice: (id: string) => request("DELETE", `devices/${id}`),
     setPassword: (body: PasswordLock) => request("PUT", "password", { body }),

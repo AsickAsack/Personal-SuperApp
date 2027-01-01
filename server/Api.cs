@@ -86,6 +86,10 @@ public static class Api
             files.Find(id) is { } path ? Results.File(path, "application/octet-stream") : Results.NotFound());
         api.MapMethods("/files/{id:guid}", ["HEAD"], (Guid id, FileStore files) => files.Find(id) is null ? Results.NotFound() : Results.Ok());
 
+        // 기기가 더 쓰지 않는다고 확인한 파일. 그 뒤로 다른 기기가 올린 것이 있으면 지우지 않고 다시 확인하게 한다.
+        api.MapDelete("/files/{id:guid}", (Guid id, string since, Store store, FileStore files) =>
+            store.IfUnchanged(since, () => files.Delete(id)) ? Results.NoContent() : Results.Conflict());
+
         api.MapGet("/devices", (Store store, HttpContext http) =>
             store.Devices().Select(d => new { d.Id, d.Name, d.CreatedAt, d.LastSeenAt, current = d.Id == (string)http.Items["device"]! }));
         api.MapDelete("/devices/{id}", (string id, Store store) => store.RemoveDevice(id));

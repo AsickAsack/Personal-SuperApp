@@ -147,6 +147,14 @@ const checks = {
     await image.waitFor();
     assert.equal(await image.evaluate((e) => e.naturalWidth), 1);
   },
+  async "이미지: 원본 그대로 넣는다"(page) {
+    await create(page, "원본");
+    await page.keyboard.press("Enter");
+    const choosing = page.waitForEvent("filechooser");
+    await slash(page, "원본 이미지");
+    await (await choosing).setFiles({ name: "점.png", mimeType: "image/png", buffer: PNG });
+    await page.locator(".bn-editor img[src^='blob:']").waitFor();
+  },
   async "이전 버전: 보고 되돌린다"(page) {
     await create(page, "버전");
     await page.keyboard.press("Enter");

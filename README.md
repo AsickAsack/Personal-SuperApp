@@ -201,7 +201,9 @@ pnpm tauri android build --apk --target aarch64      # 안드로이드
 - 다른 화면에 메모를 넣을 때는 `<NotePane noteId>`(편집기 전체), 메모를 고를 때는 `<NotePicker open onOpenChange title onPick onCreate exclude>`를 쓴다.
 - 메모의 그룹과 폴더도 `notes`의 한 행이다(`kind`). 무엇을 어디에 담는지는 `canContain`, 기본 표지는 `src/features/notes/covers.ts`에서 정한다.
 - 잠긴 그룹 안의 메모는 `src/data/notes.ts`가 모든 조회에서 뺀다. 메모를 읽는 새 조회를 만들 때도 여기를 거치고, 다른 표에서 `notes`를 바로 읽어 제목을 보여 주지 않는다. 잠금은 화면에서 가리는 것이며 저장 내용을 암호화하지 않는다.
-- 첨부 파일은 `files.add`가 돌려준 주소만 저장하고 `useFileUrl(주소)`로 그린다. 크게 보기는 `<ImageViewer>`. 작업의 사진은 사진마다 `project_images`의 한 행이다.
+- 첨부 파일은 `files.add`가 돌려준 주소만 저장하고 `useFileUrl(주소)`로 그린다. 이미지는 넣을 때 `shrinkImage`가 줄인다(`original`이면 그대로).
+- 어디에서도 쓰지 않는 파일은 30일 뒤 `fileCleanup.ts`가 지운다. 동기화하는 모든 표의 모든 열에서 주소를 찾으므로 새 표도 저절로 지켜진다. 주소를 줄여 적거나 나눠 적지 않는다. DB가 아닌 곳에 주소를 두면 `keep`으로 넣고, 그만 쓸 때 `release`를 부른다. 상위만 지우는 표를 만들면 `GONE`에 적는다.
+- 크게 보기는 `<ImageViewer>`. 작업의 사진은 사진마다 `project_images`의 한 행이다.
 - 전체 검색(⌘/Ctrl+K)에 넣으려면 `features.tsx`의 `search`에 `SearchProvider`를 단다.
 - 색은 `src/index.css`의 토큰만 쓴다. 그래야 캐릭터 테마가 저절로 적용된다. 분류 색은 `src/lib/tagColors.ts`, 증감은 `text-positive`와 `text-negative`.
 - 날짜는 `src/lib/dates.ts`의 'YYYY-MM-DD' 문자열로 다룬다. 달력과 색 고르기는 `src/components/`의 `MonthGrid`, `DatePicker`(하루 전후 단추가 필요하면 `DateStepper`), `ColorPicker`를 쓴다.

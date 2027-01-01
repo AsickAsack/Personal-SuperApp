@@ -114,6 +114,18 @@ public sealed class Store
         return cursor;
     }
 
+    /// <summary>since가 맨 끝일 때만 한다. 하는 동안에는 다른 기기의 변경을 받지 않는다.</summary>
+    public bool IfUnchanged(string since, Action action)
+    {
+        lock (writing)
+        {
+            using var db = Open();
+            if (Head(db) != since) return false;
+            action();
+            return true;
+        }
+    }
+
     /// <summary>다음 변경이 올 때 끝난다. 읽기 전에 받아 두어야 그 사이의 변경을 놓치지 않는다.</summary>
     public Task NextChange() => Volatile.Read(ref changed).Task;
 

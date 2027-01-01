@@ -1,5 +1,6 @@
 import { uuidFrom } from "@/lib/uuid";
 import type { SqlDb, Statement } from "../db";
+import type { CleanupServer } from "../fileCleanup";
 import type { ByteStore } from "../files";
 import { createApi, serverUrl, ServerError, Unreachable, type Api, type ChangePage, type ServerInfo } from "./api";
 import type { Clock } from "./clock";
@@ -143,6 +144,8 @@ export function createSync({ db, files, clock, connectTo = createApi }: Options)
     for (let attempt = 0; ; attempt++) {
       const state = (await readState())!;
       const { statements, changes } = await plan(received.filter((r) => r.table in schema));
+      // 이 버전이 모르는 표가 있다는 것만 적어 둔다. 내용은 앱이 새 버전이 되면 다시 받는다.
+      for (const table of new Set(received.map((r) => r.table).filter((t) => !(t in schema)))) statements.push(["INSERT INTO sync_extra (tbl, row_id, data) VALUES ($1, '', '{}') ON CONFLICT DO NOTHING", [table]]);
       try {
         await db.batch([begin(state.changes), ...statements, ["UPDATE sync_state SET applying = 0, cursor = $1, clock = $2", [page.cursor, clock.last()]]]);
       } catch (error) {
@@ -256,6 +259,8 @@ export function createSync({ db, files, clock, connectTo = createApi }: Options)
     }
     if (records.length) {
       const next = await api.push(cursor, records);
+      // 위에서 확인한 뒤 올리기 전에 다른 기기가 서버의 파일을 지웠을 수 있다. 올린 뒤로는 지우지 못한다(deleteFile의 since).
+      for (const { tbl, row_id, row } of sent) if (tbl === "files" && !(JSON.parse(row) as Row).deleted) await uploadFile(row_id);
       // 올리는 동안 또 고친 행은 남겨 두고, 방금 올린 것을 새 기준으로 삼는다.
       await db.batch([
         ...sent.flatMap(({ tbl, row_id, version, row }) => [
@@ -423,6 +428,16 @@ export function createSync({ db, files, clock, connectTo = createApi }: Options)
         wake();
         await sleep(100);
       }
+    },
+
+    /** 안 쓰는 파일을 정리해도 되는 때인지. 서버에 연결했는데 아직 맞지 않았으면 undefined */
+    async cleanup(): Promise<{ server?: CleanupServer } | undefined> {
+      if (status.phase === "local") return {};
+      if (status.phase !== "synced") return undefined;
+      const { api } = active();
+      const { cursor } = (await readState())!;
+      const allSeenAt = Math.min(...(await api.devices()).map((d) => d.lastSeenAt));
+      return { server: { allSeenAt, deleteFile: async (id) => void (await api.deleteFile(id, cursor)) } };
     },
 
     /** 주소를 확인한다. ready가 false면 처음 설정하는 서버다. */

@@ -24,13 +24,16 @@ export function ThemeDialog({ open, onOpenChange }: { open: boolean; onOpenChang
   const store = async (file: File, use: (image: string) => void) => {
     if (!file.type.startsWith("image/")) return void toast.error("이미지 파일만 넣을 수 있습니다.");
     try {
-      use(await repos.files.add(file));
+      use(await repos.files.add(file, { keep: true }));
     } catch (e) {
       toast.error("이미지를 넣지 못했습니다.", { description: (e as Error).message });
     }
   };
   const add = (file: File) =>
     store(file, (image) => addCharacter({ id: crypto.randomUUID(), name: file.name.normalize("NFC").replace(/\.[^.]+$/, ""), image, hue: DEFAULT_HUE, motif: "dot" }));
+
+  /** 테마 목록은 이 기기에만 있어 이 이미지를 쓰는 곳은 여기뿐이다. */
+  const release = (image: string) => void repos.files.release(image);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -61,14 +64,14 @@ export function ThemeDialog({ open, onOpenChange }: { open: boolean; onOpenChang
           <div className="space-y-3 rounded-lg border p-3 text-sm">
             <div className="flex items-center gap-2">
               <Input aria-label="테마 이름" value={character.name} maxLength={30} onChange={(e) => updateCharacter({ ...character, name: e.target.value })} />
-              <ImageInput label="이미지 바꾸기" onPick={(file) => store(file, (image) => updateCharacter({ ...character, image }))}>
+              <ImageInput label="이미지 바꾸기" onPick={(file) => store(file, (image) => (updateCharacter({ ...character, image }), release(character.image)))}>
                 {(pick) => (
                   <Button variant="outline" size="sm" onClick={pick}>
                     이미지 바꾸기
                   </Button>
                 )}
               </ImageInput>
-              <Button variant="ghost" size="sm" className="text-destructive" onClick={() => removeCharacter(character.id)}>
+              <Button variant="ghost" size="sm" className="text-destructive" onClick={() => (removeCharacter(character.id), release(character.image))}>
                 <Trash2 /> 지우기
               </Button>
             </div>

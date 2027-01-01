@@ -23,7 +23,7 @@ import {
   type SideMenuProps,
 } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/shadcn";
-import { FilePlus2, FileText, Lightbulb, Plus } from "lucide-react";
+import { FileImage, FilePlus2, FileText, Lightbulb, Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { toast } from "sonner";
 import { useApp } from "@/app/context";
@@ -60,6 +60,12 @@ export function useNotesEditor(note: Note): NotesEditor {
       }
     },
   });
+}
+
+function pickImage(onPick: (file: File) => void) {
+  const input = Object.assign(document.createElement("input"), { type: "file", accept: "image/*" });
+  input.onchange = () => input.files?.[0] && onPick(input.files[0]);
+  input.click();
 }
 
 export function parseBlocks(content: string): NotesPartialBlock[] | undefined {
@@ -104,6 +110,18 @@ export function Editor({ editor, noteId, onChange, flush }: { editor: NotesEdito
           onItemClick: () => void insertOrUpdateBlockForSlashMenu(editor, { type: "callout" }),
         },
       );
+      const image = items.findIndex((i) => i.key === "image");
+      items.splice(image + 1, 0, {
+        title: "원본 이미지", subtext: "용량을 줄이지 않고 그대로 넣기", aliases: ["original", "원본", "image", "사진"], group: items[image]?.group,
+        icon: <FileImage size={18} />,
+        onItemClick: () =>
+          pickImage((file) =>
+            repos.files.add(file, { original: true }).then(
+              (url) => void insertOrUpdateBlockForSlashMenu(editor, { type: "image", props: { url, name: file.name } }),
+              (error: Error) => toast.error(error.message),
+            ),
+          ),
+      });
       return items.filter((item) => matches(item, query));
     },
     [editor, noteId, repos, flush],

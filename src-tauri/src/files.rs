@@ -54,6 +54,15 @@ pub async fn read_file(app: AppHandle, id: String) -> Result<Response, String> {
     }
 }
 
+/// 이미 없는 파일이면 아무 일도 하지 않는다.
+#[tauri::command]
+pub async fn remove_file(app: AppHandle, id: String) -> Result<(), String> {
+    match fs::remove_file(path_for(&app, &id)?) {
+        Err(e) if e.kind() != ErrorKind::NotFound => Err(e.to_string()),
+        _ => Ok(()),
+    }
+}
+
 #[tauri::command]
 pub async fn list_files(app: AppHandle) -> Result<Vec<String>, String> {
     let entries = match fs::read_dir(folder(&app)?) {

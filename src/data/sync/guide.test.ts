@@ -10,6 +10,10 @@ import settings from "../../../server/Settings.cs?raw";
 import button from "../../app/sync/SyncButton.tsx?raw";
 import dialog from "../../app/sync/SyncDialog.tsx?raw";
 import apiApp from "./api.ts?raw";
+import notesEditor from "../../features/notes/Editor.tsx?raw";
+import projectImages from "../../features/projects/images.tsx?raw";
+import project from "../../../server/SyncServer.csproj?raw";
+import { KEEP_UNUSED } from "../fileCleanup";
 
 const all = (text: string, pattern: RegExp) => [...new Set([...text.matchAll(pattern)].map((m) => m[1]))];
 
@@ -35,6 +39,17 @@ test("가이드에서 말하는 화면 글자가 앱에 있다", () => {
     expect(guide).toContain(text);
     expect(screen).toContain(text);
   }
+});
+
+test("사진 안내가 앱과 같다", () => {
+  expect(guide).toContain("원본 이미지");
+  expect(notesEditor).toContain("원본 이미지");
+  expect(guide).toContain("원본 그대로 넣기");
+  expect(projectImages).toContain("원본 그대로 넣기");
+  for (const text of [guide, aws]) expect(text).toContain(`${KEEP_UNUSED / 86_400_000}일쯤 뒤에`);
+  // 파일 지우기가 들어간 서버 버전. 그 뒤로 버전이 올라도 안내는 그대로다.
+  expect(guide).toContain("서버 1.2.0부터");
+  expect(/<Version>(\d+\.\d+)/.exec(project)![1] >= "1.2").toBe(true);
 });
 
 test("AWS 안내에서 말하는 화면 글자가 앱에 있다", () => {
