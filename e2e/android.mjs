@@ -178,9 +178,10 @@ const steps = {
     await see("맛집 기록하기");
     await see("꺼진식당");
     shot("8-공유받은 맛집");
-    await tap("취소");
+    await tap("닫기"); // "취소"는 길어진 창의 아래에 있어 화면 밖이다.
     share("켜진식당본점");
     await see("켜진식당본점");
+    shell("input swipe 500 1400 500 500 400"); // 주소는 더 내려야 보인다.
     await see("서울 마포구 어느길 1");
   },
 };

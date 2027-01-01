@@ -237,10 +237,12 @@ const checks = {
 };
 // 앱과 같은 보안 정책에서도 지도가 그려지는지. 개발 서버는 정책에 걸리는 코드를 끼우므로 빌드한 화면(pnpm preview)에서만 본다.
 if (!(await (await fetch("http://localhost:1420/")).text()).includes("/@vite/client")) {
+  // 브라우저에서 쓰는 SQLite(wasm)는 앱에는 없으므로 그것만 더 허용한다.
+  const policy = `${csp}; script-src 'self' 'wasm-unsafe-eval'`;
   checks["PC: 앱의 보안 정책에서도 지도가 그려진다"] = async (page) => {
     await page.route("http://localhost:1420/**", async (route) => {
       const response = await route.fetch();
-      await route.fulfill({ response, headers: { ...response.headers(), "content-security-policy": csp } });
+      await route.fulfill({ response, headers: { ...response.headers(), "content-security-policy": policy } });
     });
     await go(page, "/map");
     await add(page, { name: "어느빵집" });
