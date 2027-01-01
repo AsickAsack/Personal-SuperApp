@@ -11,11 +11,16 @@ export async function openTauriDb(): Promise<{ db: SqlDb; files: ByteStore }> {
       async execute(sql, params = []) {
         await db.execute(sql, params);
       },
+      batch: (statements) => invoke("sql_batch", { statements: statements.map(([sql, params = []]) => [sql, params]) }),
       select: <T>(sql: string, params: unknown[] = []) => db.select<T[]>(sql, params),
     },
     files: {
       write: (id, bytes) => invoke("write_file", bytes, { headers: { "file-id": id } }),
-      read: async (id) => new Uint8Array(await invoke<ArrayBuffer>("read_file", { id })),
+      async read(id) {
+        const bytes = new Uint8Array(await invoke<ArrayBuffer>("read_file", { id }));
+        return bytes.length ? bytes : undefined;
+      },
+      list: () => invoke("list_files"),
     },
   };
 }

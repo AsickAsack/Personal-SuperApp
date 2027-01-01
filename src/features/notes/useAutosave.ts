@@ -8,6 +8,7 @@ export function useAutosave(save: () => Promise<void>, delay = 400) {
   const [state, setState] = useState<SaveState>("saved");
   const timer = useRef<number>(undefined);
   const dirty = useRef(false);
+  const saving = useRef(0);
   const queue = useRef(Promise.resolve());
   const latest = useRef(save);
   useEffect(() => {
@@ -19,6 +20,7 @@ export function useAutosave(save: () => Promise<void>, delay = 400) {
     window.clearTimeout(timer.current);
     if (!dirty.current) return queue.current;
     dirty.current = false;
+    saving.current++;
     // save()는 호출 즉시 현재 내용을 읽어야 한다. 쓰기 순서는 queue가 지킨다.
     queue.current = queue.current.then(latest.current).then(
       () => setState(dirty.current ? "pending" : "saved"),
@@ -27,7 +29,7 @@ export function useAutosave(save: () => Promise<void>, delay = 400) {
         dirty.current = true;
         setState("error");
       },
-    );
+    ).finally(() => saving.current--);
     return queue.current;
   }, []);
 
@@ -54,5 +56,8 @@ export function useAutosave(save: () => Promise<void>, delay = 400) {
     };
   }, [flush]);
 
-  return { state, touch, flush };
+  /** 아직 저장소에 적히지 않은 변경이 있는지 */
+  const isPending = useCallback(() => dirty.current || saving.current > 0, []);
+
+  return { state, touch, flush, isPending };
 }

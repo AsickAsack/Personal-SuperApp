@@ -1,0 +1,75 @@
+# 동기화 서버. 쓰는 법은 docs/self-hosting.md
+#   docker compose up -d                                   서버만 (이 컴퓨터나 Tailscale에서 접속)
+#   docker compose --profile https up -d                   내 도메인과 HTTPS까지 (.env의 DOMAIN)
+#   docker compose --profile https --profile backup up -d  날마다 서버 밖으로 백업까지
+name: sync-server
+services:
+  server:
+    build: .
+    image: sync-server
+    restart: unless-stopped
+    ports:
+      - "${BIND:-127.0.0.1}:${PORT:-8080}:8080"
+    environment:
+      MAX_FILE_MB: ${MAX_FILE_MB:-64}
+    volumes:
+      - data:/data
+
+  caddy:
+    profiles: [https]
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [server]
+    command: caddy reverse-proxy --from ${DOMAIN:-localhost} --to server:8080
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy:/data
+
+  backup:
+    profiles: [backup]
+    image: rclone/rclone:1
+    restart: unless-stopped
+    depends_on: [server]
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - data:/data:ro
+    entrypoint: ["/bin/sh", "-c"]
+    # 파일은 바뀌지 않으므로 더하기만 하고, DB 사본은 30일이 지나면 지운다. 실패하면 10분 뒤에 다시 한다.
+    command:
+      - |
+        : "$${BACKUP_TO:?.env에 BACKUP_TO를 적으세요}"
+        while true; do
+          if rclone copy /data/files "$$BACKUP_TO/files" --exclude '*.part' \
+            && rclone copy /data/backup "$$BACKUP_TO/backup" --include 'sync-*.db' \
+            && rclone delete "$$BACKUP_TO/backup" --min-age 30d; then
+            echo "$$(date) 백업을 마쳤습니다"; sleep 21600
+          else
+            echo "$$(date) 백업하지 못했습니다. 10분 뒤에 다시 합니다"; sleep 600
+          fi
+        done
+
+  # 서버 밖의 백업을 이 서버로 받아 온다. docker compose run --rm fetch-backup
+  fetch-backup:
+    profiles: [restore]
+    image: rclone/rclone:1
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - data:/data
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        : "$${BACKUP_TO:?.env에 BACKUP_TO를 적으세요}"
+        rclone copy "$$BACKUP_TO/files" /data/files && rclone copy "$$BACKUP_TO/backup" /data/backup || exit 1
+        chown -R 1654:1654 /data # 서버 이미지의 app 계정
+        ls /data/backup
+
+volumes:
+  data:
+  caddy:

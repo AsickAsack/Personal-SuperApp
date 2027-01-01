@@ -26,3 +26,31 @@ jobs:
         env:
           CHROME: /usr/bin/google-chrome
           JOBS: 1
+
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: 여러 기기 동기화 시험
+        run: pnpm test:sync
+      - name: 연결 화면 시험
+        run: |
+          pnpm vite build
+          pnpm preview --port 1420 --strictPort > preview.log 2>&1 &
+          timeout 120 sh -c 'until curl -sf http://localhost:1420 > /dev/null; do sleep 1; done'
+          node e2e/sync.mjs
+        env:
+          CHROME: /usr/bin/google-chrome
+          JOBS: 1
+      - name: 가이드대로 Docker로 켜기
+        working-directory: server
+        run: |
+          docker compose up -d --build
+          timeout 60 sh -c 'until docker compose ps server | grep -q "(healthy)"; do sleep 1; done'
+          docker compose logs server | grep "처음 설정 코드"

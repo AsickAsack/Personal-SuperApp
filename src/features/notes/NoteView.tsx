@@ -29,7 +29,7 @@ const SAVE_LABEL: Record<SaveState, string> = { saved: "저장됨", pending: "�
 const SNAPSHOT_EVERY = 10 * 60 * 1000;
 
 export function NoteView({ note, autoFocus, embedded, onReload }: { note: Note; autoFocus: boolean; /** 다른 화면 안에 넣었을 때. 사이드바 단추를 뺀다. */ embedded: boolean; onReload: () => Promise<void> }) {
-  const { notes } = useRepos();
+  const { notes, sync } = useRepos();
   const tree = useTreeContext();
   const { actionsFor } = useNoteActions();
   const info: NoteSummary = tree?.byId.get(note.id) ?? note;
@@ -43,8 +43,10 @@ export function NoteView({ note, autoFocus, embedded, onReload }: { note: Note; 
   const [stats, setStats] = useState("");
   const editor = useNotesEditor(note);
 
+  /** 저장소와 같다고 아는 내용 */
+  const shown = useRef({ title: note.title, content: note.content });
   const lastSnapshot = useRef(0);
-  const { state, touch, flush } = useAutosave(async () => {
+  const { state, touch, flush, isPending } = useAutosave(async () => {
     // 첫 await 전에 지금 내용을 읽어 둔다.
     const [nextTitle, content] = [titleRef.current, JSON.stringify(editor.document)];
     if (Date.now() - lastSnapshot.current > SNAPSHOT_EVERY) {
@@ -52,6 +54,7 @@ export function NoteView({ note, autoFocus, embedded, onReload }: { note: Note; 
       lastSnapshot.current = Date.now();
     }
     await notes.save(note.id, nextTitle, content);
+    shown.current = { title: nextTitle, content };
   });
 
   useEffect(() => {
@@ -59,6 +62,21 @@ export function NoteView({ note, autoFocus, embedded, onReload }: { note: Note; 
     // 처음 열 때 한 번만
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // 열어 둔 메모를 다른 기기에서 고쳤을 때. 여기서 쓰던 중이면 쓰던 것을 지키고, 받은 내용은 이전 버전으로 남긴다.
+  useEffect(
+    () => sync.onRemoteChange(async (changes) => {
+      if (!changes.get("notes")?.has(note.id)) return;
+      if (isPending()) {
+        await notes.snapshot(note.id, "conflict");
+        return;
+      }
+      const latest = await notes.get(note.id);
+      // 아이콘이나 위치만 바뀌었으면 편집기를 다시 열지 않는다.
+      if (latest && !isPending() && (latest.title !== shown.current.title || latest.content !== shown.current.content)) await onReload();
+    }),
+    [sync, notes, note.id, isPending, onReload],
+  );
 
   const restore = useCallback(
     async (version: { title: string; content: string }) => {

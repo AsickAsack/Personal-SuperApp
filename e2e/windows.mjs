@@ -308,6 +308,15 @@ const steps = {
     server.closeAllConnections();
     server.close();
   },
+  async "동기화: 앱이 인터넷의 https 서버에 닿는다"() {
+    await button("이 기기에만 저장").click();
+    // 동기화 서버가 아니라는 답이 나오면 인증서 확인과 통신까지 된 것이다.
+    await page.getByLabel("서버 주소").fill("https://api.github.com");
+    await button("다음").click();
+    await page.getByRole("alert").getByText("동기화 서버가 없습니다").waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+  },
   async "창을 닫는다"() {
     await close();
   },
