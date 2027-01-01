@@ -88,38 +88,6 @@ export function PlaceMap({ pins, selected, onSelect, onPick, label, className }:
       return;
     }
     created.touchZoomRotate.disableRotation();
-    // 진단용(main에는 올리지 않는다)
-    {
-      const note: Record<string, unknown> = { origin: globalThis.origin, loc: location.href.slice(0, 40), worker: new URL(workerUrl, location.href).href, frames: 0, renders: 0, data: 0, errors: [] as string[] };
-      const gl = created.getCanvas().getContext("webgl2") as WebGL2RenderingContext | null;
-      const info = gl?.getExtension("WEBGL_debug_renderer_info");
-      note.gl = gl ? [gl.getParameter(gl.VERSION), info && gl.getParameter(info.UNMASKED_RENDERER_WEBGL)] : "없음";
-      const tick = () => { (note.frames as number)++; requestAnimationFrame(tick); };
-      tick();
-      for (const name of ["style.load", "load", "idle", "webglcontextlost"] as const) created.on(name as "load", () => (note[name] = Math.round(performance.now())));
-      created.on("error", (e) => void (note.errors as string[]).push(e.error?.message ?? "?"));
-      created.on("sourcedata", () => void (note.data as number)++);
-      addEventListener("securitypolicyviolation", (e) => void (note.errors as string[]).push(`CSP ${e.violatedDirective} ${e.blockedURI}`));
-      created.on("render", () => {
-        (note.renders as number)++;
-        if (!gl) return;
-        const px = new Uint8Array(4);
-        gl.readPixels(gl.drawingBufferWidth >> 1, gl.drawingBufferHeight >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-        note.pixel = [...px].join(",");
-        note.size = [gl.drawingBufferWidth, gl.drawingBufferHeight, gl.getError()].join(",");
-      });
-      const red = document.createElement("canvas");
-      red.width = red.height = 60;
-      red.style.cssText = "position:absolute;left:8px;top:8px;z-index:5;width:60px;height:60px";
-      const g = red.getContext("webgl2");
-      g?.clearColor(1, 0, 0, 1);
-      g?.clear(g.COLOR_BUFFER_BIT);
-      box.current!.parentElement!.append(red);
-      const out = document.createElement("p");
-      out.style.cssText = "position:absolute;left:80px;top:4px;z-index:5;font-size:9px;width:300px;word-break:break-all";
-      box.current!.parentElement!.append(out);
-      setInterval(() => (out.textContent = `진단 ${JSON.stringify({ ...note, loaded: created.loaded(), style: created.isStyleLoaded(), tiles: created.areTilesLoaded() })}`), 1000);
-    }
     created.addControl(new NavigationControl({ showCompass: false }), "top-right");
     created.on("click", (e) => pressed({ lat: e.lngLat.lat, lng: e.lngLat.lng }));
     created.on("moveend", () => localStorage.setItem(LAST_VIEW, JSON.stringify({ center: created.getCenter().toArray(), zoom: created.getZoom() })));
