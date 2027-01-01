@@ -47,10 +47,40 @@ jobs:
             src-tauri/target/release/bundle/dmg/*.dmg
           if-no-files-found: error
 
+  # 앱 안 업데이트를 시험할 옛 버전. 한 번 쓰고 버리는 키와 이 기계 안의 주소를 믿는 것 말고는 진짜 앱과 같다.
+  # 이름은 처음 이름(SuperApp)이라, 이름을 바꾼 뒤에도 그 이름으로 쓰던 기기의 업데이트를 시험한다.
+  windows-old:
+    if: inputs.platform != 'android' && inputs.platform != 'macos' && !inputs.test_run
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: rustup toolchain install stable --profile minimal
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: pnpm install --frozen-lockfile
+      - shell: bash
+        run: |
+          mkdir old
+          pnpm tauri signer generate --ci -p test -w old/test.key > /dev/null
+          jq -n --arg key "$(cat old/test.key.pub)" '{productName: "SuperApp", version: "0.0.1", plugins: {updater: {pubkey: $key, endpoints: ["http://127.0.0.1:8787/latest.json"], dangerousInsecureTransportProtocol: true}}}' > old/config.json
+          pnpm tauri build --bundles nsis --config old/config.json
+          cp src-tauri/target/release/bundle/nsis/*_0.0.1_*-setup.exe old/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-old
+          path: old
+          if-no-files-found: error
+
   # 만든 설치 파일로 설치해서 실제 앱을 켜 본다.
   windows-test:
-    needs: desktop
-    if: always() && (inputs.test_run || (needs.desktop.result == 'success' && inputs.platform != 'macos'))
+    needs: [desktop, windows-old]
+    if: always() && (inputs.test_run || (needs.desktop.result == 'success' && needs.windows-old.result == 'success'))
     runs-on: windows-latest
     permissions:
       contents: write # 초안 릴리스에 있는 이전 버전 설치 파일을 받으려면 쓰기 권한이 필요하다
@@ -69,6 +99,12 @@ jobs:
           path: installer
           run-id: ${{ inputs.test_run || github.run_id }}
           github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-old
+          path: old
+          run-id: ${{ inputs.test_run || github.run_id }}
+          github-token: ${{ github.token }}
       - name: 이전 버전 설치 파일 받기
         shell: bash
         env:
@@ -80,7 +116,7 @@ jobs:
           echo "현재 $current, 이전 ${tag:-없음}"
           if [ -n "$tag" ]; then gh release download "$tag" --pattern '*-setup.exe' --dir previous; fi
       - name: 설치해서 시험
-        timeout-minutes: 12
+        timeout-minutes: 15
         run: |
           # 이 기계는 관리자 권한으로 돌아서 WebView2가 환경 변수를 무시한다. 기계 전체 정책으로 디버깅 포트를 연다.
           # https://learn.microsoft.com/microsoft-edge/webview2/concepts/security
@@ -88,24 +124,37 @@ jobs:
           New-Item -Path $policy -Force | Out-Null
           New-ItemProperty -Path $policy -Name superapp.exe -Value "--remote-debugging-port=9222" -PropertyType String -Force | Out-Null
           New-Item -ItemType Directory -Force shots | Out-Null
-          $app = "$env:LOCALAPPDATA\SuperApp\superapp.exe"
           $new = (Get-ChildItem installer -Recurse -Filter *.exe).FullName
-          $old = (Get-ChildItem previous -Filter *.exe | Select-Object -First 1).FullName
-          # 이전 버전을 쓰던 기기처럼 데이터를 적어 둔 뒤 새 버전을 덮어 설치한다.
-          if ($old) {
-            Start-Process $old -ArgumentList "/S" -Wait
-            node e2e/windows.mjs $app shots seed
+          $previous = (Get-ChildItem previous -Filter *.exe | Select-Object -First 1).FullName
+          function Install($file) { Start-Process $file -ArgumentList "/S" -Wait }
+          function Test($mode) {
+            node e2e/windows.mjs shots $mode | Out-Host
             if ($LASTEXITCODE) { exit 1 }
-            Start-Process $new -ArgumentList "/S" -Wait
-            node e2e/windows.mjs $app shots upgraded
-            if ($LASTEXITCODE) { exit 1 }
-            Start-Sleep 3
+          }
+          # 다음 시험을 새 기기처럼 시작한다. 데이터를 지우는 것은 이 시험 기계에서만 한다.
+          function Reset {
+            Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*" | Where-Object MainBinaryName -eq "superapp.exe" |
+              ForEach-Object { Start-Process $_.UninstallString.Trim('"') -ArgumentList "/S" -Wait }
+            Start-Sleep 4
             Remove-Item -Recurse -Force "$env:APPDATA\com.junwoo314.superapp", "$env:LOCALAPPDATA\com.junwoo314.superapp" -ErrorAction SilentlyContinue
             if (Test-Path "$env:APPDATA\com.junwoo314.superapp\superapp.db") { throw "이전 데이터를 지우지 못했다" }
-          } else {
-            Start-Process $new -ArgumentList "/S" -Wait
           }
-          node e2e/windows.mjs $app shots fresh
+
+          # 지난 릴리스를 쓰던 기기처럼 데이터를 적어 둔 뒤 새 버전을 덮어 설치한다.
+          if ($previous) { Install $previous; Test seed; Install $new; Test upgraded; Reset }
+          # 옛 버전이 앱 안에서 새 설치 파일을 받아 스스로 바뀐다.
+          $version = (Get-Content package.json | ConvertFrom-Json).version
+          New-Item -ItemType Directory -Force update | Out-Null
+          Copy-Item $new update/setup.exe
+          pnpm tauri signer sign -f old/test.key -p test --app-version $version update/setup.exe | Out-Null
+          @{ version = $version; notes = "시험용 안내"; platforms = @{ "windows-x86_64" = @{ url = "http://127.0.0.1:8787/setup.exe"; signature = (Get-Content -Raw update/setup.exe.sig).Trim() } } } |
+            ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8NoBOM update/latest.json
+          Install (Get-ChildItem old -Filter *-setup.exe).FullName
+          Test update
+          Reset
+          # 빈 저장소에서 모든 기능
+          Install $new
+          Test fresh
       - if: always()
         uses: actions/upload-artifact@v7
         with:
@@ -138,7 +187,12 @@ jobs:
         run: |
           tag="v$(jq -r .version package.json)"
           (cd shots && zip -q -r ../windows-test-shots.zip .)
-          gh release view "$tag" > /dev/null 2>&1 || gh release create "$tag" --draft --target "$GITHUB_SHA" --title "SuperApp $tag" --notes "윈도우 설치 파일"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            if [ "$(gh release view "$tag" --json isDraft --jq .isDraft)" != true ]; then echo "::error::$tag은 이미 공개했다. 버전을 올려야 한다"; exit 1; fi
+            gh release edit "$tag" --target "$GITHUB_SHA"
+          else
+            gh release create "$tag" --draft --target "$GITHUB_SHA" --title "$tag" --notes "윈도우 설치 파일"
+          fi
           gh release upload "$tag" installer/nsis/*.exe windows-test-shots.zip --clobber
 
   android:
