@@ -22,11 +22,22 @@ export const NO_FILTER: Filter = { query: "", statuses: [], priorities: [], hide
 export const SORTS = { manual: "직접 정한 순서", due: "마감 빠른 순", priority: "우선순위 높은 순", title: "이름순", updated: "최근 수정순" } as const;
 export const isFiltering = (f: Filter) => !!f.query.trim() || f.statuses.length > 0 || f.priorities.length > 0 || f.hideDone;
 
+export interface TreeItem {
+  item: ProjectItem;
+  /** 최상위 작업이 0 */
+  depth: number;
+}
 export interface ProjectIndex {
   statusOf: (item: ProjectItem) => ProjectStatus | undefined;
   isDone: (item: ProjectItem) => boolean;
-  /** 거르지 않은 하위 작업 */
+  /** 거르지 않은 바로 아래 하위 작업 */
   children: (parentId: string) => ProjectItem[];
+  /** 맨 위 작업부터 바로 위 작업까지 */
+  ancestors: (item: ProjectItem) => ProjectItem[];
+  /** 아래로 이어지는 모든 단계의 하위 작업을 보이는 순서대로. open이 거짓인 작업의 아래는 건너뛴다. */
+  descendants: (parentId: string, open?: (item: ProjectItem) => boolean) => TreeItem[];
+  /** 찾는 말이 이 작업의 아래 어딘가에 있는지. 찾는 말이 없으면 거짓 */
+  hitBelow: (item: ProjectItem) => boolean;
   /** 거르고 정렬한 최상위 작업 */
   roots: ProjectItem[];
   noteCount: (itemId: string) => number;
@@ -40,9 +51,22 @@ export function indexProject(data: ProjectData, filter: Filter): ProjectIndex {
   const statusOf = (i: ProjectItem) => (i.statusId ? statuses.get(i.statusId) : undefined);
   const isDone = (i: ProjectItem) => !!statusOf(i)?.isDone;
   const children = (id: string) => byParent.get(id) ?? [];
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const ancestors = (item: ProjectItem) => {
+    const path: ProjectItem[] = [];
+    for (let p = byId.get(item.parentId ?? ""); p && !path.includes(p); p = byId.get(p.parentId ?? "")) path.unshift(p);
+    return path;
+  };
+  const descendants = (id: string, open: (item: ProjectItem) => boolean = () => true) => {
+    const walk = (parent: string, depth: number): TreeItem[] =>
+      children(parent).flatMap((item) => [{ item, depth }, ...(open(item) ? walk(item.id, depth + 1) : [])]);
+    const top = byId.get(id);
+    return walk(id, top ? ancestors(top).length + 1 : 1);
+  };
   const query = filter.query.trim().normalize("NFC").toLowerCase();
   const contains = (i: ProjectItem): boolean =>
     i.title.toLowerCase().includes(query) || i.description.toLowerCase().includes(query) || children(i.id).some(contains);
+  const hitBelow = (i: ProjectItem) => !!query && children(i.id).some(contains);
 
   const roots = items.filter(
     (i) =>
@@ -60,7 +84,7 @@ export function indexProject(data: ProjectData, filter: Filter): ProjectIndex {
     updated: (a, b) => b.updatedAt - a.updatedAt,
   };
   if (compare[filter.sort]) roots.sort(compare[filter.sort]);
-  return { statusOf, isDone, children, roots, noteCount: (id) => data.notes.filter((n) => n.itemId === id).length };
+  return { statusOf, isDone, children, ancestors, descendants, hitBelow, roots, noteCount: (id) => data.notes.filter((n) => n.itemId === id).length };
 }
 
 export function formatRange(start: Day | null, due: Day | null) {

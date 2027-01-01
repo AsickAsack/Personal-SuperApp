@@ -48,7 +48,7 @@ await shoot("slash", `${personal}/notes/${ids.recipe}`, async () => {
   await page.keyboard.type("/");
 });
 await shoot("month", `${personal}/calendar/month`);
-await shoot("table", `${launch}/table/${ids.task}`);
+await shoot("table", `${launch}/table/${ids.task}`, () => page.getByRole("button", { name: "하위 작업 펼치기" }).nth(2).click());
 await shoot("board", `${launch}/board`);
 await shoot("timeline", `${launch}/timeline`);
 await shoot("spaces", `${work}/projects`, () => page.getByRole("button", { name: /^공간: / }).click());
@@ -175,8 +175,14 @@ async function seed() {
         const base = { groupId, description: "", priority: 0, startDate: null, dueDate: null };
         await projects.add(projectId, "item", id, { ...base, parentId: null, title, statusId: status[state], priority, startDate, dueDate, sortKey: key(j) });
         for (const [column, value] of Object.entries(values)) await projects.setValue(projectId, id, column, value);
-        for (const [k, [child, done]] of children.entries())
-          await projects.add(projectId, "item", crypto.randomUUID(), { ...base, parentId: id, title: child, statusId: status[done ? "완료" : "할 일"], sortKey: key(k) });
+        const addChildren = async (parentId, list) => {
+          for (const [k, [child, done, below = []]] of list.entries()) {
+            const childId = crypto.randomUUID();
+            await projects.add(projectId, "item", childId, { ...base, parentId, title: child, statusId: status[done ? "완료" : "할 일"], sortKey: key(k) });
+            await addChildren(childId, below);
+          }
+        };
+        await addChildren(id, children);
       }
     }
     return items;
@@ -193,7 +199,7 @@ async function seed() {
     ["준비", "blue", [
       ["사용자 인터뷰 정리", "완료", 2, day(11), day(14), { [team]: design }],
       ["새 온보딩 화면 시안", "완료", 3, day(13), day(18), { [team]: design, [cost]: "400000" }],
-      ["결제 모듈 교체", "진행 중", 4, day(18), day(26), { [team]: build, [cost]: "1200000" }, [["시험 결제 확인", true], ["환불 흐름 점검", false], ["영수증 메일 문구", false]]],
+      ["결제 모듈 교체", "진행 중", 4, day(18), day(26), { [team]: build, [cost]: "1200000" }, [["시험 결제 확인", true], ["환불 흐름 점검", false, [["부분 환불", true], ["환불 안내 문구", false]]], ["영수증 메일 문구", false]]],
     ]],
     ["출시", "purple", [
       ["스토어 소개 글과 이미지", "진행 중", 3, day(20), day(27), { [team]: market, [cost]: "300000" }],

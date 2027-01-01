@@ -183,6 +183,23 @@ const steps = {
     await page.locator("[data-item]").first().waitFor();
     await shot("3-프로젝트");
   },
+  async "프로젝트: 하위의 하위 작업이 다시 켜도 남는다"() {
+    const row = (title) => page.locator(`[data-item]:has(input[value="${title}"])`);
+    for (const [parent, title] of [["견적 받기", "업체 찾기"], ["업체 찾기", "전화하기"]]) {
+      await row(parent).hover();
+      await button(`${parent}에 하위 작업 추가`).click();
+      await page.keyboard.type(title);
+      await page.keyboard.press("Enter");
+      await row(title).waitFor();
+    }
+    await shot("3-하위 작업");
+    await close();
+    await launch();
+    await page.getByPlaceholder("작업 검색").fill("전화"); // 찾으면 저절로 펼쳐진다
+    await row("전화하기").waitFor();
+    assert.equal(await row("전화하기").getAttribute("data-depth"), "2");
+    await page.getByPlaceholder("작업 검색").fill("");
+  },
   async "가계부: 계좌와 지출을 적는다"() {
     await go("#/ledger/summary");
     await button("통장 추가").click();

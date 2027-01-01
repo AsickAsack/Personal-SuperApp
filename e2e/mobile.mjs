@@ -227,6 +227,26 @@ const checks = {
     await panel.locator("[data-back]").tap();
     await panel.waitFor({ state: "detached" });
   },
+  async "접음: 작업 상세에서 하위의 하위를 넣으면 표에서 펼쳐 볼 수 있다"(page) {
+    await project(page);
+    await main(page).getByText("짐 싸기").tap();
+    const panel = page.locator("aside[aria-label='작업 상세']");
+    await panel.getByLabel("하위 작업 추가").fill("상자 사기");
+    await page.keyboard.press("Enter");
+    await button(panel, "상자 사기에 하위 작업 추가").tap();
+    await page.keyboard.insertText("크기 재기");
+    await page.keyboard.press("Enter");
+    await panel.locator("[data-sub]").nth(1).waitFor();
+    await panel.locator("[data-back]").tap();
+    await panel.waitFor({ state: "detached" });
+    for (const at of [0, 0]) await main(page).getByRole("button", { name: "하위 작업 펼치기" }).nth(at).tap();
+    await main(page).locator("[data-depth='2']").getByText("크기 재기").waitFor();
+    for (const size of SIZES) {
+      await page.setViewportSize(size);
+      await settle(page);
+      assert.ok(await fits(page), `${size.width}에서 넘친다`);
+    }
+  },
 };
 
 await runChecks({ browser, checks, open, errors, shots: process.argv[2] });

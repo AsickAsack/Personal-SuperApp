@@ -1,4 +1,5 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
+import { CornerDownRight } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -18,7 +19,9 @@ const ROW = 36;
 const HEAD = 48;
 
 type Span = { startDate: Day | null; dueDate: Day | null };
-type Row = { type: "group"; key: string; group: ProjectGroup } | { type: "item"; key: string; item: ProjectItem; sub: boolean };
+type Row = { type: "group"; key: string; group: ProjectGroup } | { type: "item"; key: string; item: ProjectItem; depth: number };
+
+const dated = (i: Span) => !!(i.startDate || i.dueDate);
 
 /** 작업 기간을 막대로 그리고 끌어서 옮기거나 늘린다. */
 export function TimelineView(props: ProjectViewProps) {
@@ -38,9 +41,12 @@ export function TimelineView(props: ProjectViewProps) {
         return [
           { type: "group", key: group.id, group },
           ...items.flatMap((item): Row[] => [
-            { type: "item", key: item.id, item, sub: false },
-            // 기간이 있는 하위 작업만 함께 보여 준다.
-            ...index.children(item.id).filter((c) => c.startDate || c.dueDate).map((c): Row => ({ type: "item", key: c.id, item: c, sub: true })),
+            { type: "item", key: item.id, item, depth: 0 },
+            // 하위 작업은 자신이나 그 아래에 기간이 있는 것만 함께 보여 준다.
+            ...index
+              .descendants(item.id)
+              .filter(({ item: c }) => dated(c) || index.descendants(c.id).some((d) => dated(d.item)))
+              .map(({ item: c, depth }): Row => ({ type: "item", key: c.id, item: c, depth })),
           ]),
         ];
       }),
@@ -180,14 +186,16 @@ export function TimelineView(props: ProjectViewProps) {
             if (row.type === "group") {
               return (
                 <div key={v.key} style={style} className="absolute inset-x-0 top-0 flex border-b">
-                  <span className="sticky left-0 z-20 flex shrink-0 items-center gap-2 border-r bg-background px-4 @max-md/main:px-3 text-sm font-semibold" style={{ width: NAME, color: `var(--tag-${row.group.color}-fg)` }}>
+                  <span aria-hidden className="absolute inset-0 opacity-50" style={{ backgroundColor: `var(--tag-${row.group.color}-bg)` }} />
+                  <span className="sticky left-0 z-20 flex shrink-0 items-center gap-2 border-r px-4 @max-md/main:px-3 text-sm font-semibold" style={{ width: NAME, color: `var(--tag-${row.group.color}-fg)`, backgroundColor: `var(--tag-${row.group.color}-bg)` }}>
                     <span className="size-2 rounded-full" style={{ backgroundColor: tagSolid(row.group.color) }} />
                     <span className="truncate">{row.group.name}</span>
                   </span>
                 </div>
               );
             }
-            const { item, sub } = row;
+            const { item, depth } = row;
+            const narrow = NAME < 200;
             const done = index.isDone(item);
             const span: Span = moving?.id === item.id ? moving : item;
             const due = span.dueDate ?? span.startDate;
@@ -198,14 +206,16 @@ export function TimelineView(props: ProjectViewProps) {
                 <button
                   type="button"
                   onClick={() => props.onOpen(item.id)}
-                  style={{ width: NAME }}
+                  data-depth={depth}
+                  style={{ width: NAME, paddingLeft: (narrow ? 12 : 32) + Math.min(depth, 5) * (narrow ? 9 : 16) }}
                   className={cn(
-                    "sticky left-0 z-20 shrink-0 truncate border-r bg-background pr-3 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-                    NAME < 200 ? cn("pl-3", sub && "pl-6 text-muted-foreground") : sub ? "pl-12 text-muted-foreground" : "pl-8",
+                    "sticky left-0 z-20 flex shrink-0 items-center gap-1 border-r bg-background pr-3 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                    depth ? "text-[0.8125rem] text-muted-foreground" : "font-medium",
                     props.openId === item.id ? "bg-accent" : "group-hover/row:bg-accent",
                   )}
                 >
-                  {item.title || "제목 없음"}
+                  {depth > 0 && <CornerDownRight aria-hidden className="size-3 shrink-0 opacity-60" />}
+                  <span className="truncate">{item.title || "제목 없음"}</span>
                 </button>
                 <div className="relative flex-1" onClick={due ? undefined : (e) => place(e, item)}>
                   {due && begin && (
@@ -219,7 +229,7 @@ export function TimelineView(props: ProjectViewProps) {
                         width: Math.max((diffDays(begin, due) + 1) * width - 2, 8),
                         borderLeft: `3px solid ${tagSolid(status?.color ?? "gray")}`,
                       }}
-                      className={cn("absolute top-1.5 flex h-6 items-center rounded text-xs font-medium", moving?.id === item.id && "shadow-lg", isOverdue(item, done) && "ring-1 ring-destructive")}
+                      className={cn("absolute flex items-center rounded text-xs", depth ? "top-2 h-5" : "top-1.5 h-6 font-medium", moving?.id === item.id && "shadow-lg", isOverdue(item, done) && "ring-1 ring-destructive")}
                     >
                       <span className={cn("absolute px-2 whitespace-nowrap", (diffDays(begin, due) + 1) * width < 90 ? "left-full text-foreground" : "left-0 max-w-full truncate")}>
                         {moving?.id === item.id ? `${formatDay(begin)} – ${formatDay(due)}` : item.title}

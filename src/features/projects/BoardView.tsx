@@ -1,5 +1,5 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { CalendarRange, FileText, ListTree, Plus, Settings2 } from "lucide-react";
+import { CalendarRange, ChevronRight, FileText, ListTree, Plus, Settings2 } from "lucide-react";
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { useGlide } from "@/components/motion";
@@ -75,7 +75,9 @@ export function BoardView(props: ProjectViewProps) {
       </Button>
       {drag && createPortal(
         <div className="pointer-events-none fixed top-0 left-0 z-50 rotate-1 opacity-90 shadow-xl" style={{ width: drag.width, transform: `translate(${drag.x}px, ${drag.y}px)` }}>
-          <Card {...props} item={drag.item} />
+          <div className="rounded-md border bg-card text-card-foreground">
+            <Card {...props} item={drag.item} />
+          </div>
         </div>,
         document.body,
       )}
@@ -92,7 +94,7 @@ function Column(
     onDragStart: (e: ReactPointerEvent, item: ProjectItem) => void;
   },
 ) {
-  const { status, items, target, data, actions } = props;
+  const { status, items, target, data, index, actions } = props;
   const [adding, setAdding] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const list = useVirtualizer({
@@ -103,6 +105,7 @@ function Column(
     gap: 8,
     overscan: 6,
   });
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const cards = useRef<HTMLDivElement>(null);
   useGlide(cards, props.index);
   const line = <span className="absolute inset-x-0 -top-[5px] h-0.5 rounded-full bg-primary" />;
@@ -131,15 +134,29 @@ function Column(
             return (
               <div key={v.key} ref={list.measureElement} data-index={v.index} className="absolute inset-x-0 top-0" style={{ transform: `translateY(${v.start}px)` }}>
                 {target?.before === item.id && line}
-                <div
-                  role="button"
-                  tabIndex={0}
-                  data-card={item.id}
-                  onPointerDown={(e) => props.onDragStart(e, item)}
-                  onKeyDown={(e) => e.key === "Enter" && props.onOpen(item.id)}
-                  className={cn("rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring touch:select-none", props.dragging === item.id && "opacity-40", props.openId === item.id && "ring-2 ring-ring")}
-                >
-                  <Card {...props} item={item} />
+                <div className={cn("rounded-md border bg-card text-card-foreground transition-[border-color,box-shadow] hover:border-ring/50 hover:shadow-sm", props.dragging === item.id && "opacity-40", props.openId === item.id && "ring-2 ring-ring")}>
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    data-card={item.id}
+                    onPointerDown={(e) => props.onDragStart(e, item)}
+                    onKeyDown={(e) => e.key === "Enter" && props.onOpen(item.id)}
+                    className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring touch:select-none"
+                  >
+                    <Card {...props} item={item} />
+                  </div>
+                  <SubList
+                    {...props}
+                    item={item}
+                    open={opened.has(item.id) || index.hitBelow(item)}
+                    onToggle={() =>
+                      setOpened((now) => {
+                        const next = new Set(now);
+                        if (!next.delete(item.id)) next.add(item.id);
+                        return next;
+                      })
+                    }
+                  />
                 </div>
               </div>
             );
@@ -158,14 +175,13 @@ const Autofocus = ({ children }: { children: React.ReactNode }) => (
 );
 
 function Card({ item, data, index }: ProjectViewProps & { item: ProjectItem }) {
-  const kids = index.children(item.id);
   const notes = index.noteCount(item.id);
   const range = formatRange(item.startDate, item.dueDate);
   const priority = PRIORITIES.find((p) => p.value === item.priority);
   const group = data.groups.find((g) => g.id === item.groupId);
   const done = index.isDone(item);
   return (
-    <div className="flex flex-col gap-2 rounded-md border bg-card p-2.5 text-left text-sm text-card-foreground transition-[border-color,box-shadow] hover:shadow-sm hover:border-ring/50">
+    <div className="flex flex-col gap-2 p-2.5 text-left text-sm">
       <span className={cn("line-clamp-3 font-medium", done && "text-muted-foreground")}>{item.title || "제목 없음"}</span>
       <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-muted-foreground tabular-nums [&_svg]:size-3.5">
         {priority && (
@@ -178,11 +194,6 @@ function Card({ item, data, index }: ProjectViewProps & { item: ProjectItem }) {
             <CalendarRange /> {range}
           </span>
         )}
-        {kids.length > 0 && (
-          <span className="flex items-center gap-1" title="하위 작업">
-            <ListTree /> {kids.filter(index.isDone).length}/{kids.length}
-          </span>
-        )}
         {notes > 0 && (
           <span className="flex items-center gap-1" title="연결한 메모">
             <FileText /> {notes}
@@ -190,6 +201,39 @@ function Card({ item, data, index }: ProjectViewProps & { item: ProjectItem }) {
         )}
         {group && data.groups.length > 1 && <span className="truncate">{group.name}</span>}
       </span>
+    </div>
+  );
+}
+
+/** 카드 아래에 접어 두는 하위 작업. 펼치면 모든 단계가 들여쓰기로 보인다. */
+function SubList({ item, index, open, onToggle, onOpen }: ProjectViewProps & { item: ProjectItem; open: boolean; onToggle: () => void }) {
+  const kids = index.children(item.id);
+  if (!kids.length) return null;
+  return (
+    <div className="border-t text-xs">
+      <button type="button" aria-expanded={open} onClick={onToggle} className="flex h-7 w-full items-center gap-1.5 rounded-b-md px-2.5 text-muted-foreground outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset touch:h-9 tabular-nums">
+        <ListTree className="size-3.5" /> 하위 작업 {kids.filter(index.isDone).length}/{kids.length}
+        <ChevronRight className={cn("ml-auto size-3.5 transition-transform", open && "rotate-90")} />
+      </button>
+      {open && (
+        <ul className="px-1 pb-1.5">
+          {index.descendants(item.id).map(({ item: sub, depth }) => (
+            <li key={sub.id}>
+              <button
+                type="button"
+                data-depth={depth}
+                onClick={() => onOpen(sub.id)}
+                style={{ paddingLeft: 6 + (Math.min(depth, 5) - 1) * 14 }}
+                className="flex min-h-6 w-full items-center gap-1.5 rounded py-1 pr-1.5 text-left outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring touch:min-h-9"
+              >
+                <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: tagSolid(index.statusOf(sub)?.color ?? "gray") }} />
+                <span className={cn("min-w-0 truncate", index.isDone(sub) && "text-muted-foreground line-through decoration-muted-foreground/50")}>{sub.title || "제목 없음"}</span>
+                <span className="sr-only">{index.statusOf(sub)?.name}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
