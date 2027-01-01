@@ -1,0 +1,29 @@
+/* 어두운 지도 모양은 길과 가게 이름이 거의 보이지 않아, 밝은 지도를 뒤집어 쓴다. 핀은 그림 밖에 있어 그대로다. */
+.dark .food-map canvas {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85) saturate(0.6);
+}
+/* 지도 라이브러리의 단추와 출처 표시를 앱 색에 맞춘다. 출처는 작은 지도에서도 한 줄에 들어가게 줄인다. */
+.food-map .maplibregl-ctrl-group {
+  background: var(--background);
+  box-shadow: 0 0 0 1px var(--border), 0 1px 3px rgb(0 0 0 / 0.15);
+}
+.food-map .maplibregl-ctrl-group button + button {
+  border-color: var(--border);
+}
+.dark .food-map .maplibregl-ctrl button .maplibregl-ctrl-icon {
+  filter: invert(1);
+}
+.food-map .maplibregl-map {
+  font-family: inherit;
+}
+.food-map .maplibregl-ctrl-attrib {
+  font-size: 0.625rem;
+  background: color-mix(in oklch, var(--background) 85%, transparent);
+  color: var(--muted-foreground);
+}
+.food-map .maplibregl-ctrl-attrib a {
+  color: inherit;
+}
+.dark .food-map .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}

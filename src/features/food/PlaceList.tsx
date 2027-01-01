@@ -7,7 +7,7 @@ import { WAYS, type PlaceSummary } from "./model";
 import { Cover } from "./parts";
 import { Score } from "./Stars";
 
-const ROW = 92;
+const ROW = 88;
 const GAP = 16;
 
 const openPlace = (p: PlaceSummary) => navigate("food", "place", p.place.id);
@@ -63,7 +63,7 @@ export function PlaceList({ items, scroll }: { items: PlaceSummary[]; scroll: Re
   const columns = width < 480 ? 1 : Math.max(2, Math.floor((width + GAP) / (220 + GAP)));
   const cards = columns > 1;
   const card = (width - GAP * (columns - 1)) / columns;
-  // 사진(4:3)과 글 세 줄, 위아래 여백과 테두리
+  // 그리기 전에 쓰는 어림. 사진(4:3)과 글 세 줄이고, 그린 뒤에는 실제 높이를 잰다.
   const height = cards ? Math.round((card - 2) * 0.75) + 91 + GAP : ROW;
   const rows = useVirtualizer({
     count: width ? Math.ceil(items.length / columns) : 0,
@@ -78,7 +78,7 @@ export function PlaceList({ items, scroll }: { items: PlaceSummary[]; scroll: Re
       <div className="mx-auto w-full max-w-6xl px-2 @lg/main:px-4 @3xl/main:px-8">
         <ul className="relative mb-16" style={{ height: rows.getTotalSize() }}>
           {rows.getVirtualItems().map((row) => (
-            <li key={row.key} className={cn("absolute inset-x-0 top-0", cards && "grid")} style={{ transform: `translateY(${row.start}px)`, ...(cards && { gap: GAP, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }) }}>
+            <li key={row.key} data-index={row.index} ref={rows.measureElement} className={cn("absolute inset-x-0 top-0", cards && "grid pb-4")} style={{ transform: `translateY(${row.start}px)`, ...(cards && { gap: GAP, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }) }}>
               {items.slice(row.index * columns, (row.index + 1) * columns).map((item) => (cards ? <PlaceCard key={item.place.id} item={item} /> : <PlaceRow key={item.place.id} item={item} />))}
             </li>
           ))}

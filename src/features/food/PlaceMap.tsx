@@ -1,10 +1,10 @@
 import { LngLatBounds, Map as MapView, Marker, NavigationControl, setWorkerUrl, type StyleSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+import "./map.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { LocateFixed, MapPinOff } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { toast } from "sonner";
-import { useApp } from "@/app/context";
 import { Button } from "@/components/ui/button";
 import { isTauri } from "@/data/db";
 import { cn } from "@/lib/utils";
@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 setWorkerUrl(workerUrl);
 
 /** 키도 가입도 필요 없는 공개 지도(https://openfreemap.org). tauri.conf.json의 connect-src에도 있어야 한다. */
-const STYLES = { light: "https://tiles.openfreemap.org/styles/liberty", dark: "https://tiles.openfreemap.org/styles/dark" };
+const STYLE = "https://tiles.openfreemap.org/styles/liberty";
 const LAST_VIEW = "food-map-view";
 const SEOUL = { center: [126.978, 37.5665] as [number, number], zoom: 10 };
 /** 컴퓨터의 앱 창은 위치를 묻지 못하는 것이 있어 폰과 브라우저에서만 쓴다. */
@@ -58,7 +58,6 @@ interface Props {
 }
 
 export function PlaceMap({ pins, selected, onSelect, onPick, label, className }: Props) {
-  const { theme } = useApp();
   const box = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapView>();
   const [failed, setFailed] = useState<"load" | "draw">();
@@ -112,12 +111,12 @@ export function PlaceMap({ pins, selected, onSelect, onPick, label, className }:
     };
     map.on("style.load", onLoad);
     map.on("error", onError);
-    map.setStyle(STYLES[theme], { transformStyle: inKorean, diff: false });
+    map.setStyle(STYLE, { transformStyle: inKorean, diff: false });
     return () => {
       map.off("style.load", onLoad);
       map.off("error", onError);
     };
-  }, [map, theme, attempt]);
+  }, [map, attempt]);
 
   useEffect(() => {
     if (!map) return;
@@ -171,7 +170,7 @@ export function PlaceMap({ pins, selected, onSelect, onPick, label, className }:
   };
 
   return (
-    <div role="group" aria-label={label} className={cn("relative isolate overflow-hidden bg-muted", className)}>
+    <div role="group" aria-label={label} className={cn("food-map relative isolate overflow-hidden bg-muted", className)}>
       <div ref={box} className="absolute! inset-0" />
       {CAN_LOCATE && !failed && (onPick || onSelect) && (
         <Button type="button" size="sm" variant="secondary" disabled={locating} className="absolute top-2.5 left-2.5 border bg-background shadow-sm" onClick={locate}>

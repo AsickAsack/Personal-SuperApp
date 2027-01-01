@@ -173,7 +173,7 @@ function FilterBar({ all, filter, onChange }: { all: PlaceSummary[]; filter: Fil
         <Input type="search" aria-label="맛집 검색" placeholder="가게, 메뉴, 코멘트 검색" value={filter.query} onChange={(e) => set({ query: e.target.value })} className="pl-8" />
       </div>
       <div className="flex min-w-0 items-center gap-2 overflow-x-auto [scrollbar-width:none] @max-2xl/main:-mx-4 @max-2xl/main:basis-[calc(100%+2rem)] @max-2xl/main:px-4">
-        <Button variant={filter.again ? "secondary" : "outline"} size="sm" aria-pressed={filter.again} className="shrink-0" onClick={() => set({ again: !filter.again })}>
+        <Button variant={filter.again ? "secondary" : "outline"} size="sm" aria-pressed={filter.again} className="shrink-0 touch:h-10" onClick={() => set({ again: !filter.again })}>
           또 갈 곳
         </Button>
         {kinds.length > 1 && <Pick label="모든 종류" value={filter.kind} options={kinds.map((k) => [k, k])} onChange={(kind) => set({ kind })} />}
