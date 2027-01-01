@@ -1,6 +1,5 @@
 import { CalendarClock, CalendarDays, ChartColumn, CreditCard, LayoutDashboard, List, Lock, MessageSquareText, PiggyBank, Plus, Repeat, Tags, Wallet } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useApp } from "@/app/context";
+import { useEffect, useState, type ReactNode } from "react";
 import { PageHeader } from "@/app/PageHeader";
 import { navigate, replaceRoute, useRoute } from "@/app/router";
 import { shortcut, useShortcut } from "@/app/shortcut";
@@ -8,7 +7,6 @@ import { SidebarHeading, SidebarItem, SidebarPanel } from "@/app/Sidebar";
 import { Exit, Slide } from "@/components/motion";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/tooltip";
-import { useLayout } from "@/lib/screen";
 import { accountGroups, Balance } from "./AccountParts";
 import { AccountDialog } from "./AccountDialog";
 import { AssetLockScreen } from "./AssetLock";
@@ -29,6 +27,7 @@ import { LedgerProvider, NO_FILTER, useLedger, visibleAccounts } from "./store";
 import { SummaryView } from "./SummaryView";
 import { TxDialog } from "./TxDialog";
 import { TxList } from "./TxList";
+import { ViewBar } from "./ViewBar";
 
 const MENU = [
   { id: "summary", label: "요약", icon: LayoutDashboard },
@@ -41,6 +40,7 @@ const MENU = [
   { id: "installments", label: "할부", icon: CalendarClock },
   { id: "assets", label: "자산", icon: Wallet },
 ] as const;
+const VIEWS = [...MENU, { id: "categories", label: "분류", icon: Tags }];
 
 export function LedgerPage() {
   return (
@@ -74,7 +74,6 @@ function Ledger() {
 
   return (
     <>
-      <ViewTabs view={view} />
       <SidebarPanel>
         <div className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto">
           {MENU.map(({ id, label, icon: Icon }) => (
@@ -144,35 +143,9 @@ function Ledger() {
           )}
         </>
       )}
+      <ViewBar views={VIEWS} view={view === "account" ? "assets" : view} onSelect={(id) => navigate("ledger", id)} />
       <TxDialog />
     </>
-  );
-}
-
-/** 사이드바가 닫혀 있는 폰과 펼친 폴드에서 보기를 바로 바꾸는 줄 */
-function ViewTabs({ view }: { view: string }) {
-  const { sidebarOpen } = useApp();
-  const layout = useLayout();
-  const bar = useRef<HTMLElement>(null);
-  const shown = layout === "phone" || (layout === "rail" && !sidebarOpen);
-  useEffect(() => {
-    bar.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "center" });
-  }, [view, shown]);
-  if (!shown) return null;
-  return (
-    <nav ref={bar} aria-label="가계부 보기" className="order-first flex shrink-0 gap-1 overflow-x-auto border-b px-3 [scrollbar-width:none]">
-      {[...MENU, { id: "categories", label: "분류" }].map(({ id, label }) => (
-        <button
-          key={id}
-          type="button"
-          aria-current={view === id || (view === "account" && id === "assets") ? "page" : undefined}
-          onClick={() => navigate("ledger", id)}
-          className="h-10 shrink-0 border-b-2 border-transparent px-2.5 text-sm whitespace-nowrap text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-[current]:border-primary aria-[current]:font-medium aria-[current]:text-foreground"
-        >
-          {label}
-        </button>
-      ))}
-    </nav>
   );
 }
 

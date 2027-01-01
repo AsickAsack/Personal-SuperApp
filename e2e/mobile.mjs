@@ -115,6 +115,47 @@ const checks = {
     await page.reload();
     await sidebar.waitFor();
   },
+  async "펼침: 키보드가 올라오면 사이드바에는 메모 목록만 남고, 누르면 바로 그 메모로 간다"(page) {
+    const sidebar = page.locator("aside[aria-label=사이드바]");
+    for (const title of ["장보기", "회의"]) {
+      await sidebar.getByRole("button", { name: "새 페이지" }).first().tap();
+      await page.waitForFunction(() => document.querySelector("textarea[aria-label=제목]")?.value === "");
+      await page.getByPlaceholder("제목 없음").fill(title);
+      await sidebar.getByText(title, { exact: true }).first().waitFor();
+    }
+    await page.locator(".bn-editor").tap();
+    await page.setViewportSize({ width: UNFOLDED.width, height: 440 });
+    await button(page, "테마").waitFor({ state: "hidden" });
+    assert.equal(await sidebar.getByRole("link").count(), 0);
+    assert.equal(await sidebar.getByRole("button", { name: "휴지통" }).count(), 0);
+    await sidebar.getByText("장보기", { exact: true }).first().tap();
+    assert.equal(await button(page, "테마").isVisible(), false, "키보드가 내려가기 전에는 자리가 바뀌지 않는다");
+    await page.waitForFunction(() => document.querySelector("textarea[aria-label=제목]")?.value === "장보기");
+    await page.setViewportSize(UNFOLDED);
+    await button(page, "테마").waitFor();
+  },
+  async "가계부 메뉴: 접으면 아래 줄과 전체 창, 펼치면 사이드바에서 고른다"(page) {
+    await visit(page, "ledger");
+    const bar = page.getByRole("navigation", { name: "가계부 보기" });
+    const box = await bar.boundingBox();
+    assert.ok(box.y > FOLDED.height - 120, "아래에 있다");
+    await bar.getByRole("button", { name: "내역", exact: true }).tap();
+    await page.waitForURL(/ledger\/list/);
+    await button(page, "가계부 전체 메뉴").tap();
+    const sheet = page.locator("[data-slot=popover-content]");
+    assert.equal(await sheet.getByRole("button").count(), 10);
+    await sheet.getByRole("button", { name: "예산" }).tap();
+    await page.waitForURL(/ledger\/budget/);
+    await sheet.waitFor({ state: "detached" });
+    assert.equal(await button(page, "가계부 전체 메뉴").textContent().then((t) => t.trim()), "예산");
+    await page.setViewportSize(UNFOLDED);
+    await bar.waitFor({ state: "detached" });
+    await page.locator("aside[aria-label=사이드바]").getByRole("button", { name: "자산", exact: true }).tap();
+    await page.waitForURL(/ledger\/assets/);
+    await button(page, "사이드바 접기").tap();
+    await bar.getByRole("button", { name: "분류" }).tap();
+    await page.waitForURL(/ledger\/categories/);
+  },
   async "접었다 펴기: 메모에서 보던 문단과 쓰던 글이 그대로다"(page) {
     await longNote(page);
     await page.locator(".bn-editor").blur();

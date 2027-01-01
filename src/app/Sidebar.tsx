@@ -3,7 +3,7 @@ import { useEffect, useState, type ComponentProps, type PointerEvent, type React
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/tooltip";
-import { useKeyboard } from "@/lib/screen";
+import { TOUCH, useKeyboard, useMedia } from "@/lib/screen";
 import { cn } from "@/lib/utils";
 import { useApp } from "./context";
 import { FEATURES } from "./features";
@@ -48,6 +48,10 @@ export function Sidebar(props: { top?: ReactNode; onPanelSlot: (el: HTMLElement 
   useEffect(() => localStorage.setItem(WIDTH, String(width)), [width]);
   const [themeOpen, setThemeOpen] = useState(false);
 
+  // 키보드가 올라오거나 폰을 가로로 들어 낮아지면 기능 목록과 아래 줄들을 치우거나 한 줄로 줄여, 메모 목록 같은 본문이 먼저 보이게 한다.
+  const keyboard = useKeyboard();
+  const low = useMedia("(max-height: 30rem)") && TOUCH;
+
   const resize = (e: PointerEvent<HTMLDivElement>) => {
     if (e.currentTarget.hasPointerCapture(e.pointerId)) setWidth(clampWidth(e.clientX));
   };
@@ -76,19 +80,19 @@ export function Sidebar(props: { top?: ReactNode; onPanelSlot: (el: HTMLElement 
         </div>
         <div className="flex shrink-0 flex-col gap-px px-2">
           {props.top}
-          <nav aria-label="주 메뉴" className="flex flex-col gap-px max-md:hidden">
+          <nav aria-label="주 메뉴" className={cn("flex flex-col gap-px max-md:hidden", low && "flex-row", keyboard && "hidden")}>
             {FEATURES.map(({ id, label, icon: Icon }) => (
-              <a key={id} href={hrefFor(id)} draggable={false} aria-current={feature === id ? "page" : undefined} className={cn(sidebarItem, "cursor-default", feature === id && sidebarItemActive)}>
+              <a key={id} href={hrefFor(id)} draggable={false} aria-label={label} aria-current={feature === id ? "page" : undefined} className={cn(sidebarItem, "cursor-default", low && "w-0 flex-1 justify-center", feature === id && sidebarItemActive)}>
                 <Icon className={feature === id ? "text-primary" : "text-muted-foreground"} />
-                {label}
+                {!low && label}
               </a>
             ))}
           </nav>
         </div>
-        <div className="mx-4 mt-3 h-px shrink-0 bg-sidebar-border" />
+        <div className={cn("mx-4 mt-3 h-px shrink-0 bg-sidebar-border", (keyboard || low) && "mt-1")} />
         <div ref={props.onPanelSlot} className="flex min-h-0 flex-1 flex-col overflow-hidden px-2 pt-2 *:animate-fade" />
-        <Companion />
-        <div className="shrink-0 p-2">
+        {!keyboard && !low && <Companion />}
+        <div className={cn("shrink-0 p-2", low && "flex py-1 *:w-auto *:min-w-0 *:gap-1.5 *:px-1.5 *:text-xs", keyboard && "hidden")}>
           <SyncButton />
           <SidebarItem className="text-muted-foreground" onClick={() => setThemeOpen(true)}>
             <Palette /> 테마
