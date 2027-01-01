@@ -1,7 +1,9 @@
 <!-- 앱 이름은 바로 아래 제목과 그림 속 화면에만 나온다. 이름이 바뀌면 제목을 고치고 docs/images/build.mjs로 그림을 다시 만든다. -->
 <div align="center">
 
-# 온채
+<img src="branding/icon.svg" alt="" width="96">
+
+# Dovle
 
 **메모, 캘린더, 프로젝트, 가계부를 한곳에서 쓰는 데스크톱 앱**
 
@@ -118,6 +120,7 @@ pnpm tauri android build --apk --target aarch64      # 안드로이드
 3. `scripts/publish.sh <서명 키 폴더> <소유자/저장소>`로 서명하고 공개한다.
 
 - 서명 키를 잃으면 이미 설치된 앱은 더 이상 업데이트를 받지 못한다. 저장소에는 넣지 않는다.
+- 아이콘은 `branding/`의 SVG를 고친 뒤 `scripts/icons.sh`로 모두 다시 만든다.
 - 앱 이름(`productName`)을 바꿀 때는 `src-tauri/windows/hooks.nsh`에 새 이름도 더한다. 릴리스했던 이름이 모두 있어야 예전 설치와 바로가기가 이어진다. `identifier`, `mainBinaryName`, `superapp.db`는 바꾸지 않는다. 데이터와 예전 설치를 이 값으로 찾는다.
 
 안드로이드 서명 정보는 `src-tauri/gen/android/keystore.properties`(커밋하지 않음)에 둔다. 서명 키가 바뀌면 앱을 지우고 다시 깔아야 하고, 그때 폰의 데이터도 지워진다.

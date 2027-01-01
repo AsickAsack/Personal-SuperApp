@@ -1,7 +1,7 @@
 [package]
 name = "superapp"
 version = "0.4.0"
-description = "Onchae: notes, calendar, projects and ledger in one place"
+description = "Dovle: notes, calendar, projects and ledger in one place"
 authors = ["junwoo314"]
 edition = "2024"
 
