@@ -181,8 +181,10 @@ const steps = {
     await tap("닫기"); // "취소"는 길어진 창의 아래에 있어 화면 밖이다.
     share("켜진식당본점");
     await see("켜진식당본점");
-    shell("input swipe 500 1400 500 500 400"); // 주소는 더 내려야 보인다.
+    // 주소는 창의 맨 아래에 있다.
+    for (let i = 0; i < 3; i++) shell("input swipe 500 1400 500 500 400");
     await see("서울 마포구 어느길 1");
+    shot("9-공유받은 주소");
   },
 };
 
