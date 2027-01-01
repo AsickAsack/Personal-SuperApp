@@ -83,7 +83,7 @@ export function Sidebar(props: { top?: ReactNode; onPanelSlot: (el: HTMLElement 
         </div>
         <div className="mx-4 mt-3 h-px shrink-0 bg-sidebar-border" />
         <div ref={props.onPanelSlot} className="flex min-h-0 flex-1 flex-col overflow-hidden px-2 pt-2" />
-        <Companion feature={feature} />
+        <Companion />
         <div className="shrink-0 p-2">
           <SidebarItem className="text-muted-foreground" onClick={() => setThemeOpen(true)}>
             <Palette /> 테마

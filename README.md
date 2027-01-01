@@ -32,9 +32,8 @@ pnpm tauri android build --apk --target aarch64      # 안드로이드
 - `src/lib/`: 화면과 저장소가 함께 쓰는 계산(날짜, 반복 규칙, 공휴일, 한글 검색). `src/data/`와 `src/lib/`는 `src/features/`를 가져다 쓰지 않는다.
 
 ### 테마
-- `src/app/theme/`: 밝기(시스템, 라이트, 다크)와 캐릭터 테마를 따로 고른다. 선택은 이 기기의 localStorage에 남는다.
-- 테마 더하기: `characters.tsx`에 120x120 SVG를 그리고 `themes.ts`의 `CHARACTER_THEMES`에 이름, 기준 색상(hue), 무늬, 대사를 적는다. 색은 `theme.css`가 hue 하나로 계산한다.
-- 캐릭터는 이 앱을 위해 새로 만든 것만 넣는다. 다른 이미지는 사용자가 "내 캐릭터"에서 직접 고른다.
+- `src/app/theme/`: 밝기(시스템, 라이트, 다크)와 캐릭터 테마를 따로 고른다. 목록과 선택은 이 기기의 localStorage에, 이미지는 첨부 파일 저장소에 남는다.
+- 캐릭터 테마는 사용자가 앱에서 이미지, 이름, 색, 무늬를 골라 만든다. 색은 `theme.css`가 기준 색상(hue) 하나로 계산하고, 무늬는 `themes.ts`의 `MOTIFS`에 더한다.
 - 화면에 캐릭터를 그릴 때는 `<Character className>`을 쓴다. 기본 테마에서는 아무것도 그리지 않는다.
 
 ### 기능 화면 만들기

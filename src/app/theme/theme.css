@@ -79,22 +79,6 @@
   animation: character-hop 0.5s ease-out;
   transform-origin: bottom;
 }
-@keyframes character-blink {
-  0%,
-  95%,
-  100% {
-    transform: scaleY(1);
-  }
-  97.5% {
-    transform: scaleY(0.1);
-  }
-}
-.character-eyes {
-  animation: character-blink 5s infinite;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
 /* 고르는 화면 */
 .theme-swatch {
   background: oklch(0.925 0.05 var(--swatch-hue));

@@ -20,8 +20,10 @@ async function open() {
 }
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 const openDialog = (page) => button(page, "테마").click();
-const current = (page) => page.evaluate(() => document.documentElement.dataset.character ?? null);
+const current = (page) => page.evaluate(() => "character" in document.documentElement.dataset);
 const companion = (page) => button(page, "캐릭터 쓰다듬기");
+
+const add = (page, name) => page.getByLabel("캐릭터 추가 파일").setInputFiles({ name: `${name}.png`, mimeType: "image/png", buffer: PNG });
 
 /** 글자와 배경의 명암비(WCAG) 가운데 4.5보다 낮은 것 */
 const weakPairs = (page) =>
@@ -40,56 +42,62 @@ const weakPairs = (page) =>
     ].flatMap(([text, back]) => {
       const [hi, lo] = [luminance(text), luminance(back)].sort((a, b) => b - a);
       const ratio = (hi + 0.05) / (lo + 0.05);
-      return ratio < 4.5 ? [`${document.documentElement.dataset.character} ${document.documentElement.className} ${text} / ${back} ${ratio.toFixed(2)}`] : [];
+      return ratio < 4.5 ? [`${document.documentElement.className} ${text} / ${back} ${ratio.toFixed(2)}`] : [];
     });
   });
 
 const checks = {
-  async "고른 테마가 모든 기능에 적용되고 다시 열어도 남는다"(page) {
+  async "넣은 이미지의 테마가 모든 기능에 적용되고 다시 열어도 남는다"(page) {
     await openDialog(page);
-    await button(page, "도치").click();
+    await add(page, "하나");
+    await page.getByRole("slider", { name: "색" }).fill("200");
+    await button(page, "별").click();
     await page.keyboard.press("Escape");
     for (const label of ["메모", "캘린더", "프로젝트", "가계부"]) {
       await page.getByRole("navigation", { name: "주 메뉴" }).getByRole("link", { name: label }).click();
-      await companion(page).waitFor();
-      assert.equal(await current(page), "dochi");
+      await companion(page).locator("img").waitFor();
+      assert.equal(await current(page), true);
     }
     await companion(page).click();
-    await page.reload();
-    await companion(page).waitFor();
-    assert.equal(await current(page), "dochi");
-    await openDialog(page);
-    await button(page, "기본").click();
-    assert.equal(await current(page), null);
-    assert.equal(await companion(page).count(), 0);
-  },
-  async "내 캐릭터: 이미지와 색을 고르면 다시 열어도 남는다"(page) {
-    await openDialog(page);
-    await page.getByLabel("내 캐릭터 이미지").setInputFiles({ name: "나.png", mimeType: "image/png", buffer: PNG });
-    await page.getByRole("slider", { name: "색" }).fill("200");
-    assert.equal(await current(page), "custom");
     await page.reload();
     await companion(page).locator("img").waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.style.getPropertyValue("--theme-hue")), "200");
   },
-  async "내 캐릭터: 이미지가 아닌 파일은 받지 않는다"(page) {
+  async "여러 개를 만들어 바꾸고, 쓰던 것을 지우면 기본 테마가 된다"(page) {
     await openDialog(page);
-    await page.getByLabel("내 캐릭터 이미지").setInputFiles({ name: "글.txt", mimeType: "text/plain", buffer: Buffer.from("글") });
-    await page.getByText("이미지 파일만 넣을 수 있습니다.").waitFor();
-    assert.equal(await current(page), null);
+    await add(page, "하나");
+    await button(page, "하나").waitFor();
+    await add(page, "둘");
+    await button(page, "둘").waitFor();
+    await page.getByLabel("테마 이름").fill("셋");
+    await button(page, "하나").click();
+    await button(page, "지우기").click();
+    assert.equal(await current(page), false);
+    assert.equal(await companion(page).count(), 0);
+    await button(page, "셋").click();
+    assert.equal(await current(page), true);
+    assert.equal(await button(page, "하나").count(), 0);
   },
-  async "모든 테마에서 글자가 읽히는 명암비를 지킨다"(page) {
+  async "없어진 테마가 골라져 있으면 기본 테마로 뜬다"(page) {
+    await page.evaluate(() => localStorage.setItem("character-theme", "dochi"));
+    await page.reload();
+    await button(page, "테마").waitFor();
+    assert.equal(await current(page), false);
+  },
+  async "이미지가 아닌 파일은 받지 않는다"(page) {
     await openDialog(page);
+    await page.getByLabel("캐릭터 추가 파일").setInputFiles({ name: "글.txt", mimeType: "text/plain", buffer: Buffer.from("글") });
+    await page.getByText("이미지 파일만 넣을 수 있습니다.").waitFor();
+    assert.equal(await current(page), false);
+  },
+  async "어떤 색을 골라도 글자가 읽히는 명암비를 지킨다"(page) {
+    await openDialog(page);
+    await add(page, "하나");
     const weak = [];
     for (const brightness of ["라이트", "다크"]) {
       await button(page, brightness).click();
-      for (const name of ["도치", "구움이", "토리", "두둥", "포오", "말랑"]) {
-        await button(page, name).click();
-        weak.push(...(await weakPairs(page)));
-      }
-      // 내 캐릭터는 어떤 색이든 고를 수 있다
-      for (let hue = 0; hue < 360; hue += 30) {
-        await page.evaluate((h) => document.documentElement.style.setProperty("--theme-hue", h), String(hue));
+      for (let hue = 0; hue < 360; hue += 15) {
+        await page.getByRole("slider", { name: "색" }).fill(String(hue));
         weak.push(...(await weakPairs(page)).map((w) => `${hue}: ${w}`));
       }
     }
