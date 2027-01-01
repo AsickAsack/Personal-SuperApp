@@ -1,6 +1,5 @@
-// README 그림을 스크린샷으로 다시 만든다. 앱 이름이나 화면이 바뀌면 스크린샷을 새로 찍고 실행한다.
+// shots.mjs가 찍은 스크린샷으로 README 그림을 만든다.
 // 실행: CHROME=<크롬 경로> node docs/images/build.mjs <스크린샷 폴더> (ImageMagick의 convert 필요)
-// 스크린샷 폴더에는 아래 SHOTS의 파일이 있어야 한다. 저장소가 공개이니 예시 데이터로만 찍는다.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -12,98 +11,65 @@ import { chromium } from "playwright-core";
 const source = process.argv[2];
 if (!source) throw new Error("스크린샷 폴더를 적어 주세요.");
 
-/** 이름: [파일, 찍은 화면의 너비, 높이] */
-const SHOTS = {
-  note: ["superapp/screenshots/memo/01-페이지-라이트.png", 1440, 900],
-  slash: ["superapp/screenshots/memo/04-블록-메뉴.png", 1440, 900],
-  groups: ["superapp/screenshots/memo/08-그룹-표지.png", 1440, 900],
-  groupsDark: ["superapp/screenshots/memo/13-그룹-표지-다크.png", 1440, 900],
-  month: ["superapp/screenshots/calendar-projects/1-캘린더-월.png", 1360, 860],
-  table: ["superapp/screenshots/calendar-projects/4-프로젝트-표와-상세.png", 1360, 860],
-  board: ["superapp/screenshots/calendar-projects/5-프로젝트-보드.png", 1360, 860],
-  timeline: ["superapp/screenshots/calendar-projects/6-프로젝트-타임라인.png", 1360, 860],
-  ledger: ["ledger/screenshots/01-요약.png", 1440, 900],
-  ledgerDark: ["ledger/screenshots/10-요약-다크.png", 1440, 900],
-  stats: ["ledger/screenshots/04-통계.png", 1440, 900],
-  cards: ["ledger/screenshots/06-카드.png", 1440, 900],
-};
+/** 찍은 화면의 크기 */
+const [W, H] = [1440, 900];
 
 const dataUrl = (type, path) => `data:${type};base64,${readFileSync(path).toString("base64")}`;
 const cache = {};
-const shotUrl = (name) => (cache[name] ??= dataUrl("image/png", join(source, SHOTS[name][0])));
+const shotUrl = (name) => (cache[name] ??= dataUrl("image/png", join(source, `${name}.png`)));
 
 /** 스크린샷 창. crop은 화면에서 보여 줄 곳 [왼쪽, 위, 너비, 높이] */
 function shot(name, { left, top, width, crop, style = "" }) {
-  const [, w, h] = SHOTS[name];
-  const [cx, cy, cw, ch] = crop ?? [0, 0, w, h];
+  const [cx, cy, cw, ch] = crop ?? [0, 0, W, H];
   const k = width / cw;
   return `<div class="shot" style="left:${left}px;top:${top}px;width:${width}px;height:${ch * k}px;${style}">
-    <img src="${shotUrl(name)}" style="width:${w * k}px;left:${-cx * k}px;top:${-cy * k}px"></div>`;
+    <img src="${shotUrl(name)}" style="width:${W * k}px;left:${-cx * k}px;top:${-cy * k}px"></div>`;
 }
+
+/** 창 하나를 가운데에 놓은 그림 */
+const single = (name, back) => ({ size: [1200, 730], back, html: () => shot(name, { left: 90, top: 46, width: 1020 }) });
+/** 둘씩 나란히 놓는 작은 그림 */
+const half = (name, back, crop) => ({ size: [800, 520], back, html: () => shot(name, { left: 40, top: 40, width: 720, crop }) });
 
 const IMAGES = {
   hero: {
-    size: [1200, 680],
-    back: "linear-gradient(135deg,#053f43,#0a6b6c 55%,#2b9c93)",
+    size: [1200, 690],
+    back: "#5a46ff",
     html: () => `
       <h1>메모, 일정, 프로젝트, 가계부.<br>앱 하나로.</h1>
       ${shot("timeline", { left: 30, top: 250, width: 560 })}
       ${shot("ledgerDark", { left: 610, top: 250, width: 560 })}
-      ${shot("note", { left: 290, top: 300, width: 620 })}`,
+      ${shot("note", { left: 280, top: 305, width: 640 })}`,
+  },
+  spaces: {
+    size: [1200, 620],
+    back: "#e4e0ff",
+    html: () => `
+      ${shot("spaces", { left: 60, top: 50, width: 860 })}
+      ${shot("spaces", { left: 760, top: 210, width: 380, crop: [0, 0, 262, 250] })}`,
   },
   notes: {
     size: [1200, 700],
-    back: "linear-gradient(135deg,#dcecf7,#cfe9e4)",
+    back: "#dcebf5",
     html: () => `
       ${shot("note", { left: 50, top: 50, width: 960 })}
-      ${shot("slash", { left: 820, top: 300, width: 330, crop: [530, 532, 341, 334] })}`,
+      ${shot("slash", { left: 810, top: 345, width: 340, crop: [535, 441, 343, 290] })}`,
   },
-  groups: {
-    size: [1200, 560],
-    back: "linear-gradient(135deg,#e6e1f5,#d8e8f8)",
-    html: () => shot("groups", { left: 90, top: 50, width: 1020, crop: [0, 0, 1440, 720] }),
-  },
-  calendar: {
-    size: [1200, 730],
-    back: "linear-gradient(135deg,#fbe9dc,#f8dfe7)",
-    html: () => shot("month", { left: 90, top: 45, width: 1020 }),
-  },
-  projects: {
-    size: [1200, 730],
-    back: "linear-gradient(135deg,#d9efe9,#d6e4f5)",
-    html: () => shot("table", { left: 90, top: 45, width: 1020 }),
-  },
-  board: {
-    size: [800, 520],
-    back: "linear-gradient(135deg,#d9efe9,#d6e4f5)",
-    html: () => shot("board", { left: 40, top: 40, width: 720, crop: [254, 0, 1106, 676] }),
-  },
-  timeline: {
-    size: [800, 520],
-    back: "linear-gradient(135deg,#d6e4f5,#e3def4)",
-    html: () => shot("timeline", { left: 40, top: 40, width: 720, crop: [254, 0, 1106, 676] }),
-  },
-  ledger: {
-    size: [1200, 730],
-    back: "linear-gradient(135deg,#d5eeea,#e6f0d9)",
-    html: () => shot("ledger", { left: 90, top: 47, width: 1020 }),
-  },
-  cards: {
-    size: [800, 520],
-    back: "linear-gradient(135deg,#e6f0d9,#d5eeea)",
-    html: () => shot("cards", { left: 40, top: 40, width: 720, crop: [350, 0, 1090, 667] }),
-  },
-  stats: {
-    size: [800, 520],
-    back: "linear-gradient(135deg,#f8ead8,#e6f0d9)",
-    html: () => shot("stats", { left: 40, top: 40, width: 720, crop: [350, 60, 1090, 667] }),
-  },
+  groups: single("groups", "#e9e6f7"),
+  calendar: single("month", "#f9e6dc"),
+  projects: single("table", "#d9ebf3"),
+  board: half("board", "#d9ebf3", [262, 0, 1130, 706]),
+  timeline: half("timeline", "#e4e0ff", [262, 0, 1130, 706]),
+  ledger: single("ledger", "#dcefe6"),
+  cards: half("cards", "#dcefe6", [340, 0, 1100, 687]),
+  stats: half("stats", "#f6ecd6", [340, 50, 1060, 662]),
+  sync: { size: [1200, 420], back: "#5a46ff", html: () => shot("sync", { left: 260, top: 60, width: 680, crop: [464, 333, 512, 234] }) },
   dark: {
     size: [1200, 730],
-    back: "linear-gradient(135deg,#dfe7ec,#8fa3b0 50%,#1b2a33)",
+    back: "#c9cfd8",
     html: () => `
-      ${shot("groups", { left: 90, top: 47, width: 1020 })}
-      ${shot("groupsDark", { left: 90, top: 47, width: 1020, style: "box-shadow:none;clip-path:polygon(58% 0,100% 0,100% 100%,42% 100%)" })}`,
+      ${shot("groups", { left: 90, top: 46, width: 1020 })}
+      ${shot("groupsDark", { left: 90, top: 46, width: 1020, style: "box-shadow:none;clip-path:polygon(58% 0,100% 0,100% 100%,42% 100%)" })}`,
   },
 };
 
