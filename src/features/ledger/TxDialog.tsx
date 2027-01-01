@@ -140,11 +140,10 @@ function TxForm({ draft }: { draft: TxDraft }) {
         <MoneyInput id="tx-amount" ref={amountRef} autoFocus inputMode={TOUCH ? "numeric" : "text"} value={amount} onChange={setAmount} className="h-11 text-xl font-semibold md:text-xl" />
         {TOUCH && tx.type !== "adjust" && <AmountSteps value={amount} onChange={setAmount} />}
       </Field>
+      {!editing && tx.type !== "adjust" && !draft.payee && <FrequentPicks type={tx.type} onPick={set} />}
       <Field label="날짜" htmlFor="tx-date">
         <DateStepper id="tx-date" label="날짜" value={tx.date} onChange={(date) => set({ date })} />
       </Field>
-
-      {!editing && tx.type !== "adjust" && !draft.payee && <FrequentPicks type={tx.type} onPick={set} />}
 
       {tx.type === "transfer" ? (
         <div className="grid gap-3 sm:grid-cols-2">
