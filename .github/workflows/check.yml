@@ -25,3 +25,4 @@ jobs:
           for name in hangul notes ledger planner; do node e2e/$name.mjs; done
         env:
           CHROME: /usr/bin/google-chrome
+          JOBS: 1

@@ -1,11 +1,11 @@
 // 메모 화면 시험. 실행: pnpm dev 를 켠 뒤 CHROME=<크롬 경로> node e2e/notes.mjs [스크린샷 폴더]
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
+import { runChecks } from "./run.mjs";
 
 const shots = process.argv[2];
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 const browser = await chromium.launch({ executablePath: process.env.CHROME });
-let failed = 0;
 const errors = [];
 
 async function open() {
@@ -184,23 +184,4 @@ const checks = {
   },
 };
 
-const only = process.env.ONLY;
-await Promise.all(
-  Object.entries(checks)
-    .filter(([name]) => !only || name.includes(only))
-    .map(async ([name, run], i) => {
-      const page = await open();
-      try {
-        await run(page);
-        console.log("ok  ", name);
-      } catch (e) {
-        failed++;
-        console.log("FAIL", name, "\n    ", e.message.split("\n").slice(0, 8).join("\n     "));
-        if (shots) await page.screenshot({ path: `${shots}/실패-${i}.png` });
-      }
-      await page.context().close();
-    }),
-);
-await browser.close();
-if (errors.length) console.log("FAIL 콘솔 오류:", [...new Set(errors)].join("\n"));
-process.exit(failed || errors.length ? 1 : 0);
+await runChecks({ browser, checks, errors, shots, open });
