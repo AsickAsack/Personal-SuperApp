@@ -15,6 +15,8 @@ import { noteTitle } from "./tree";
 function usePage(pageId: string, savedTitle: string) {
   const tree = useTreeContext();
   const note = tree?.byId.get(pageId);
+  // 잠긴 메모의 제목은 링크에 남아 있어도 보이지 않게 한다.
+  if (tree?.isHidden(pageId)) return { icon: "🔒", title: "잠긴 메모", gone: false };
   return {
     icon: note?.icon ?? "",
     title: note ? noteTitle(note) : savedTitle || "제목 없음",

@@ -37,7 +37,7 @@ export function TrashDialog({ tree, open, onOpenChange }: { tree: NoteTree; open
                   openNote(n.id);
                 }}
               >
-                <NoteIcon icon={n.icon} />
+                <NoteIcon icon={n.icon} kind={n.kind} />
                 <span className="truncate text-sm">{noteTitle(n)}</span>
                 <span className="shrink-0 text-xs text-muted-foreground">{formatWhen(n.trashedAt!)}</span>
               </button>
@@ -57,11 +57,13 @@ export function TrashDialog({ tree, open, onOpenChange }: { tree: NoteTree; open
                       <RotateCcw />
                     </Button>
                   </Hint>
-                  <Hint label="완전히 지우기">
-                    <Button variant="ghost" size="icon-sm" aria-label={`${noteTitle(n)} 완전히 지우기`} onClick={() => setConfirming(n.id)}>
-                      <Trash2 />
-                    </Button>
-                  </Hint>
+                  {!n.locked && (
+                    <Hint label="완전히 지우기">
+                      <Button variant="ghost" size="icon-sm" aria-label={`${noteTitle(n)} 완전히 지우기`} onClick={() => setConfirming(n.id)}>
+                        <Trash2 />
+                      </Button>
+                    </Hint>
+                  )}
                 </>
               )}
             </li>

@@ -35,6 +35,8 @@ pnpm tauri android build --apk --target aarch64      # 안드로이드
 - 맨 위에 `<PageHeader title actions>`, 기능 안의 메뉴는 `<SidebarPanel>` 안에 `<SidebarItem>`으로 둔다.
 - `useRepos()`로 저장소, `useRoute().params`와 `navigate("projects", id)`로 화면 이동. 메모는 `openNote(id)`로 연다.
 - 다른 화면에 메모를 넣을 때는 `<NotePane noteId>`(편집기 전체), 메모를 고를 때는 `<NotePicker open onOpenChange title onPick onCreate exclude>`를 쓴다.
+- 메모의 그룹과 폴더도 `notes`의 한 행이다(`kind`). 무엇을 어디에 담는지는 `canContain`, 기본 표지는 `src/features/notes/covers.ts`에서 정한다.
+- 잠긴 그룹 안의 메모는 `src/data/notes.ts`가 모든 조회에서 뺀다. 메모를 읽는 새 조회를 만들 때도 여기를 거치고, 다른 표에서 `notes`를 바로 읽어 제목을 보여 주지 않는다. 잠금은 화면에서 가리는 것이며 저장 내용을 암호화하지 않는다.
 - 전체 검색(⌘/Ctrl+K)에 넣으려면 `features.tsx`의 `search`에 `SearchProvider`를 단다.
 - 색은 `src/index.css`의 토큰만 쓴다. 분류 색은 `src/lib/tagColors.ts`, 증감은 `text-positive`와 `text-negative`.
 - 날짜는 `src/lib/dates.ts`의 'YYYY-MM-DD' 문자열로 다룬다. 달력과 색 고르기는 `src/components/`의 `MonthGrid`, `DatePicker`, `ColorPicker`를 쓴다.

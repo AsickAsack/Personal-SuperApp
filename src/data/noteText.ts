@@ -8,9 +8,10 @@ export function extractText(content: string): string {
     if (typeof node === "string") return node;
     if (Array.isArray(node)) return node.map(inline).join("");
     if (!node || typeof node !== "object") return "";
-    const n = node as { type?: string; text?: string; content?: unknown; props?: { title?: string } };
+    const n = node as { type?: string; text?: string; content?: unknown };
     if (typeof n.text === "string") return n.text;
-    if (n.type === "pageLink") return n.props?.title ?? "";
+    // 링크에 남은 제목은 옛 제목이거나 잠긴 메모의 제목일 수 있어 넣지 않는다.
+    if (n.type === "pageLink") return "";
     return inline(n.content);
   };
   const walk = (blocks: unknown) => {

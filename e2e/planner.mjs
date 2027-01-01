@@ -194,6 +194,33 @@ const checks = {
     await linked.getByRole("button", { name: "견적 받기 이사" }).click();
     await page.getByRole("complementary", { name: "작업 상세" }).getByText("회의록").waitFor();
   },
+  async "프로젝트: 잠긴 그룹에 넣은 메모는 문서 목록에서 가린다"(page) {
+    await newProject(page);
+    await page.getByRole("tab", { name: "문서" }).click();
+    await page.getByRole("button", { name: "문서 추가" }).last().click();
+    await page.keyboard.type("비밀 견적");
+    await page.getByRole("option", { name: /새 페이지 만들기/ }).click();
+    const linked = page.getByRole("main").getByRole("button", { name: "비밀 견적", exact: true });
+    await linked.waitFor();
+    const docs = page.url();
+    await page.goto("http://localhost:1420/#/notes");
+    await page.getByRole("main").getByRole("button", { name: "새 그룹" }).click();
+    await page.getByLabel("그룹 이름").fill("일기");
+    await button(page, "만들기").click();
+    await button(page, "비밀번호 걸기").waitFor();
+    const pages = page.getByRole("region", { name: "페이지", exact: true }).getByRole("listitem");
+    await pages.filter({ hasText: "비밀 견적" }).dragTo(pages.filter({ hasText: "일기" }));
+    await button(page, "비밀번호 걸기").click();
+    await page.getByLabel("새 비밀번호").fill("1234");
+    await page.getByLabel("한 번 더").fill("1234");
+    await page.getByRole("dialog").getByRole("button", { name: "비밀번호 걸기" }).click();
+    await button(page, "지금 잠그기").click();
+    await page.getByLabel("비밀번호", { exact: true }).waitFor();
+    await page.goto(docs);
+    await page.getByText("프로젝트 문서").waitFor();
+    await linked.waitFor({ state: "detached" });
+    assert.ok(!(await page.locator("body").innerText()).includes("비밀 견적"));
+  },
   async "가계부: 예산을 고치다 Esc를 누르면 저장하지 않는다"(page) {
     await page.goto("http://localhost:1420/#/ledger/budget");
     await button(page, "통장 추가").click();

@@ -139,3 +139,57 @@ test("쓰기를 알린다", async () => {
   await notes.setFavorite(id, false);
   expect(count).toBe(2);
 });
+
+test("그룹과 폴더: 담을 수 있는 곳에만 옮긴다", async () => {
+  const group = await notes.create({ kind: "group", title: "일기", cover: "design:dots" });
+  const folder = await notes.create({ kind: "folder", title: "2027", parentId: group.id });
+  const page = await notes.create({ title: "1월 1일" });
+  await notes.move(page.id, folder.id);
+  expect(await titles(folder.id)).toEqual(["1월 1일"]);
+  await expect(notes.move(folder.id, page.id)).rejects.toThrow();
+  await expect(notes.move(group.id, folder.id)).rejects.toThrow();
+  await expect(notes.duplicate(group.id)).rejects.toThrow();
+  expect(await notes.get(group.id)).toMatchObject({ kind: "group", cover: "design:dots", hasLock: false });
+});
+
+test("잠긴 그룹 안의 것은 어떤 조회에도 나오지 않는다", async () => {
+  const group = await notes.create({ kind: "group", title: "일기" });
+  const folder = await notes.create({ kind: "folder", title: "비밀 폴더", parentId: group.id });
+  const secret = await notes.create({ title: "비밀", parentId: folder.id, content: text("비밀 내용") });
+  const trashed = await notes.create({ title: "버린 비밀", parentId: group.id });
+  await notes.trash(trashed.id);
+  await notes.setFavorite(secret.id, true);
+  const link = (id: string) => JSON.stringify([{ type: "paragraph", content: [{ type: "pageLink", props: { pageId: id, title: "비밀" } }], children: [] }]);
+  const open = await notes.create({ title: "바깥", content: link(secret.id) });
+  await notes.save(secret.id, "비밀", link(open.id));
+  await db.execute("UPDATE notes SET search_text = '비밀' WHERE id = $1", [open.id]); // 예전 판이 만든 검색용 글자
+
+  const code = await notes.setPassword(group.id, "1234", "생일");
+  expect(await notes.search("비밀")).toHaveLength(2); // 건 직후에는 풀려 있다
+  notes.lock();
+  expect((await notes.list()).map((n) => n.title)).toEqual(["일기", "바깥"]);
+  expect((await notes.overview()).hidden.sort()).toEqual([folder.id, secret.id, trashed.id].sort());
+  expect(await notes.search("비밀")).toEqual([]);
+  expect(await notes.backlinks(open.id)).toEqual([]);
+  expect(await notes.get(secret.id)).toBeUndefined();
+  expect(await notes.lockedGroupOf(secret.id)).toBe(group.id);
+  expect(await notes.get(group.id)).toMatchObject({ hasLock: true, locked: true });
+  await expect(notes.move(open.id, folder.id)).rejects.toThrow("잠긴");
+  await expect(notes.setPassword(group.id, "0000", "")).rejects.toThrow();
+  await expect(notes.removePassword(group.id)).rejects.toThrow();
+
+  expect(await notes.unlock(group.id, "틀림")).toBe(false);
+  expect(await notes.lockHint(group.id)).toBe("생일");
+  expect(await notes.unlock(group.id, code.toLowerCase())).toBe(true); // 복구 코드
+  expect((await notes.get(secret.id))?.title).toBe("비밀");
+  expect(await notes.backlinks(open.id)).toHaveLength(1);
+  notes.lock(group.id);
+  expect(await notes.unlock(group.id, "1234")).toBe(true);
+
+  // 다시 켠 앱은 잠긴 채로 시작하고, 저장소에는 비밀번호 원문이 없다
+  expect((await createNotesRepository(db).list()).map((n) => n.title)).toEqual(["일기", "바깥"]);
+  const [row] = await db.select<{ lock: string }>("SELECT lock FROM notes WHERE id = $1", [group.id]);
+  expect(row.lock).not.toContain("1234");
+  await notes.removePassword(group.id);
+  expect(await createNotesRepository(db).search("비밀")).toHaveLength(2);
+});

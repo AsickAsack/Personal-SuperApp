@@ -9,11 +9,14 @@ export interface NoteTree {
   trash: NoteSummary[];
   /** 자신이나 상위 페이지가 휴지통에 있는지 */
   isTrashed(id: string): boolean;
+  /** 잠긴 그룹 안에 있는지. 이때 byId에는 없다. */
+  isHidden(id: string): boolean;
   /** 최상위부터 바로 위까지 */
   ancestors(id: string): NoteSummary[];
 }
 
-export function buildTree(list: NoteSummary[]): NoteTree {
+export function buildTree(list: NoteSummary[], hidden: string[] = []): NoteTree {
+  const hiddenIds = new Set(hidden);
   const byId = new Map(list.map((n) => [n.id, n]));
   const ancestors = (id: string) => {
     const path: NoteSummary[] = [];
@@ -36,6 +39,9 @@ export function buildTree(list: NoteSummary[]): NoteTree {
     const key = orphan ? null : note.parentId;
     children.set(key, [...(children.get(key) ?? []), note]);
   }
+  // 최상위에서는 그룹을 먼저 놓는다.
+  const top = children.get(null);
+  if (top) children.set(null, [...top.filter((n) => n.kind === "group"), ...top.filter((n) => n.kind !== "group")]);
   return {
     byId,
     children,
@@ -44,6 +50,7 @@ export function buildTree(list: NoteSummary[]): NoteTree {
       .sort((a, b) => (a.favoriteKey! < b.favoriteKey! ? -1 : 1)),
     trash: list.filter((n) => n.trashedAt !== null).sort((a, b) => b.trashedAt! - a.trashedAt!),
     isTrashed,
+    isHidden: (id) => hiddenIds.has(id),
     ancestors,
   };
 }
@@ -69,5 +76,9 @@ export function flattenTree(tree: NoteTree, expanded: ReadonlySet<string>): Tree
   walk(null, 0);
   return rows;
 }
+
+/** 휴지통에 없는 페이지. 최근에 고친 것부터 */
+export const recentPages = (tree: NoteTree) =>
+  [...tree.byId.values()].filter((n) => n.kind === "page" && !tree.isTrashed(n.id)).sort((a, b) => b.editedAt - a.editedAt);
 
 export const noteTitle = (note: { title: string } | undefined) => note?.title || "제목 없음";

@@ -1,9 +1,8 @@
-import { Bug, ClipboardCopy, History, ImageIcon, MoreHorizontal, MoveHorizontal, RotateCcw, SmilePlus, Star } from "lucide-react";
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Bug, ClipboardCopy, History, ImageIcon, MoreHorizontal, MoveHorizontal, SmilePlus, Star } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useRepos } from "@/app/context";
 import { PageHeader } from "@/app/PageHeader";
-import { hrefFor } from "@/app/router";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Hint } from "@/components/ui/tooltip";
@@ -11,15 +10,17 @@ import type { Note, NoteSummary } from "@/data/notes";
 import { extractText } from "@/data/noteText";
 import { formatWhen } from "@/lib/formatWhen";
 import { cn } from "@/lib/utils";
+import { Breadcrumbs } from "./Breadcrumbs";
 import { useTreeContext } from "./context";
 import { Cover, CoverPicker } from "./Cover";
 import { Editor, useNotesEditor } from "./Editor";
 import { EmojiPicker } from "./EmojiPicker";
 import { HistoryDialog } from "./HistoryDialog";
 import { InputLog } from "./InputLog";
-import { NoteIcon } from "./NoteIcon";
+import { NoteMenuItems } from "./NoteMenu";
 import { Outline } from "./Outline";
 import { Related } from "./Related";
+import { TrashBanner } from "./TrashBanner";
 import { noteTitle } from "./tree";
 import { useAutosave, type SaveState } from "./useAutosave";
 import { useNoteActions } from "./useNoteActions";
@@ -32,7 +33,6 @@ export function NoteView({ note, autoFocus, embedded, onReload }: { note: Note; 
   const tree = useTreeContext();
   const { actionsFor } = useNoteActions();
   const info: NoteSummary = tree?.byId.get(note.id) ?? note;
-  const trashed = tree?.isTrashed(note.id) ?? false;
 
   const [title, setTitle] = useState(note.title);
   const titleRef = useRef(note.title);
@@ -80,7 +80,6 @@ export function NoteView({ note, autoFocus, embedded, onReload }: { note: Note; 
     toast("Markdown으로 복사했습니다.");
   };
 
-  const ancestors = tree?.ancestors(note.id) ?? [];
   const width = info.fullWidth ? "max-w-none md:px-10" : "max-w-[46rem]";
 
   return (
@@ -117,16 +116,7 @@ export function NoteView({ note, autoFocus, embedded, onReload }: { note: Note; 
                   <Bug /> 한글 입력 기록
                 </DropdownMenuCheckboxItem>
                 <DropdownMenuSeparator />
-                {actionsFor(info)
-                  .filter((a) => a.id !== "favorite")
-                  .map((a) => (
-                    <Fragment key={a.id}>
-                      {a.separated && <DropdownMenuSeparator />}
-                      <DropdownMenuItem variant={a.destructive ? "destructive" : "default"} onSelect={a.run}>
-                        <a.icon /> {a.label}
-                      </DropdownMenuItem>
-                    </Fragment>
-                  ))}
+                <NoteMenuItems actions={actionsFor(info).filter((a) => a.id !== "favorite")} />
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel className="font-normal leading-5">
                   {stats}
@@ -138,37 +128,10 @@ export function NoteView({ note, autoFocus, embedded, onReload }: { note: Note; 
           </>
         }
       >
-        <nav aria-label="경로" className="flex min-w-0 items-center text-sm text-muted-foreground">
-          {(ancestors.length > 3 ? [ancestors[0], undefined, ...ancestors.slice(-2)] : ancestors).map((a, i) => (
-            <Fragment key={a?.id ?? i}>
-              {a ? (
-                <a href={hrefFor("notes", a.id)} className="flex min-w-0 cursor-default items-center gap-1.5 rounded px-1.5 py-0.5 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
-                  <NoteIcon icon={a.icon} />
-                  <span className="max-w-40 truncate">{noteTitle(a)}</span>
-                </a>
-              ) : (
-                <span className="px-1">…</span>
-              )}
-              <span aria-hidden className="text-border">/</span>
-            </Fragment>
-          ))}
-          <span className="flex min-w-0 items-center gap-1.5 px-1.5 text-foreground">
-            <NoteIcon icon={info.icon} />
-            <span className="truncate">{noteTitle({ title })}</span>
-          </span>
-        </nav>
+        <Breadcrumbs tree={tree} note={{ ...info, title }} />
       </PageHeader>
 
-      {trashed && (
-        <div className="flex shrink-0 items-center justify-center gap-3 bg-destructive/10 px-4 py-2 text-sm text-destructive">
-          {info.trashedAt === null ? "상위 페이지가 휴지통에 있습니다." : "이 페이지는 휴지통에 있습니다."}
-          {info.trashedAt !== null && (
-            <Button variant="outline" size="xs" className="text-foreground" onClick={() => void notes.restore(note.id)}>
-              <RotateCcw /> 되살리기
-            </Button>
-          )}
-        </div>
-      )}
+      <TrashBanner tree={tree} note={info} />
 
       <div className="note-editor min-h-0 flex-1 overflow-y-auto">
         <Cover cover={info.cover} />

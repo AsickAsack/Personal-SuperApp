@@ -31,7 +31,7 @@ import { openExternal } from "@/lib/openExternal";
 import { schema, type NotesBlock, type NotesEditor, type NotesPartialBlock } from "./blocks";
 import { useTreeContext } from "./context";
 import { NoteIcon } from "./NoteIcon";
-import { noteTitle } from "./tree";
+import { noteTitle, recentPages } from "./tree";
 
 type Item = DefaultReactSuggestionItem & { key?: string };
 const matches = (item: Item, query: string) => [item.title, ...(item.aliases ?? [])].some((text) => hangulIncludes(text, query));
@@ -110,9 +110,8 @@ export function Editor({ editor, noteId, onChange, flush }: { editor: NotesEdito
       const tree = treeRef.current;
       if (!tree) return [];
       const insert = (pageId: string, title: string) => editor.insertInlineContent([{ type: "pageLink", props: { pageId, title } }, " "], { updateSelection: true });
-      const items: Item[] = [...tree.byId.values()]
-        .filter((n) => n.id !== noteId && !tree.isTrashed(n.id) && hangulIncludes(noteTitle(n), query))
-        .sort((a, b) => b.editedAt - a.editedAt)
+      const items: Item[] = recentPages(tree)
+        .filter((n) => n.id !== noteId && hangulIncludes(noteTitle(n), query))
         .slice(0, 8)
         .map((n) => ({
           title: noteTitle(n),

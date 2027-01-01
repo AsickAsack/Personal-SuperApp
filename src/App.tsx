@@ -11,6 +11,7 @@ import { BottomTabs, Sidebar, SidebarItem } from "@/app/Sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Repositories } from "@/data";
 import { useReminders } from "@/features/calendar/useReminders";
+import { useAutoLock } from "@/features/notes/useAutoLock";
 import { useTheme } from "@/lib/theme";
 
 const SIDEBAR = "sidebar-open";
@@ -29,6 +30,7 @@ export default function App({ repos }: { repos: Repositories }) {
   }, []);
   const [searching, setSearching] = useState(false);
   useSafeClose(repos);
+  useAutoLock(repos.notes);
   useEffect(() => {
     // 화면에서 따로 처리하지 않은 저장 실패도 조용히 지나가지 않게 한다.
     const onFail = (e: PromiseRejectionEvent) => void toast.error("처리하지 못한 오류가 생겼습니다.", { id: "unhandled", description: String(e.reason) });

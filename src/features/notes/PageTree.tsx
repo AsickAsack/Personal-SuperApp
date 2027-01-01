@@ -1,16 +1,18 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { ChevronRight, MoreHorizontal, Plus, Trash2 } from "lucide-react";
-import { Fragment, useMemo, useRef, useState, type DragEvent } from "react";
+import { BookPlus, ChevronRight, Lock, LockOpen, MoreHorizontal, Plus, Trash2 } from "lucide-react";
+import { useMemo, useRef, useState, type DragEvent } from "react";
 import { useRepos } from "@/app/context";
 import { openNote } from "@/app/router";
 import { SidebarHeading, SidebarItem, sidebarItem, sidebarItemActive } from "@/app/Sidebar";
 import { Button } from "@/components/ui/button";
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Hint } from "@/components/ui/tooltip";
-import type { NoteSummary } from "@/data/notes";
+import { canContain, type NoteSummary } from "@/data/notes";
 import { cn } from "@/lib/utils";
+import { CoverArt } from "./Cover";
 import { NoteIcon } from "./NoteIcon";
+import { NoteMenuItems } from "./NoteMenu";
 import { flattenTree, noteTitle, type NoteTree, type TreeRow } from "./tree";
 import { TrashDialog } from "./TrashDialog";
 import { useNoteActions } from "./useNoteActions";
@@ -28,7 +30,7 @@ interface Props {
 
 export function PageTree({ tree, currentId, expanded, onToggle }: Props) {
   const { notes } = useRepos();
-  const { createNote } = useNoteActions();
+  const { createNote, createGroup } = useNoteActions();
   const [trashOpen, setTrashOpen] = useState(false);
   const rows = useMemo(() => flattenTree(tree, expanded), [tree, expanded]);
   const scroller = useRef<HTMLDivElement>(null);
@@ -49,7 +51,12 @@ export function PageTree({ tree, currentId, expanded, onToggle }: Props) {
     e.preventDefault();
     const box = e.currentTarget.getBoundingClientRect();
     const y = (e.clientY - box.top) / box.height;
-    const where = y < 0.25 ? "before" : y > 0.75 ? "after" : "inside";
+    const kind = tree.byId.get(id)!.kind;
+    const inside = canContain(row.note.kind, kind) && !row.note.locked;
+    const beside = canContain(tree.byId.get(row.note.parentId ?? "")?.kind ?? null, kind);
+    if (!inside && !beside) return setDrop(undefined);
+    const edge = !beside ? 0 : inside ? 0.25 : 0.5;
+    const where = y < edge ? "before" : y > 1 - edge ? "after" : "inside";
     if (drop?.id === row.note.id && drop.where === where) return;
     setDrop({ id: row.note.id, where });
     window.clearTimeout(hoverTimer.current);
@@ -67,7 +74,7 @@ export function PageTree({ tree, currentId, expanded, onToggle }: Props) {
     if (where === "inside") {
       onToggle(note.id, true);
       void notes.move(id, note.id);
-    } else if (where === "after" && row.open) {
+    } else if (where === "after" && row.open && canContain(note.kind, tree.byId.get(id)!.kind)) {
       void notes.move(id, note.id, first(note.id));
     } else {
       const parent = tree.ancestors(note.id).at(-1)?.id ?? null;
@@ -92,11 +99,18 @@ export function PageTree({ tree, currentId, expanded, onToggle }: Props) {
       <section aria-label="페이지" className="group/section flex min-h-0 flex-1 flex-col">
         <SidebarHeading
           action={
-            <Hint label="새 페이지">
-              <Button variant="ghost" size="icon-xs" aria-label="새 페이지" className="hover:bg-sidebar-accent" onClick={() => void createNote()}>
-                <Plus className="!size-3.5" />
-              </Button>
-            </Hint>
+            <span className="flex">
+              <Hint label="새 그룹">
+                <Button variant="ghost" size="icon-xs" aria-label="새 그룹" className="hover:bg-sidebar-accent" onClick={createGroup}>
+                  <BookPlus className="!size-3.5" />
+                </Button>
+              </Hint>
+              <Hint label="새 페이지">
+                <Button variant="ghost" size="icon-xs" aria-label="새 페이지" className="hover:bg-sidebar-accent" onClick={() => void createNote()}>
+                  <Plus className="!size-3.5" />
+                </Button>
+              </Hint>
+            </span>
           }
         >
           페이지
@@ -143,6 +157,7 @@ export function PageTree({ tree, currentId, expanded, onToggle }: Props) {
 
 function PageRow({ note, row, active, onToggle, dropInside }: { note: NoteSummary; row?: TreeRow; active: boolean; onToggle?: () => void; dropInside?: boolean }) {
   const { actionsFor, createNote } = useNoteActions();
+  const { notes } = useRepos();
   const actions = actionsFor(note);
   return (
     <ContextMenu>
@@ -164,8 +179,9 @@ function PageRow({ note, row, active, onToggle, dropInside }: { note: NoteSummar
             </button>
           )}
           <button type="button" aria-current={active ? "page" : undefined} onClick={() => openNote(note.id)} className={cn("flex h-full min-w-0 flex-1 items-center gap-1.5 text-left outline-none", !row && "pl-1.5")}>
-            <NoteIcon icon={note.icon} />
-            <span className={cn("truncate", !note.title && "text-muted-foreground")}>{noteTitle(note)}</span>
+            {note.kind === "group" ? <CoverArt cover={note.cover} className="h-4.5 w-3.5 shrink-0 rounded-l-[2px] rounded-r-sm border border-foreground/20" /> : <NoteIcon icon={note.icon} kind={note.kind} />}
+            <span className={cn("truncate", !note.title && "text-muted-foreground", note.kind === "group" && "font-medium")}>{noteTitle(note)}</span>
+            {note.locked && <Lock aria-label="잠김" className="mr-2 ml-auto !size-3.5 text-muted-foreground" />}
           </button>
           <div className="hidden shrink-0 items-center pr-1 text-muted-foreground group-focus-within/row:flex group-hover/row:flex has-[[data-state=open]]:flex">
             <DropdownMenu>
@@ -175,31 +191,24 @@ function PageRow({ note, row, active, onToggle, dropInside }: { note: NoteSummar
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent>
-                {actions.map((a) => (
-                  <Fragment key={a.id}>
-                    {a.separated && <DropdownMenuSeparator />}
-                    <DropdownMenuItem variant={a.destructive ? "destructive" : "default"} onSelect={a.run}>
-                      <a.icon /> {a.label}
-                    </DropdownMenuItem>
-                  </Fragment>
-                ))}
+                <NoteMenuItems actions={actions} />
               </DropdownMenuContent>
             </DropdownMenu>
-            <button type="button" aria-label={`${noteTitle(note)}에 하위 페이지 추가`} onClick={() => void createNote(note.id)} className="grid size-5 place-items-center rounded outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring">
-              <Plus className="!size-3.5" />
-            </button>
+            {note.hasLock && !note.locked && (
+              <button type="button" aria-label={`${noteTitle(note)} 잠그기`} title="잠그기" onClick={() => notes.lock(note.id)} className="grid size-5 place-items-center rounded outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring">
+                <LockOpen className="!size-3.5" />
+              </button>
+            )}
+            {!note.locked && (
+              <button type="button" aria-label={`${noteTitle(note)}에 하위 페이지 추가`} onClick={() => void createNote(note.id)} className="grid size-5 place-items-center rounded outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring">
+                <Plus className="!size-3.5" />
+              </button>
+            )}
           </div>
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent>
-        {actions.map((a) => (
-          <Fragment key={a.id}>
-            {a.separated && <ContextMenuSeparator />}
-            <ContextMenuItem variant={a.destructive ? "destructive" : "default"} onSelect={a.run}>
-              <a.icon /> {a.label}
-            </ContextMenuItem>
-          </Fragment>
-        ))}
+        <NoteMenuItems actions={actions} context />
       </ContextMenuContent>
     </ContextMenu>
   );

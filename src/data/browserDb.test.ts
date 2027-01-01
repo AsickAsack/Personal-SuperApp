@@ -1,5 +1,4 @@
 import first from "../../migrations/0001_notes.sql?raw";
-import second from "../../migrations/0002_note_pages.sql?raw";
 import initSqlJs from "sql.js";
 import { expect, test } from "vitest";
 import { migrate, wrap } from "./browserDb";
@@ -28,13 +27,12 @@ test("예전 방식으로 만든 저장소를 이어서 쓴다", async () => {
   expect(db.exec("SELECT version FROM _migrations ORDER BY version")[0].values.flat()).toEqual([1, 2]);
 });
 
-test("0001로 만든 메모가 0002 뒤에도 순서와 내용을 지킨다", async () => {
+test("0001로 만든 메모가 이후 마이그레이션 뒤에도 순서와 내용을 지킨다", async () => {
   const SQL = await initSqlJs();
   const db = new SQL.Database();
-  const one = { version: 1, sql: first };
-  migrate(db, [one]);
+  migrate(db, [{ version: 1, sql: first }]);
   db.exec("INSERT INTO notes (id, title, created_at, updated_at) VALUES ('b', '나중', 20, 25), ('a', '먼저', 10, 30)");
-  migrate(db, [one, { version: 2, sql: second }]);
+  migrate(db);
   const notes = createNotesRepository(wrap(db, async () => {}));
   await notes.create({ title: "새것" });
   expect((await notes.list()).map((n) => [n.title, n.sortKey])).toEqual([["먼저", "e00000"], ["나중", "e00001"], ["새것", "e00002"]]);
