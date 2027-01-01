@@ -1,7 +1,8 @@
 import { Lock } from "lucide-react";
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import { useRef, useState, type ReactElement } from "react";
 import { toast } from "sonner";
 import { useRepos } from "@/app/context";
+import { useFileUrl } from "@/app/useFileUrl";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { TAG_COLORS, TAG_LABEL } from "@/lib/tagColors";
@@ -10,15 +11,8 @@ import { COVER_DESIGNS, coverStyle } from "./covers";
 
 /** 표지 그림. 크기와 모양은 className으로 정한다. cover 값은 NoteSummary.cover 참고 */
 export function CoverArt({ cover, className }: { cover: string; className?: string }) {
-  const { files } = useRepos();
-  const [url, setUrl] = useState<string>();
   const file = cover.startsWith("file:") ? cover.slice(5) : undefined;
-  useEffect(() => {
-    setUrl(undefined);
-    let live = true;
-    if (file) void files.resolve(file).then((next) => live && setUrl(next), () => undefined);
-    return () => void (live = false);
-  }, [file, files]);
+  const { url } = useFileUrl(file);
   return (
     <div className={cn("overflow-hidden bg-muted", className)} style={file ? undefined : coverStyle(cover)}>
       {url && <img src={url} alt="" draggable={false} className="size-full object-cover" />}

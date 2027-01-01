@@ -10,6 +10,7 @@ import { shortcut, useShortcut } from "@/app/shortcut";
 import { NavRail } from "@/app/NavRail";
 import { BottomTabs, Sidebar, SidebarItem } from "@/app/Sidebar";
 import { useBackButton } from "@/app/useBackButton";
+import { useFileDropGuard } from "@/app/useFileDropGuard";
 import { useKeepPlace } from "@/app/useKeepPlace";
 import { useSidebar } from "@/app/useSidebar";
 import { useSpaces } from "@/app/useSpaces";
@@ -35,6 +36,7 @@ function Workspace({ storage, spaces, space }: { storage: Storage; spaces: Space
   const [searching, setSearching] = useState(false);
   useSafeClose(repos);
   useKeepPlace();
+  useFileDropGuard();
   useBackButton(useCallback(() => finishWork(repos), [repos]));
   useAutoLock(repos.notes);
   useEffect(() => {

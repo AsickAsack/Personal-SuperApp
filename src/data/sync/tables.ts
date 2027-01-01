@@ -36,6 +36,7 @@ export const SYNCED: Record<string, SyncedTable> = {
   project_values: {},
   project_updates: {},
   project_notes: {},
+  project_images: {},
   ledger_accounts: {},
   ledger_categories: {},
   ledger_transactions: { groups: [["type", "amount", "account_id", "to_account_id", "category_id"]] },

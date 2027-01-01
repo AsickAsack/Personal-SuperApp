@@ -40,7 +40,7 @@ export async function openStorage() {
       events: followingRemote(sync, ["calendars", "events", "event_exceptions"], createEventsRepository(db, spaceId, now)),
       projects: followingRemote(
         sync,
-        ["projects", "project_groups", "project_statuses", "project_items", "project_columns", "project_values", "project_updates", "project_notes", "notes"],
+        ["projects", "project_groups", "project_statuses", "project_items", "project_columns", "project_values", "project_updates", "project_notes", "project_images", "notes"],
         createProjectsRepository(db, spaceId, now),
       ),
     }),

@@ -65,3 +65,25 @@ test("메모를 연결하고 끊고 다시 연결한다", async () => {
   await db.execute("UPDATE notes SET deleted = 1");
   expect((await projects.get(id))!.notes).toEqual([]);
 });
+
+test("사진은 설명과 기록에 따로 붙고, 지웠다 되돌릴 수 있다", async () => {
+  const item = await add("견적");
+  await projects.addImages(id, item, ["superapp-file:1", "superapp-file:2"]);
+  await projects.addUpdate(id, item, "현장", ["superapp-file:3"]);
+  await projects.addUpdate(id, item, "", ["superapp-file:4"]);
+  const files = async () => (await projects.images(item)).map((i) => i.file);
+  expect(await files()).toEqual(["superapp-file:1", "superapp-file:2"]);
+  const updates = await projects.updates(item);
+  expect(updates.map((u) => [u.body, u.images.map((i) => i.file)])).toEqual([["", ["superapp-file:4"]], ["현장", ["superapp-file:3"]]]);
+
+  const [first] = await projects.images(item);
+  await projects.removeImage(first.id);
+  expect(await files()).toEqual(["superapp-file:2"]);
+  await projects.restoreImage(first.id);
+  expect(await files()).toEqual(["superapp-file:1", "superapp-file:2"]);
+  // 글 없는 기록은 마지막 사진을 지우면 보이지 않고, 되돌리면 다시 나온다.
+  await projects.removeImage(updates[0].images[0].id);
+  expect((await projects.updates(item)).map((u) => u.body)).toEqual(["현장"]);
+  await projects.restoreImage(updates[0].images[0].id);
+  expect(await projects.updates(item)).toHaveLength(2);
+});
