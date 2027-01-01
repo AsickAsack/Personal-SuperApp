@@ -168,6 +168,7 @@ pnpm tauri android build --apk --target aarch64      # 안드로이드
 
 #### 움직임
 시간과 곡선, 이름은 `src/components/motion/motion.css`에 모여 있다. 화면에서 새로 정하지 말고 아래를 쓴다. 운영체제의 "움직임 줄이기"를 켜면 모두 꺼진다.
+- 맨 윗줄(`PageHeader`)과 사이드바에는 나타나는 움직임을 넣지 않는다. 화면을 오갈 때 단추가 깜빡인다. 저장소에서 읽은 목록은 `useRemembered`에 두면 돌아왔을 때 비어 보이지 않는다.
 - 바뀌는 본문: 처음 나타날 때 `animate-page`, 달이나 탭처럼 앞뒤가 있으면 `<Slide value>`로 감싼다.
 - `{open && <창 />}`처럼 바로 없어지는 것은 `<Exit>`로 감싼다. `Dialog`와 `Popover`는 알아서 닫히고, 직접 만든 패널은 `useLeaving()`을 보고 나가는 움직임과 `inert`를 단다.
 - 접었다 펴는 칸은 `<Collapse open>`, 가상 목록의 줄은 `useGlide(목록 ref, rows)`, 카드 묶음은 `stagger`, 막대는 `animate-grow`.

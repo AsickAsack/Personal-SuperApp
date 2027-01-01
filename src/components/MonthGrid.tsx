@@ -46,7 +46,7 @@ export function MonthGrid(props: {
           </span>
         ))}
       </div>
-      <Slide value={shown.month} className="grid grid-cols-7 text-center text-xs">
+      <Slide value={shown.month} className="grid animate-none grid-cols-7 text-center text-xs">
         {dayRange(startOfWeek(shown.month), 42).map((day) => (
           <button
             key={day}

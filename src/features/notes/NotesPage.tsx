@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { PageHeader } from "@/app/PageHeader";
 import { useRoute } from "@/app/router";
 import { SidebarPanel } from "@/app/Sidebar";
 import { NoteTreeContext } from "./context";
@@ -37,7 +38,7 @@ export function NotesPage() {
     <NoteTreeContext value={tree}>
       <NoteActionsProvider tree={tree} onCreated={(note) => (created.current = note.id)}>
         <SidebarPanel>{tree && <PageTree tree={tree} currentId={id} expanded={expanded} onToggle={toggle} />}</SidebarPanel>
-        {id ? <LoadedNote noteId={id} autoFocus={created.current === id} /> : tree && <NotesHome tree={tree} />}
+        {id ? <LoadedNote noteId={id} autoFocus={created.current === id} /> : tree ? <NotesHome tree={tree} /> : <PageHeader title="메모" />}
       </NoteActionsProvider>
     </NoteTreeContext>
   );
