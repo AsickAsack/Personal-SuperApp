@@ -1,6 +1,6 @@
 [package]
 name = "superapp"
-version = "0.5.0"
+version = "0.6.0"
 description = "Dovle: notes, calendar, projects and ledger in one place"
 authors = ["junwoo314"]
 license = "MIT"

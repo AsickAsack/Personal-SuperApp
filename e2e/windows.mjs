@@ -213,6 +213,17 @@ const steps = {
     await page.getByRole("option", { name: "국민은행" }).click();
     await button("저장").click();
     await page.getByRole("main").getByText("965,000").first().waitFor();
+    // 오늘 시작하는 고정 내역은 바로 한 건 기록된다.
+    await go("#/ledger/recurring");
+    await button("고정 내역 추가").click();
+    await page.fill("#rc-name", "넷플릭스");
+    await page.fill("#rc-amount", "17000");
+    await page.click("#rc-account");
+    await page.getByRole("option", { name: "국민은행" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: /^(저장|추가)$/ }).click();
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    await go("#/ledger/summary");
+    await page.getByRole("main").getByText("948,000").first().waitFor();
     await shot("4-가계부");
   },
   async "전체 검색이 모든 기능에서 찾는다"() {
@@ -290,7 +301,12 @@ const steps = {
     await page.locator("[data-item]").first().waitFor();
     assert.equal(await page.locator("[data-item]").getByLabel("작업 이름").first().inputValue(), "견적 받기");
     await go("#/ledger/summary");
-    await page.getByRole("main").getByText("965,000").first().waitFor();
+    // 고정 내역이 두 번 기록되면 잔액이 달라진다.
+    await page.getByRole("main").getByText("948,000").first().waitFor();
+    await shot("8-덮어 설치한 뒤 가계부");
+    await go("#/ledger/recurring");
+    await page.getByRole("main").getByText("넷플릭스").first().waitFor();
+    await go("#/ledger/list");
     await page.getByRole("main").getByText("이마트").first().waitFor();
   },
   async "앱 안에서 새 버전으로 업데이트한다"() {
