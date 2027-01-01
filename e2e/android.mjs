@@ -128,7 +128,16 @@ const steps = {
     sms("[Web발신] KB국민카드1*2*승인 홍*동 1,111원 일시불 01/05 12:00 안고른가게");
     await sleep(4000);
     await tap("다른 앱");
+    // 목록이 길면 아래 탭을 누르게 되니, 밀어 올리고 바로 아래의 검색 칸에서 이름으로 줄인다.
+    shell("input swipe 540 800 540 200 400");
+    await sleep(1500);
+    const more = await see("다른 앱");
+    shell(`input tap ${more.x + 200} ${more.y + 115}`);
     await sleep(1000);
+    shell("input text Messag");
+    shell("input keyevent BACK");
+    await sleep(1500);
+    shot("5-앱 고르기");
     const name = screen().map((node) => node.text).find((text) => /^(Messages|Messaging|메시지)$/.test(text));
     assert.ok(name, "문자 앱이 목록에 없다");
     await tap(name);
