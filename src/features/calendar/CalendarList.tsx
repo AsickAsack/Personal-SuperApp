@@ -1,4 +1,4 @@
-import { MoreHorizontal, Plus } from "lucide-react";
+import { ArrowRightLeft, MoreHorizontal, Plus } from "lucide-react";
 import { useState } from "react";
 import { SidebarHeading } from "@/app/Sidebar";
 import { ColorPicker } from "@/components/ColorPicker";
@@ -16,6 +16,8 @@ export function CalendarList(props: {
   onToggle: (id: string) => void;
   onSave: (calendar: { id?: string; name: string; color: TagColor }) => void;
   onDelete: (calendar: Calendar) => void;
+  /** 다른 공간으로 옮기기. 옮길 공간이 없으면 생략한다. */
+  onMove?: (calendar: Calendar) => void;
 }) {
   return (
     <div className="flex min-h-0 flex-col">
@@ -48,7 +50,7 @@ export function CalendarList(props: {
                 />
                 <span className={cn("truncate", !shown && "text-muted-foreground")}>{c.name}</span>
               </button>
-              <CalendarForm calendar={c} onSave={props.onSave} onDelete={props.calendars.length > 1 ? () => props.onDelete(c) : undefined}>
+              <CalendarForm calendar={c} onSave={props.onSave} {...(props.calendars.length > 1 && { onDelete: () => props.onDelete(c), onMove: props.onMove && (() => props.onMove!(c)) })}>
                 <Button
                   variant="ghost"
                   size="icon-xs"
@@ -70,6 +72,7 @@ function CalendarForm(props: {
   calendar?: Calendar;
   onSave: (calendar: { id?: string; name: string; color: TagColor }) => void;
   onDelete?: () => void;
+  onMove?: () => void;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -99,6 +102,19 @@ function CalendarForm(props: {
         >
           <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="캘린더 이름" aria-label="캘린더 이름" className="h-8" />
           <ColorPicker value={color} onChange={setColor} />
+          {props.onMove && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setOpen(false);
+                props.onMove!();
+              }}
+            >
+              <ArrowRightLeft /> 다른 공간으로 옮기기
+            </Button>
+          )}
           <div className="flex justify-between">
             {props.onDelete ? (
               <Button

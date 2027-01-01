@@ -1,8 +1,9 @@
 import { useEffect } from "react";
 import { toast } from "sonner";
-import { useRepos } from "@/app/context";
+import type { Storage } from "@/data";
 import { isTauri } from "@/data/db";
 import type { Occurrence } from "@/data/events";
+import type { Space } from "@/data/spaces";
 import { addDays, fromWall, today } from "@/lib/dates";
 import { timeLabel } from "./AgendaView";
 
@@ -21,10 +22,10 @@ export function dueReminders(list: Occurrence[], after: number, until: number) {
   });
 }
 
-/** 앱이 켜져 있는 동안 일정 알림을 띄운다. */
-export function useReminders() {
-  const { events } = useRepos();
+/** 앱이 켜져 있는 동안 일정 알림을 띄운다. 회사 일정을 놓치지 않도록 지금 보지 않는 공간의 일정도 알린다. */
+export function useReminders(storage: Storage, spaces: Space[]) {
   useEffect(() => {
+    const sources = spaces.map((space) => ({ space, events: storage.openSpace(space.id).events }));
     let running = false;
     const check = async () => {
       if (running) return;
@@ -32,9 +33,13 @@ export function useReminders() {
       try {
         const now = Date.now();
         const last = Math.max(Number(localStorage.getItem(LAST)) || now, now - CATCH_UP);
-        const list = await events.between(addDays(today(), -1), addDays(today(), 8));
+        const due = await Promise.all(
+          sources.map(async ({ space, events }) =>
+            dueReminders(await events.between(addDays(today(), -1), addDays(today(), 8)), last, now).map((d) => ({ ...d, space })),
+          ),
+        );
         localStorage.setItem(LAST, String(now));
-        for (const { occurrence } of dueReminders(list, last, now)) await notify(occurrence);
+        for (const { occurrence, space } of due.flat()) await notify(occurrence, sources.length > 1 ? space.name : "");
       } finally {
         running = false;
       }
@@ -42,12 +47,12 @@ export function useReminders() {
     void check();
     const id = setInterval(() => void check(), 15_000);
     return () => clearInterval(id);
-  }, [events]);
+  }, [storage, spaces]);
 }
 
-async function notify(o: Occurrence) {
+async function notify(o: Occurrence, spaceName: string) {
   const title = o.event.title || "제목 없는 일정";
-  const body = [timeLabel(o), o.event.location].filter(Boolean).join(" · ");
+  const body = [spaceName, timeLabel(o), o.event.location].filter(Boolean).join(" · ");
   if (isTauri()) {
     const { isPermissionGranted, requestPermission, sendNotification } = await import("@tauri-apps/plugin-notification");
     if ((await isPermissionGranted()) || (await requestPermission()) === "granted") return sendNotification({ title, body });

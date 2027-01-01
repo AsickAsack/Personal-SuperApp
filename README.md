@@ -9,7 +9,7 @@ pnpm dev            # 브라우저에서 화면만 (http://localhost:1420, Index
 pnpm tauri dev      # 데스크톱 앱
 pnpm test           # 단위 시험
 ```
-화면 시험(`pnpm dev`를 켠 채): `CHROME=<크롬 실행 파일> node e2e/hangul.mjs`(한글 조합 입력 흉내), `notes.mjs`(메모), `ledger.mjs`(가계부), `planner.mjs`(캘린더, 프로젝트), `themes.mjs`(테마). 단위 시험과 화면 시험은 main에 올릴 때마다 GitHub Actions가 모두 돌린다.
+화면 시험(`pnpm dev`를 켠 채): `CHROME=<크롬 실행 파일> node e2e/hangul.mjs`(한글 조합 입력 흉내), `notes.mjs`(메모), `ledger.mjs`(가계부), `planner.mjs`(캘린더, 프로젝트), `spaces.mjs`(공간), `themes.mjs`(테마). 단위 시험과 화면 시험은 main에 올릴 때마다 GitHub Actions가 모두 돌린다.
 
 ## 설치 파일
 ```
@@ -40,6 +40,9 @@ pnpm tauri android build --apk --target aarch64      # 안드로이드
 ### 공간
 - `storage.openSpace(id)`가 한 공간만 보는 저장소를 만들고, 화면은 `useRepos()`로 그것만 받는다. 공간 저장소의 새 조회에는 공간 조건을 넣고 `spaces.test.ts`에 시험을 더한다.
 - `space_id`는 가장 위의 행(`calendars`, `projects`, 최상위 `notes`)에만 적는다. 일정, 작업, 하위 페이지는 위를 따라간다. 메모의 공간은 `note_spaces` 보기로 찾는다.
+- 지금 공간은 주소(`#/@<공간>/notes/...`)에 있다. `navigate`, `hrefFor`는 지금 공간 안에서 움직이고, 공간은 `switchSpace(id)`로 바꾼다. 공간 목록과 지금 공간은 `useApp()`의 `spaces`, `space`.
+- 일정 알림은 모든 공간의 것을 띄운다. 가계부 검색 결과는 기본 공간이나 가계부를 보고 있을 때만 나온다(`features.tsx`의 `shared`).
+- 통째로 옮기기는 `<MoveToSpace>`와 저장소의 `moveToSpace`, `moveCalendar`를 쓴다.
 - 기본 공간(`DEFAULT_SPACE`)은 모든 기기에서 id가 같고 지울 수 없다. 공간을 지우면 그 행에만 표시하므로 되살리면 내용이 모두 돌아온다.
 - 앱이나 마이그레이션이 저절로 만드는 행은 id를 고정하고(`uuidFrom`) 수정시각을 0으로 둔다. 새 기기의 기본값이 이미 고쳐 둔 것을 덮지 않게 하기 위해서다.
 

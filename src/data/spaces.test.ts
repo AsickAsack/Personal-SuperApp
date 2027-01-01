@@ -126,6 +126,7 @@ test("공간을 지우면 내용이 숨고, 되살리면 돌아온다. 기본 �
   await work.notes.create({ title: "회사 메모" });
   await spaces.remove(workId);
   expect((await spaces.list()).map((s) => s.id)).toEqual([DEFAULT_SPACE]);
+  expect((await spaces.removed()).map((s) => s.name)).toEqual(["회사1"]);
   expect(await home.notes.list()).toEqual([]);
   await spaces.restore(workId);
   expect((await spaces.list()).map((s) => s.name)).toEqual(["개인", "회사1"]);

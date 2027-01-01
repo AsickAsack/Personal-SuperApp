@@ -1,28 +1,49 @@
 import { useSyncExternalStore } from "react";
+import { DEFAULT_SPACE } from "@/data/spaces";
 
 export type FeatureId = "notes" | "calendar" | "projects" | "ledger";
 
 export interface Route {
+  /** 지금 공간의 id. 주소에 함께 적으므로 뒤로 가기를 누르면 공간도 되돌아간다. */
+  space: string;
   feature: FeatureId;
-  /** 기능 안의 나머지 경로. "#/projects/abc/board"이면 ["abc", "board"] */
+  /** 기능 안의 나머지 경로. "#/@<공간>/projects/abc/board"이면 ["abc", "board"] */
   params: string[];
 }
 
 const LAST = "last-route";
 const FEATURE_IDS: FeatureId[] = ["notes", "calendar", "projects", "ledger"];
+/** 열어 둔 것이 공간마다 다른 기능. 공간을 바꾸면 그 공간에서 마지막으로 보던 곳을 연다. */
+const REMEMBERED: FeatureId[] = ["notes", "projects"];
+const placeKey = (space: string, feature: FeatureId) => `last-place:${space}:${feature}`;
 
-function parse(hash: string): Route {
-  const [feature, ...params] = hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
-  return { feature: FEATURE_IDS.find((id) => id === feature) ?? "notes", params };
+const format = ({ space, feature, params }: Route) => `#/${[`@${space}`, feature, ...params].map(encodeURIComponent).join("/").replace("%40", "@")}`;
+
+/** 공간이 없는 주소는 지금 공간으로 본다. */
+function parse(hash: string, space: string): Route {
+  const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
+  if (parts[0]?.startsWith("@")) space = parts.shift()!.slice(1);
+  const [feature, ...params] = parts;
+  return { space, feature: FEATURE_IDS.find((id) => id === feature) ?? "notes", params };
 }
 
-if (!location.hash) history.replaceState(null, "", localStorage.getItem(LAST) ?? "#/notes");
-let current = parse(location.hash);
+function read(space: string): Route {
+  const route = parse(location.hash, space);
+  const full = format(route);
+  // 뒤로 가기가 공간까지 기억하도록 주소를 늘 온전하게 적어 둔다.
+  if (location.hash !== full) history.replaceState(null, "", full);
+  localStorage.setItem(LAST, full);
+  if (REMEMBERED.includes(route.feature)) localStorage.setItem(placeKey(route.space, route.feature), JSON.stringify(route.params));
+  return route;
+}
+
+const last = localStorage.getItem(LAST) ?? "";
+if (!location.hash) history.replaceState(null, "", last || "#/notes");
+let current = read(parse(last, DEFAULT_SPACE).space);
 
 const listeners = new Set<() => void>();
 window.addEventListener("hashchange", () => {
-  current = parse(location.hash);
-  localStorage.setItem(LAST, location.hash);
+  current = read(current.space);
   listeners.forEach((l) => l());
 });
 const subscribe = (listener: () => void) => {
@@ -30,11 +51,11 @@ const subscribe = (listener: () => void) => {
   return () => void listeners.delete(listener);
 };
 
-/** 현재 화면. 주소(#/기능/...)가 원본이라 뒤로 가기와 앱 재시작 뒤에도 유지된다. */
+/** 현재 화면. 주소(#/@공간/기능/...)가 원본이라 뒤로 가기와 앱 재시작 뒤에도 유지된다. */
 export const useRoute = () => useSyncExternalStore(subscribe, () => current);
 
-export const hrefFor = (feature: FeatureId, ...params: string[]) =>
-  `#/${[feature, ...params.map(encodeURIComponent)].join("/")}`;
+/** 지금 공간 안의 주소 */
+export const hrefFor = (feature: FeatureId, ...params: string[]) => format({ space: current.space, feature, params });
 
 export function navigate(feature: FeatureId, ...params: string[]) {
   location.hash = hrefFor(feature, ...params);
@@ -47,3 +68,11 @@ export function replaceRoute(feature: FeatureId, ...params: string[]) {
 
 /** 어느 화면에서든 메모를 연다. */
 export const openNote = (id: string) => navigate("notes", id);
+
+/** 같은 기능을 보는 채로 공간만 바꾼다. */
+export function switchSpace(space: string) {
+  if (space === current.space) return;
+  const { feature, params } = current;
+  const place = REMEMBERED.includes(feature) ? (JSON.parse(localStorage.getItem(placeKey(space, feature)) ?? "[]") as string[]) : params;
+  location.hash = format({ space, feature, params: place });
+}

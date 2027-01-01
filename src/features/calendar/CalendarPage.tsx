@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/app/PageHeader";
 import { SidebarPanel } from "@/app/Sidebar";
 import { useRepos } from "@/app/context";
+import { MoveToSpace, useCanMoveSpace } from "@/app/MoveToSpace";
 import { replaceRoute, useRoute } from "@/app/router";
 import { MonthGrid } from "@/components/MonthGrid";
 import { Button } from "@/components/ui/button";
@@ -47,6 +48,8 @@ export function CalendarPage() {
   const [editing, setEditing] = useState<Editing>();
   const [asking, setAsking] = useState<{ action: "update" | "remove"; run: (scope: EditScope) => void }>();
   const [deleting, setDeleting] = useState<Calendar>();
+  const canMoveSpace = useCanMoveSpace();
+  const [moving, setMoving] = useState<Calendar>();
   const [query, setQuery] = useState<string>();
 
   const [from, to] = useMemo((): [Day, Day] => {
@@ -180,6 +183,7 @@ export function CalendarPage() {
           onToggle={(id) => setHidden(hidden.has(id) ? [...hidden].filter((x) => x !== id) : [...hidden, id])}
           onSave={(c) => void repo.saveCalendar(c)}
           onDelete={setDeleting}
+          onMove={canMoveSpace ? setMoving : undefined}
         />
         <label className="mt-3 flex h-7.5 shrink-0 items-center justify-between px-2 text-sm">
           음력 표시
@@ -307,6 +311,14 @@ export function CalendarPage() {
         </DialogContent>
       </Dialog>
 
+      <MoveToSpace
+        name={moving?.name}
+        description="이 캘린더에 적은 일정도 모두 함께 옮깁니다."
+        onMove={async (spaceId) => {
+          if (moving) await repo.moveCalendar(moving.id, spaceId);
+        }}
+        onClose={() => setMoving(undefined)}
+      />
       <Dialog open={!!deleting} onOpenChange={(next) => !next && setDeleting(undefined)}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>

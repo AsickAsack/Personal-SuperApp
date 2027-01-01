@@ -15,6 +15,8 @@ export interface Space {
 
 export interface SpacesRepository {
   list(): Promise<Space[]>;
+  /** 지운 공간. 최근에 지운 것부터 */
+  removed(): Promise<Space[]>;
   create(name: string, color: TagColor): Promise<string>;
   update(id: string, patch: { name: string; color: TagColor }): Promise<void>;
   /** 공간에만 지운 표시를 한다. 안의 내용은 그대로 남아 어디에도 보이지 않고, restore로 모두 되돌아온다. */
@@ -39,6 +41,7 @@ export function createSpacesRepository(db: SqlDb, now: () => number = Date.now):
 
   return {
     list,
+    removed: () => db.select<Space>("SELECT id, name, color, sort_key AS sortKey FROM spaces WHERE deleted = 1 ORDER BY updated_at DESC"),
     async create(name, color) {
       const id = crypto.randomUUID();
       const at = now();

@@ -63,7 +63,7 @@ export function LoadedNote({ noteId, autoFocus, embedded = false }: { noteId: st
   return (
     <>
       {!embedded && <PageHeader />}
-      {current && <p className="p-10 text-center text-sm text-muted-foreground">이 페이지는 지워졌거나 이 기기에 없습니다.</p>}
+      {current && <p className="p-10 text-center text-sm text-muted-foreground">이 페이지는 지워졌거나 이 공간에 없습니다.</p>}
     </>
   );
 }

@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { useRepos } from "./context";
+import { DEFAULT_SPACE } from "@/data/spaces";
+import { useApp } from "./context";
 import { FEATURES } from "./features";
-import { navigate, openNote } from "./router";
+import { navigate, openNote, useRoute } from "./router";
 import type { SearchResult } from "./search";
 import { NotebookPen } from "lucide-react";
 
@@ -21,7 +22,8 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
 }
 
 function Palette({ close }: { close: () => void }) {
-  const repos = useRepos();
+  const { repos, space } = useApp();
+  const { feature } = useRoute();
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<{ query: string; groups: { label: string; results: SearchResult[] }[] }>();
   const [selected, setSelected] = useState("");
@@ -30,7 +32,7 @@ function Palette({ close }: { close: () => void }) {
     let live = true;
     const timer = window.setTimeout(async () => {
       const groups = await Promise.all(
-        FEATURES.filter((f) => f.search).map(async (f) => ({ label: f.label, results: await f.search!(query, repos).catch(() => []) })),
+        FEATURES.filter((f) => f.search && (!f.shared || space.id === DEFAULT_SPACE || feature === f.id)).map(async (f) => ({ label: f.label, results: await f.search!(query, repos).catch(() => []) })),
       );
       if (!live) return;
       setFound({ query, groups: groups.filter((g) => g.results.length > 0) });
@@ -41,7 +43,7 @@ function Palette({ close }: { close: () => void }) {
       live = false;
       window.clearTimeout(timer);
     };
-  }, [query, repos]);
+  }, [query, repos, space.id, feature]);
 
   const run = (action: () => void) => () => {
     close();
