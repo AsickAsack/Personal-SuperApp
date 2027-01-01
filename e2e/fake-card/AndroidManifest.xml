@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 에뮬레이터 시험에서 카드사 앱 대신 결제 알림을 띄우는 앱. 패키지 이름만 같고 시험 기기에만 설치한다. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.kbcard.cxh.appcard">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <application android:label="KB Pay">
+        <activity android:name="dovle.fakecard.Main" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

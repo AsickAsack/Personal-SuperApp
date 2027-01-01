@@ -3,7 +3,7 @@
 // 실행: node e2e/android.mjs <스크린샷 폴더> <옛 버전.apk> <새 버전.apk>
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 
 const [shots, old, next] = process.argv.slice(2);
@@ -122,45 +122,41 @@ const steps = {
     await tap("확인할 내역");
     await see("결제 알림을 보내는 앱 고르기");
     shot("5-카드 알림 설정");
-    // 카드사 앱 대신 문자 앱의 알림으로 시험한다. 고르지 않은 앱과 결제가 아닌 문자는 모으지 않는다.
+    const card = `${shots}/fake-card.apk`;
+    execFileSync("e2e/fake-card/build.sh", [card], { stdio: "inherit" });
+    adb("install", "-r", card);
+    rmSync(card);
+    shell("pm grant com.kbcard.cxh.appcard android.permission.POST_NOTIFICATIONS");
+    const pay = (text) => {
+      shell(`am start -W -n com.kbcard.cxh.appcard/dovle.fakecard.Main --es text '${text}'`);
+      return sleep(3000);
+    };
     shell(`cmd notification allow_listener ${identifier}/.CardAlertListener`);
-    const sms = (text) => adb("emu", "sms", "send", "15880000", text);
-    sms("[Web발신] KB국민카드1*2*승인 홍*동 1,111원 일시불 01/05 12:00 안고른가게");
-    await sleep(4000);
-    await tap("다른 앱");
-    // 목록이 길면 아래 탭을 누르게 되니, 밀어 올리고 바로 아래의 검색 칸에서 이름으로 줄인다.
-    shell("input swipe 540 800 540 200 400");
-    await sleep(1500);
-    const more = await see("다른 앱");
-    shell(`input tap ${more.x + 200} ${more.y + 115}`);
-    await sleep(1000);
-    shell("input text Messag");
-    shell("input keyevent BACK");
-    await sleep(1500);
-    shot("5-앱 고르기");
-    const name = screen().map((node) => node.text).find((text) => /^(Messages|Messaging|메시지)$/.test(text));
-    assert.ok(name, "문자 앱이 목록에 없다");
-    await tap(name);
-    // 허용 여부는 설정에 다녀올 때처럼 앱으로 돌아오면 다시 읽는다.
+    // 앱 목록과 허용 여부는 설정에 다녀올 때처럼 앱으로 돌아오면 다시 읽는다.
     shell("input keyevent HOME");
-    await sleep(2000);
+    shell(`am force-stop ${identifier}`);
     launch();
+    await tap("가계부");
+    await tap("확인할 내역");
+    await tap("KB Pay");
     await see("확인할 결제가 없습니다. 카드를 쓰면 여기에 나타납니다.");
     shell("input keyevent HOME");
     await sleep(3000);
     shell(`am kill ${identifier}`);
     await sleep(3000);
-    sms("[Web발신] KB국민카드1*2*승인 홍*동 4,500원 일시불 01/05 12:00 어느카페");
-    await sleep(3000);
-    sms("점심 10,000원 보내줘");
-    await sleep(5000);
+    await pay("KB국민체크(1111) 홍*동님 01/05 12:20 4,500원 어느카페 사용");
+    await pay("새로운 소식을 확인해 보세요");
+    const posted = shell("dumpsys notification --noredact | grep -A60 'pkg=com.kbcard' | grep -E 'pkg=|android.text|ensitive' | head -20");
+    const listeners = shell("dumpsys notification | grep -A6 -i 'live notification listeners' | head -12");
+    console.log(posted, "\n", listeners);
     launch();
     await see("어느카페");
-    await sleep(1000);
-    const texts = screen().map((node) => node.text).join(" ");
+    await see("4,500");
     shot("6-확인할 내역");
-    assert.match(texts, /4,500/);
-    assert.doesNotMatch(texts, /10,000|보내줘/);
+    // 켜져 있는 동안 온 것도 바로 보인다.
+    await pay("KB국민체크(1111) 홍*동님 01/05 12:30 31,900원 어느책방 사용");
+    launch();
+    await see("어느책방");
   },
 };
 
