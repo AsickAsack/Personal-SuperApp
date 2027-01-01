@@ -6,12 +6,20 @@ public sealed record LoginRequest(string AuthKey, string DeviceName);
 public sealed record PasswordRequest(string AuthKey, string Salt, int Iterations, string WrappedKey);
 public sealed record PushRequest(string Since, List<SyncRecord> Records);
 
+/// <summary>코드나 암호를 맞혀 볼 수 있는 요청. 횟수를 제한한다.</summary>
+public sealed record LoginAttempt;
+/// <summary>연결된 기기만 쓸 수 있는 요청.</summary>
+public sealed record DeviceOnly;
+
 /// <summary>앱과 주고받는 HTTP 약속. 이전 앱과 맞지 않게 바뀌면 Protocol을 올린다.</summary>
 public static class Api
 {
     public const int Protocol = 1;
-    public const string LoginLimit = "login";
-    public const long MaxPushBytes = 32 * 1024 * 1024;
+    /// <summary>1분에 받는 로그인 수. 주소마다, 그리고 서버 전체로</summary>
+    public const int LoginsPerAddress = 10, LoginsInTotal = 30;
+    /// <summary>연결되지 않은 곳에서 보낼 수 있는 크기. 로그인에 필요한 만큼만 받는다.</summary>
+    public const long MaxAnonymousBytes = 16 * 1024;
+    const long MaxPushBytes = 32 * 1024 * 1024;
     const int MaxPushRecords = 1000;
     const int MaxWaitSeconds = 50;
     public static readonly string Version = Assembly.GetExecutingAssembly().GetName().Version!.ToString(3);
@@ -30,21 +38,16 @@ public static class Api
             if (!store.CreateAccount(r.SetupCode.Trim().ToUpperInvariant(), new(r.Salt, r.Iterations, r.WrappedKey), r.AuthKey)) return Results.StatusCode(403);
             var (id, token) = store.AddDevice(CleanName(r.DeviceName));
             return Results.Ok(new { deviceId = id, token });
-        }).RequireRateLimiting(LoginLimit);
+        }).WithMetadata(new LoginAttempt());
 
         app.MapPost("/api/login", (LoginRequest r, Store store) =>
         {
             if (!store.CheckAuthKey(r.AuthKey)) return Results.StatusCode(403);
             var (id, token) = store.AddDevice(CleanName(r.DeviceName));
             return Results.Ok(new { deviceId = id, token, wrappedKey = store.GetAccount()!.WrappedKey });
-        }).RequireRateLimiting(LoginLimit);
+        }).WithMetadata(new LoginAttempt());
 
-        var api = app.MapGroup("/api").AddEndpointFilter(async (context, next) =>
-        {
-            if (DeviceOf(context.HttpContext) is not { } device) return Results.Unauthorized();
-            context.HttpContext.Items["device"] = device;
-            return await next(context);
-        });
+        var api = app.MapGroup("/api").WithMetadata(new DeviceOnly());
 
         api.MapGet("/changes", async (string since, int? wait, Store store, HttpContext http) =>
         {
@@ -95,6 +98,28 @@ public static class Api
             return Results.NoContent();
         });
     }
+
+    /// <summary>본문을 읽기 전에 기기를 확인한다. 모르는 곳에서 보낸 큰 본문에 메모리를 쓰지 않는다.</summary>
+    public static void UseDeviceCheck(this WebApplication app) => app.Use(async (http, next) =>
+    {
+        if (http.GetEndpoint()?.Metadata.GetMetadata<DeviceOnly>() is not null)
+        {
+            if (DeviceOf(http) is not { } device)
+            {
+                http.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return;
+            }
+            http.Items["device"] = device;
+            http.Features.Get<IHttpMaxRequestBodySizeFeature>()!.MaxRequestBodySize = MaxPushBytes;
+        }
+        await next(http);
+    });
+
+    /// <summary>요청을 보낸 곳. 프록시(Caddy, Tailscale)를 거치면 프록시가 본 주소를 쓴다. 꾸며 낼 수 있는 앞쪽 값은 믿지 않는다.</summary>
+    public static string ClientAddress(HttpContext http) =>
+        http.Request.Headers["X-Forwarded-For"].ToString().Split(',')[^1].Trim() is { Length: > 0 and < 50 } forwarded
+            ? forwarded
+            : http.Connection.RemoteIpAddress?.ToString() ?? "";
 
     static string? DeviceOf(HttpContext http) =>
         http.Request.Headers.Authorization.ToString() is var header && header.StartsWith("Bearer ", StringComparison.Ordinal)

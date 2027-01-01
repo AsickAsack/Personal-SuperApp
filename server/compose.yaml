@@ -1,13 +1,23 @@
 # 동기화 서버. 쓰는 법은 docs/self-hosting.md
 #   docker compose up -d                                   서버만 (이 컴퓨터나 Tailscale에서 접속)
-#   docker compose --profile https up -d                   내 도메인과 HTTPS까지 (.env의 DOMAIN)
+#   docker compose --profile https up -d                   내 도메인이나 공인 IP로 HTTPS까지 (.env의 DOMAIN)
 #   docker compose --profile https --profile backup up -d  날마다 서버 밖으로 백업까지
 name: sync-server
+
+# 모든 서비스에 공통. 기록이 디스크를 채우지 않게 하고, 프로그램이 권한을 더 얻지 못하게 한다.
+x-common: &common
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+  security_opt: ["no-new-privileges:true"]
+
 services:
   server:
     build: .
     image: sync-server
-    restart: unless-stopped
+    <<: *common
+    cap_drop: [ALL]
     ports:
       - "${BIND:-127.0.0.1}:${PORT:-8080}:8080"
     environment:
@@ -18,9 +28,21 @@ services:
   caddy:
     profiles: [https]
     image: caddy:2
-    restart: unless-stopped
+    <<: *common
     depends_on: [server]
-    command: caddy reverse-proxy --from ${DOMAIN:-localhost} --to server:8080
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    # 도메인 대신 공인 IP를 적으면 Let's Encrypt의 IP 인증서(6일짜리, 저절로 갱신)를 받는다.
+    # IP로 접속하는 앱은 서버 이름을 알려 주지 않아 default_sni가 있어야 한다.
+    command:
+      - sh
+      - -c
+      - |
+        case "$$DOMAIN" in
+          *[!0-9.]*) printf '%s {\n reverse_proxy server:8080\n}\n' "$$DOMAIN" ;;
+          *) printf '{\n default_sni %s\n}\nhttps://%s {\n tls {\n  issuer acme {\n   profile shortlived\n  }\n }\n reverse_proxy server:8080\n}\n' "$$DOMAIN" "$$DOMAIN" ;;
+        esac > /etc/caddy/Caddyfile
+        exec caddy run --config /etc/caddy/Caddyfile
     ports:
       - "80:80"
       - "443:443"
@@ -31,7 +53,7 @@ services:
   backup:
     profiles: [backup]
     image: rclone/rclone:1
-    restart: unless-stopped
+    <<: *common
     depends_on: [server]
     env_file:
       - path: .env

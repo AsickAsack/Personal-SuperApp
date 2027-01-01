@@ -1,5 +1,4 @@
 using System.Threading.RateLimiting;
-using Microsoft.AspNetCore.RateLimiting;
 
 var settings = Settings.FromEnvironment();
 
@@ -15,19 +14,23 @@ switch (args)
 var builder = WebApplication.CreateSlimBuilder(args);
 builder.Logging.AddSimpleConsole(o => o.SingleLine = true).AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
 builder.WebHost.UseUrls($"http://{settings.Host}:{settings.Port}");
-builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = Api.MaxPushBytes);
+builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = Api.MaxAnonymousBytes);
 builder.Services.AddSingleton(settings).AddSingleton<Store>().AddSingleton<FileStore>().AddHostedService<BackupService>();
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(settings.CorsOrigins).AllowAnyHeader().AllowAnyMethod()));
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    // 프록시 뒤에서는 접속 주소를 믿을 수 없어 서버 전체로 센다. 이미 연결된 기기는 영향을 받지 않는다.
-    o.AddFixedWindowLimiter(Api.LoginLimit, w => (w.PermitLimit, w.Window, w.QueueProcessingOrder) = (20, TimeSpan.FromMinutes(1), QueueProcessingOrder.OldestFirst));
+    // 한 곳에서 계속 시도해도 다른 곳의 로그인을 막지 못하게 주소마다 먼저 세고, 여러 곳에서 나눠 시도하는 것은 전체로 막는다.
+    // 이미 연결된 기기의 동기화는 세지 않는다.
+    o.GlobalLimiter = PartitionedRateLimiter.CreateChained(
+        LoginLimiter(Api.LoginsPerAddress, Api.ClientAddress),
+        LoginLimiter(Api.LoginsInTotal, _ => ""));
 });
 
 var app = builder.Build();
 app.UseCors();
 app.UseRateLimiter();
+app.UseDeviceCheck();
 app.MapApi();
 
 var store = app.Services.GetRequiredService<Store>();
@@ -47,3 +50,8 @@ catch (IOException e) when (e.InnerException is Microsoft.AspNetCore.Connections
     Console.Error.WriteLine($"포트 {settings.Port}를 다른 프로그램이 쓰고 있습니다. PORT 환경 변수로 다른 번호를 정하세요.");
     return 1;
 }
+
+static PartitionedRateLimiter<HttpContext> LoginLimiter(int perMinute, Func<HttpContext, string> key) =>
+    PartitionedRateLimiter.Create<HttpContext, string>(http => http.GetEndpoint()?.Metadata.GetMetadata<LoginAttempt>() is null
+        ? RateLimitPartition.GetNoLimiter("")
+        : RateLimitPartition.GetFixedWindowLimiter("login " + key(http), _ => new() { PermitLimit = perMinute, Window = TimeSpan.FromMinutes(1) }));

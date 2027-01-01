@@ -296,6 +296,24 @@ test("암호와 기기 연결", async () => {
   expect(await a.sync.devices()).toHaveLength(1);
 }, LONG);
 
+test("모르는 곳에서 오는 요청을 막는다", async () => {
+  const server = await startServer();
+  const post = (path: string, size: number, from?: string) =>
+    fetch(`${server.url}/api/${path}`, { method: "POST", headers: { "Content-Type": "application/json", ...(from && { "X-Forwarded-For": from }) }, body: JSON.stringify({ authKey: "x".repeat(size), deviceName: "a" }) }).then((r) => r.status);
+  // 큰 본문은 읽지 않고 거절한다.
+  expect(await post("changes", 100_000)).toBe(401);
+  expect(await post("login", 100_000, "9.9.9.9")).toBe(413);
+  // 한 곳에서 계속 시도하면 막히지만, 앞쪽 주소를 꾸며도 소용없고 다른 곳은 그대로 된다.
+  const tries = [];
+  for (let i = 0; i < 11; i++) tries.push(await post("login", 40, `${i}.1.1.1, 1.2.3.4`));
+  expect(tries).toEqual([...Array(10).fill(403), 429]);
+  expect(await post("login", 40, "5.6.7.8")).toBe(403);
+  // 여러 곳에서 나눠 시도해도 전체 수를 넘지 못한다.
+  const spread = [];
+  for (let i = 0; i < 30; i++) spread.push(await post("login", 40, `7.7.7.${i}`));
+  expect(spread).toContain(429);
+}, LONG);
+
 test("이전 버전 앱이 모르는 표와 열을 잃어버리지 않는다", async () => {
   const server = await startServer();
   const [a, old] = [await device(), await device()];

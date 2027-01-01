@@ -6,7 +6,6 @@ import example from "../../../server/.env.example?raw";
 import apiServer from "../../../server/Api.cs?raw";
 import backup from "../../../server/Backup.cs?raw";
 import compose from "../../../server/compose.yaml?raw";
-import program from "../../../server/Program.cs?raw";
 import settings from "../../../server/Settings.cs?raw";
 import button from "../../app/sync/SyncButton.tsx?raw";
 import dialog from "../../app/sync/SyncDialog.tsx?raw";
@@ -26,7 +25,8 @@ test("가이드의 구성과 서비스가 실제로 있다", () => {
   for (const name of all(guide + aws, /--profile (\w+)/g)) expect(profiles).toContain(name);
   for (const name of all(guide + aws, /docker compose (?:run --rm|logs|stop) ([\w-]+)/g)) expect(compose).toContain(`\n  ${name}:\n`);
   expect(guide).toContain(`최근 ${/Keep = (\d+)/.exec(backup)![1]}개`);
-  expect(guide).toContain(`1분에 ${/PermitLimit, [^=]+= \((\d+)/.exec(program)![1]}번`);
+  const [, perAddress, total] = /LoginsPerAddress = (\d+), LoginsInTotal = (\d+)/.exec(apiServer)!;
+  expect(guide).toContain(`한 곳에서 1분에 ${perAddress}번, 서버 전체에서 1분에 ${total}번`);
 });
 
 test("가이드에서 말하는 화면 글자가 앱에 있다", () => {

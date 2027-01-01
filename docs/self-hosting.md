@@ -25,9 +25,9 @@ Docker 없이 켜려면 [.NET 10 SDK](https://dotnet.microsoft.com/download)를 
 
 처음에는 서버를 켠 컴퓨터 안에서만 닿습니다. 아래 셋 중 하나를 고르세요.
 
-### 가. Tailscale (권장)
+### 가. Tailscale (인터넷에 열지 않기)
 
-도메인이 필요 없고 인터넷에 포트를 열지 않습니다. 내 기기끼리만 이어지는 사설망입니다.
+도메인이 필요 없고 인터넷에 포트를 열지 않아 가장 안전합니다. 대신 쓸 기기마다 Tailscale을 깔아야 합니다. 집에 있는 컴퓨터를 서버로 쓸 때 알맞습니다.
 
 1. 서버와 쓸 기기(폰 포함)에 [Tailscale](https://tailscale.com/download)을 설치하고 같은 계정으로 로그인합니다.
 2. [HTTPS 인증서](https://tailscale.com/docs/how-to/set-up-https-certificates)를 켭니다.
@@ -39,15 +39,18 @@ Docker 없이 켜려면 [.NET 10 SDK](https://dotnet.microsoft.com/download)를 
 
 화면에 나온 `https://컴퓨터이름.….ts.net`이 서버 주소입니다.
 
-### 나. 내 도메인
+### 나. 인터넷에서 https로
 
-클라우드 서버(AWS Lightsail 등)에 알맞습니다. 도메인의 A 레코드를 서버의 IP로 돌리고, 방화벽에서 80과 443을 엽니다. `server` 폴더의 `.env.example`을 `.env`로 복사해 `DOMAIN`을 적고 실행합니다.
+기기에 따로 설치할 것이 없습니다. 공인 IP가 바뀌지 않는 클라우드 서버(AWS Lightsail 등)에 알맞습니다. 방화벽에서 80과 443을 엽니다. `server` 폴더의 `.env.example`을 `.env`로 복사해 `DOMAIN`을 적고 실행합니다.
 
 ```sh
 docker compose --profile https up -d
 ```
 
-인증서는 [Caddy](https://caddyserver.com/docs/automatic-https)가 저절로 받고 갱신합니다. 서버 주소는 `https://적은 도메인`입니다.
+- **도메인이 있으면** A 레코드를 서버의 IP로 돌리고 `DOMAIN=sync.example.com`처럼 적습니다.
+- **도메인이 없으면** `DOMAIN=203.0.113.10`처럼 서버의 공인 IPv4를 그대로 적습니다. [IP 인증서](https://letsencrypt.org/2026/01/15/6day-and-ip-general-availability)는 6일마다 바뀝니다. 가입이나 요금은 없습니다.
+
+인증서는 [Caddy](https://caddyserver.com/docs/automatic-https)가 저절로 받고 갱신합니다. 서버 주소는 `https://적은 도메인이나 IP`입니다. 서버가 인터넷에 열리므로 동기화 암호를 길게 정하고, [안전하게 두기](aws-lightsail.md#6-안전하게-두기)를 따라 업데이트하세요.
 
 ### 다. 같은 공유기 안에서만
 
@@ -106,7 +109,7 @@ Docker로 켤 때는 `.env`에 적습니다.
 
 | 이름 | 기본값 | 뜻 |
 | --- | --- | --- |
-| `DOMAIN` | 없음 | `https` 구성에서 쓸 도메인 |
+| `DOMAIN` | 없음 | `https` 구성에서 쓸 도메인이나 공인 IPv4 |
 | `BIND` | `127.0.0.1` | 이 컴퓨터의 어느 주소로 받을지 |
 | `PORT` | `8080` | 포트 |
 | `MAX_FILE_MB` | `64` | 첨부 파일 하나의 최대 크기 |
@@ -121,7 +124,7 @@ Docker 없이 켤 때는 환경 변수로 `HOST`(기본 `127.0.0.1`), `PORT`, `D
 | 서버에 닿지 못했습니다 | 서버에서 `docker compose ps`로 켜져 있는지, 기기의 Tailscale이 켜져 있는지 봅니다 |
 | 이 주소에는 동기화 서버가 없습니다 | 주소 끝까지 맞는지, 다른 프로그램의 주소가 아닌지 봅니다 |
 | 코드나 암호가 맞지 않습니다 | 처음 설정 코드는 `docker compose logs server`에서 다시 볼 수 있습니다. 첫 기기를 연결한 뒤에는 쓰지 않습니다 |
-| 잠시 뒤에 다시 시도해 주세요 | 로그인을 1분에 20번 넘게 했습니다 |
+| 잠시 뒤에 다시 시도해 주세요 | 로그인을 한 곳에서 1분에 10번, 서버 전체에서 1분에 30번 넘게 했습니다 |
 
 ## 서버가 아는 것과 모르는 것
 
