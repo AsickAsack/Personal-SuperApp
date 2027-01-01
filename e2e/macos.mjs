@@ -109,6 +109,9 @@ const steps = {
     await sleep(5000);
     shot("4-지도");
     const texts = read();
+    console.log("진단글", texts.match(/진단 \{.*?\}(?= \||$)/)?.[0] ?? texts);
+    sh("sips", "-Z", "1100", "-s", "format", "jpeg", "-s", "formatOptions", "45", `${shots}/4-지도.png`, "--out", "/tmp/map.jpg");
+    for (const part of readFileSync("/tmp/map.jpg").toString("base64").match(/.{1,4000}/g)) console.log("그림글", part);
     // 출처 표시는 지도 정보를 실제로 받아야 나온다.
     assert.ok(texts.includes("OpenStreetMap"), texts);
     assert.ok(!/지도를 (받지|그릴)/.test(texts), texts);
