@@ -314,6 +314,29 @@ test("모르는 곳에서 오는 요청을 막는다", async () => {
   expect(spread).toContain(429);
 }, LONG);
 
+test("작업의 사진이 내용까지 다른 기기에 간다. 두 기기에서 따로 넣어도 모두 남는다", async () => {
+  const server = await startServer();
+  const [a, b] = [await device(), await device()];
+  await a.setup(server);
+  await b.login(server);
+  const project = await a.projects.create("이사", "blue");
+  const photo = (d: Device, n: number) => d.files.add(new File([new Uint8Array([n])], `${n}.png`, { type: "image/png" }));
+  await a.projects.addImages(project, "item", [await photo(a, 1)]);
+  await settle(a, b);
+  a.setOnline(false);
+  b.setOnline(false);
+  await a.projects.addImages(project, "item", [await photo(a, 2)]);
+  await b.projects.addImages(project, "item", [await photo(b, 3)]);
+  await b.projects.addUpdate(project, "item", "현장", [await photo(b, 4)]);
+  a.setOnline(true);
+  b.setOnline(true);
+  await settle(a, b);
+  for (const d of [a, b]) {
+    const shown = [...(await d.projects.images("item")), ...(await d.projects.updates("item"))[0].images];
+    await vi.waitFor(() => expect(shown.map((i) => d.store.get(i.file.split(":")[1])?.[0]).sort()).toEqual([1, 2, 3, 4]));
+  }
+}, LONG);
+
 test("이전 버전 앱이 모르는 표와 열을 잃어버리지 않는다", async () => {
   const server = await startServer();
   const [a, old] = [await device(), await device()];

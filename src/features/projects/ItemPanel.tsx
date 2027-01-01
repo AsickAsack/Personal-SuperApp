@@ -1,5 +1,6 @@
 import { MoreHorizontal, Plus, Send, Trash2, X } from "lucide-react";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { toast } from "sonner";
 import { useRepos } from "@/app/context";
 import { useLeaving } from "@/components/motion";
 import { Button } from "@/components/ui/button";
@@ -7,11 +8,12 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import type { ItemUpdate, ProjectItem } from "@/data/projects";
+import type { ItemUpdate, ProjectImage, ProjectItem } from "@/data/projects";
 import { NoteIcon } from "@/features/notes/NoteIcon";
 import type { NoteTree } from "@/features/notes/tree";
 import { tagSolid } from "@/lib/tagColors";
 import { cn } from "@/lib/utils";
+import { DraftImages, ImageList, PickImages, useDraftImages, useImageDrop, useSaveImages } from "./images";
 import { CustomCell, PriorityCell, RangeCell, TextCell } from "./cells";
 import { isOverdue } from "./model";
 import { LinkNote } from "./NoteLinks";
@@ -27,6 +29,11 @@ export function ItemPanel(props: ProjectViewProps & { item: ProjectItem; tree: N
   const links = data.notes.filter((n) => n.itemId === item.id);
   const doneStatus = data.statuses.find((s) => s.isDone);
   const openStatus = data.statuses.find((s) => !s.isDone);
+  const { projects: repo } = useRepos();
+  const images = useLoaded<ProjectImage[]>(() => repo.images(item.id), item.id) ?? [];
+  const saveImages = useSaveImages();
+  const addImages = (files: File[]) => void saveImages(files, (saved) => repo.addImages(data.project.id, item.id, saved));
+  const drop = useImageDrop(addImages);
   const cellClass = "h-8 touch:h-10 justify-start rounded-md px-2 text-left hover:bg-accent/60 [&>span:first-child]:w-fit [&>span:first-child]:min-w-16";
 
   return (
@@ -34,6 +41,7 @@ export function ItemPanel(props: ProjectViewProps & { item: ProjectItem; tree: N
       aria-label="작업 상세"
       inert={leaving}
       onKeyDown={(e) => e.key === "Escape" && !e.defaultPrevented && props.onClose()}
+      {...drop.handlers}
       className={cn(
         "flex w-105 shrink-0 flex-col border-l bg-background max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-40 max-lg:shadow-xl max-md:w-full",
         leaving ? "animate-panel-out" : "animate-panel-in",
@@ -113,7 +121,9 @@ export function ItemPanel(props: ProjectViewProps & { item: ProjectItem; tree: N
         </dl>
 
         <Section title="설명">
-          <DescriptionArea key={item.id} value={item.description} onSave={(description) => actions.patch("item", item.id, { description })} />
+          <WritingBox over={drop.over} images={<ImageList images={images} />} tools={<PickImages label="설명에 사진 넣기" onPick={addImages} />}>
+            <DescriptionArea key={item.id} value={item.description} onSave={(description) => actions.patch("item", item.id, { description })} />
+          </WritingBox>
         </Section>
 
         {!item.parentId && (
@@ -188,9 +198,9 @@ const Prop = ({ label, children }: { label: string; children: ReactNode }) => (
   </>
 );
 
-function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+function Section({ title, action, children, ...props }: Omit<ComponentProps<"section">, "title"> & { title: string; action?: ReactNode }) {
   return (
-    <section className="mt-6">
+    <section className="mt-6" {...props}>
       <div className="mb-1 flex h-6 items-center justify-between">
         <h3 className="text-sm font-semibold">{title}</h3>
         {action}
@@ -248,20 +258,31 @@ function TitleArea(props: { value: string; onSave: (value: string) => void }) {
   );
 }
 
-function DescriptionArea(props: { value: string; onSave: (value: string) => void }) {
-  const draft = useDraft(props.value, props.onSave);
-  return <Textarea {...draft} aria-label="설명" placeholder="무엇을, 왜 하는지 적어 두세요." className="min-h-20 resize-none shadow-none" />;
+/** 글과 사진을 함께 넣는 칸. over는 끌어온 사진이 이 칸에 들어갈 때 참이다. */
+function WritingBox({ over, images, tools, children }: { over: boolean; images: ReactNode; tools: ReactNode; children: ReactNode }) {
+  return (
+    <div className={cn("rounded-md border border-input bg-background focus-within:border-ring dark:bg-input/20", over && "border-ring ring-[3px] ring-ring/25")}>
+      {children}
+      <div className="px-2.5 empty:hidden">{images}</div>
+      <div className="flex justify-end p-1">{tools}</div>
+    </div>
+  );
 }
+const WRITING = "resize-none border-none bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent";
 
-const updateTime = new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
-
-function Updates({ projectId, itemId }: { projectId: string; itemId: string }) {
+/** 작업에 딸린 것을 읽고, 이 기기나 다른 기기에서 바뀔 때마다 다시 읽는다. 작업(itemId)이 바뀌면 새로 읽을 때까지 undefined. */
+function useLoaded<T>(read: () => Promise<T>, itemId: string): T | undefined {
   const { projects: repo } = useRepos();
-  const [list, setList] = useState<ItemUpdate[]>([]);
-  const [body, setBody] = useState("");
+  const [loaded, setLoaded] = useState<{ itemId: string; value: T }>();
+  const reader = useRef(read);
+  reader.current = read;
   useEffect(() => {
     let live = true;
-    const load = () => void repo.updates(itemId).then((next) => live && setList(next));
+    let latest = 0;
+    const load = () => {
+      const turn = ++latest;
+      void reader.current().then((value) => live && turn === latest && setLoaded({ itemId, value }));
+    };
     load();
     const stop = repo.subscribe(load);
     return () => {
@@ -269,28 +290,65 @@ function Updates({ projectId, itemId }: { projectId: string; itemId: string }) {
       stop();
     };
   }, [repo, itemId]);
-  const send = () => {
-    if (!body.trim()) return;
-    void repo.addUpdate(projectId, itemId, body.trim().normalize("NFC"));
-    setBody("");
+  return loaded?.itemId === itemId ? loaded.value : undefined;
+}
+
+function DescriptionArea(props: { value: string; onSave: (value: string) => void }) {
+  const draft = useDraft(props.value, props.onSave);
+  return <Textarea {...draft} aria-label="설명" placeholder="무엇을, 왜 하는지 적어 두세요. 사진도 붙여 넣을 수 있습니다." className={cn(WRITING, "min-h-14")} />;
+}
+
+const updateTime = new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+function Updates({ projectId, itemId }: { projectId: string; itemId: string }) {
+  const { projects: repo } = useRepos();
+  const list = useLoaded<ItemUpdate[]>(() => repo.updates(itemId), itemId) ?? [];
+  const [body, setBody] = useState("");
+  const draft = useDraftImages();
+  const drop = useImageDrop(draft.add);
+  const saveImages = useSaveImages();
+  const [sending, setSending] = useState(false);
+  const empty = !body.trim() && !draft.images.length;
+  const send = async () => {
+    if (empty || sending) return;
+    setSending(true);
+    const text = body.trim().normalize("NFC");
+    const sent = draft.images;
+    const save = (files: string[]) => repo.addUpdate(projectId, itemId, text, files);
+    // 저장하지 못하면 쓰던 글과 사진을 그대로 둔다.
+    const saved = sent.length
+      ? await saveImages(sent.map((i) => i.file), save)
+      : await save([]).then(() => true, () => void toast.error("저장하지 못했습니다. 다시 시도해 주세요."));
+    setSending(false);
+    if (!saved) return;
+    setBody((now) => (now === body ? "" : now));
+    draft.clear(sent);
   };
   return (
-    <Section title="기록">
-      <div className="relative">
+    <Section title="기록" {...drop.handlers}>
+      <WritingBox
+        over={drop.over}
+        images={<DraftImages images={draft.images} onRemove={(image) => draft.clear([image])} />}
+        tools={
+          <>
+            <PickImages label="기록에 사진 넣기" onPick={draft.add} />
+            <Button size="icon-sm" variant="ghost" aria-label="기록 저장" disabled={empty || sending} onClick={() => void send()}>
+              <Send />
+            </Button>
+          </>
+        }
+      >
         <Textarea
           value={body}
           onChange={(e) => setBody(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) send();
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) void send();
           }}
           aria-label="기록 남기기"
           placeholder="진행 상황이나 결정을 남기세요."
-          className="min-h-16 resize-none pr-11 shadow-none"
+          className={cn(WRITING, "min-h-10")}
         />
-        <Button size="icon-sm" variant="ghost" aria-label="기록 저장" disabled={!body.trim()} className="absolute right-1.5 bottom-1.5" onClick={send}>
-          <Send />
-        </Button>
-      </div>
+      </WritingBox>
       <ol className="mt-3 flex flex-col gap-3">
         {list.map((u) => (
           <li key={u.id} className="group/update text-sm">
@@ -300,7 +358,8 @@ function Updates({ projectId, itemId }: { projectId: string; itemId: string }) {
                 <X />
               </Button>
             </div>
-            <p className="whitespace-pre-wrap">{u.body}</p>
+            {u.body && <p className="whitespace-pre-wrap">{u.body}</p>}
+            <ImageList images={u.images} />
           </li>
         ))}
       </ol>

@@ -49,6 +49,26 @@ async function newProject(page) {
   }
   await page.waitForFunction(() => document.querySelectorAll("[data-item]").length === 2);
 }
+/** 색이 다른 그림 파일. 화면 안에서 그려 진짜 PNG로 만든다. */
+async function picture(page, name, color, width = 1600, height = 900) {
+  const base64 = await page.evaluate(([color, width, height]) => {
+    const canvas = Object.assign(document.createElement("canvas"), { width, height });
+    const g = canvas.getContext("2d");
+    g.fillStyle = color;
+    g.fillRect(0, 0, width, height);
+    return canvas.toDataURL("image/png").split(",")[1];
+  }, [color, width, height]);
+  return { name, mimeType: "image/png", buffer: Buffer.from(base64, "base64") };
+}
+/** 붙여 넣기(paste)나 끌어다 놓기(dragover, drop)를 흉내 낸다. 처리했으면 true */
+const give = (target, type, file, text) =>
+  target.evaluate((el, [type, name, base64, text]) => {
+    const data = new DataTransfer();
+    data.items.add(new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], name, { type: "image/png" }));
+    if (text) data.setData("text/plain", text);
+    const init = { bubbles: true, cancelable: true };
+    return !el.dispatchEvent(type === "paste" ? new ClipboardEvent(type, { ...init, clipboardData: data }) : new DragEvent(type, { ...init, dataTransfer: data }));
+  }, [type, file.name, file.buffer.toString("base64"), text]);
 const names = (page) => page.locator("[data-item]").getByLabel("작업 이름").evaluateAll((all) => all.map((e) => e.value));
 
 const checks = {
@@ -116,13 +136,64 @@ const checks = {
     await page.keyboard.press("Enter");
     await page.waitForTimeout(150);
     assert.equal(await panel.getByLabel("작업 이름", { exact: true }).inputValue(), "견적 비교");
-    await panel.getByLabel("설명").fill("세 곳에 전화");
+    await panel.getByLabel("설명", { exact: true }).fill("세 곳에 전화");
     await panel.getByLabel("닫기").click();
     await page.waitForTimeout(150);
     await page.reload();
     await page.locator("[data-item]").first().hover();
     await button(page, "견적 비교 열기").click();
-    assert.equal(await panel.getByLabel("설명").inputValue(), "세 곳에 전화");
+    assert.equal(await panel.getByLabel("설명", { exact: true }).inputValue(), "세 곳에 전화");
+  },
+  async "프로젝트: 설명과 기록에 사진을 넣고 크게 본다"(page) {
+    await newProject(page);
+    await page.locator("[data-item]").first().hover();
+    await button(page, "견적 받기 열기").click();
+    const panel = page.getByRole("complementary", { name: "작업 상세" });
+    const thumbs = panel.getByRole("button", { name: /^사진 \d 크게 보기$/ });
+    const count = (n) => page.waitForFunction((n) => document.querySelectorAll("aside[aria-label='작업 상세'] button[aria-label$='크게 보기'] img").length === n, n);
+    const [red, green, blue] = [await picture(page, "빨강.png", "#e11"), await picture(page, "초록.png", "#1a1"), await picture(page, "파랑.png", "#11e")];
+
+    assert.ok(await give(panel.getByLabel("설명", { exact: true }), "paste", red));
+    await count(1);
+    assert.ok(!(await give(panel.getByLabel("설명", { exact: true }), "paste", red, "표에서 복사한 글")), "글이 함께 있으면 글로 붙는다");
+    assert.ok(await give(panel.getByText("연결한 메모"), "drop", green));
+    await count(2);
+    await panel.getByLabel("설명에 사진 넣기 파일").setInputFiles([blue, { name: "문서.png", mimeType: "image/png", buffer: Buffer.from("그림이 아니다") }]);
+    await page.getByText(/^문서.png: 보여 줄 수 없는/).waitFor();
+    await count(3);
+
+    const note = panel.getByLabel("기록 남기기");
+    assert.ok(await give(note, "drop", red));
+    await panel.getByRole("list", { name: "넣을 사진" }).getByRole("listitem").waitFor();
+    await button(page, "빨강.png 빼기").click();
+    assert.ok(await button(page, "기록 저장").isDisabled());
+    await give(note, "paste", green);
+    await panel.getByRole("list", { name: "넣을 사진" }).getByRole("listitem").waitFor();
+    await button(page, "기록 저장").click();
+    await count(4);
+    await page.waitForTimeout(300);
+    await page.reload();
+    await count(4);
+
+    await thumbs.first().click();
+    const viewer = page.getByRole("dialog", { name: "사진 크게 보기" });
+    await viewer.getByText("1 / 3").waitFor();
+    await page.keyboard.press("ArrowLeft");
+    await viewer.getByText("3 / 3").waitFor();
+    const big = viewer.getByAltText("크게 본 사진");
+    const fitted = (await big.boundingBox()).width;
+    await big.click();
+    await page.waitForTimeout(300);
+    assert.ok(fitted < 1440 && (await big.boundingBox()).width === 1600, "누르면 원래 크기");
+    await button(page, "사진 지우기").click();
+    await viewer.getByText("2 / 2").waitFor();
+    await page.keyboard.press("Escape");
+    await viewer.waitFor({ state: "detached" });
+    await panel.waitFor();
+    await count(3);
+    await button(page, "되돌리기").click();
+    await count(4);
+    assert.ok(await give(page.locator("[data-item]").first(), "dragover", red), "받지 않는 곳에 놓아도 앱이 그 파일을 열지 않는다");
   },
   async "프로젝트: 이름을 비우면 원래 이름으로 돌아간다"(page) {
     await newProject(page);

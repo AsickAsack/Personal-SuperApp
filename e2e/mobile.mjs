@@ -205,6 +205,25 @@ const checks = {
     await panel.waitFor();
     await settle(page);
     assert.equal((await panel.boundingBox()).width, FOLDED.width);
+    const shot = await page.screenshot();
+    await panel.getByLabel("설명에 사진 넣기 파일").setInputFiles([1, 2].map((n) => ({ name: `${n}.png`, mimeType: "image/png", buffer: shot })));
+    await button(page, "사진 2 크게 보기").tap();
+    const viewer = page.getByRole("dialog", { name: "사진 크게 보기" });
+    await viewer.getByText("2 / 2").waitFor();
+    await settle(page);
+    await finger(page, [[100, 400], [300, 405]]);
+    await viewer.getByText("1 / 2").waitFor();
+    const image = viewer.getByAltText("크게 본 사진");
+    for (const size of SIZES) {
+      await page.setViewportSize(size);
+      await settle(page);
+      const b = await image.boundingBox();
+      assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.width <= size.width && b.y + b.height <= size.height, `${size.width}에서 사진이 다 보인다`);
+      assert.ok(await fits(page));
+    }
+    await page.setViewportSize(FOLDED);
+    await viewer.getByRole("button", { name: "닫기" }).tap();
+    await viewer.waitFor({ state: "detached" });
     await panel.locator("[data-back]").tap();
     await panel.waitFor({ state: "detached" });
   },

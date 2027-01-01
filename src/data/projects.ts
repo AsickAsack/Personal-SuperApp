@@ -1,7 +1,7 @@
 import { generateKeyBetween, generateNKeysBetween } from "fractional-indexing";
 import type { TagColor } from "@/lib/tagColors";
 import { uuidFrom } from "@/lib/uuid";
-import type { SqlDb } from "./db";
+import type { SqlDb, Statement } from "./db";
 import type { Day } from "@/lib/dates";
 
 export interface Project {
@@ -61,9 +61,15 @@ export interface ProjectNoteLink {
   itemId: string | null;
   noteId: string;
 }
+export interface ProjectImage {
+  id: string;
+  /** FilesRepository의 주소 */
+  file: string;
+}
 export interface ItemUpdate {
   id: string;
   body: string;
+  images: ProjectImage[];
   createdAt: number;
 }
 export interface ProjectData {
@@ -128,8 +134,15 @@ export interface ProjectsRepository {
   restoreItem(id: string): Promise<void>;
   setValue(projectId: string, itemId: string, columnId: string, value: string): Promise<void>;
   updates(itemId: string): Promise<ItemUpdate[]>;
-  addUpdate(projectId: string, itemId: string, body: string): Promise<void>;
+  /** images는 files에 저장한 주소. 사진이 있으면 body는 비어도 된다. */
+  addUpdate(projectId: string, itemId: string, body: string, images?: string[]): Promise<void>;
   removeUpdate(id: string): Promise<void>;
+  /** 작업의 설명에 붙은 사진 */
+  images(itemId: string): Promise<ProjectImage[]>;
+  addImages(projectId: string, itemId: string, files: string[]): Promise<void>;
+  /** 설명의 사진과 기록의 사진 모두 */
+  removeImage(id: string): Promise<void>;
+  restoreImage(id: string): Promise<void>;
   linkNote(projectId: string, itemId: string | null, noteId: string): Promise<void>;
   unlinkNote(linkId: string): Promise<void>;
   /** 이 메모가 연결된 프로젝트와 작업 */
@@ -160,15 +173,22 @@ export function createProjectsRepository(db: SqlDb, spaceId: string, now: () => 
     await db.execute(sql, params);
     listeners.forEach((l) => l());
   };
-  async function insert(table: string, values: Record<string, unknown>) {
+  const insertion = (table: string, values: Record<string, unknown>): Statement => {
     const at = now();
     const all = { ...values, created_at: at, updated_at: at };
     const names = Object.keys(all);
-    await write(
+    return [
       `INSERT INTO ${table} (${names.join(", ")}) VALUES (${names.map((_, i) => `$${i + 1}`).join(", ")})`,
       Object.values(all).map(toDb),
-    );
+    ];
+  };
+  const insert = (table: string, values: Record<string, unknown>) => insertAll([insertion(table, values)]);
+  async function insertAll(statements: Statement[]) {
+    await db.batch(statements);
+    listeners.forEach((l) => l());
   }
+  const imageRows = (projectId: string, itemId: string, updateId: string | null, files: string[]) =>
+    files.map((file) => insertion("project_images", { id: crypto.randomUUID(), project_id: projectId, item_id: itemId, update_id: updateId, file }));
   async function update(table: string, id: string, values: Record<string, unknown>) {
     const names = Object.keys(values);
     if (!names.length) return;
@@ -312,15 +332,39 @@ export function createProjectsRepository(db: SqlDb, spaceId: string, now: () => 
       );
     },
 
-    updates: (itemId) =>
+    async updates(itemId) {
+      const [updates, images] = await Promise.all([
+        db.select<Omit<ItemUpdate, "images">>(
+          `SELECT id, body, created_at AS createdAt FROM project_updates
+           WHERE item_id = $1 AND deleted = 0 ORDER BY created_at DESC, id`,
+          [itemId],
+        ),
+        db.select<ProjectImage & { updateId: string }>(
+          `SELECT id, file, update_id AS updateId FROM project_images
+           WHERE item_id = $1 AND update_id IS NOT NULL AND deleted = 0 ORDER BY created_at, id`,
+          [itemId],
+        ),
+      ]);
+      return updates
+        .map((u) => ({ ...u, images: images.filter((i) => i.updateId === u.id).map(({ id, file }) => ({ id, file })) }))
+        // 글 없이 남긴 사진을 모두 지웠거나, 다른 기기에서 사진이 아직 오지 않았다.
+        .filter((u) => u.body || u.images.length);
+    },
+    addUpdate(projectId, itemId, body, images = []) {
+      const id = crypto.randomUUID();
+      return insertAll([insertion("project_updates", { id, project_id: projectId, item_id: itemId, body }), ...imageRows(projectId, itemId, id, images)]);
+    },
+    removeUpdate: (id) => update("project_updates", id, { deleted: 1 }),
+
+    images: (itemId) =>
       db.select(
-        `SELECT id, body, created_at AS createdAt FROM project_updates
-         WHERE item_id = $1 AND deleted = 0 ORDER BY created_at DESC, id`,
+        `SELECT id, file FROM project_images
+         WHERE item_id = $1 AND update_id IS NULL AND deleted = 0 ORDER BY created_at, id`,
         [itemId],
       ),
-    addUpdate: (projectId, itemId, body) =>
-      insert("project_updates", { id: crypto.randomUUID(), project_id: projectId, item_id: itemId, body }),
-    removeUpdate: (id) => update("project_updates", id, { deleted: 1 }),
+    addImages: (projectId, itemId, files) => insertAll(imageRows(projectId, itemId, null, files)),
+    removeImage: (id) => update("project_images", id, { deleted: 1 }),
+    restoreImage: (id) => write("UPDATE project_images SET deleted = 0, updated_at = $1 WHERE id = $2", [now(), id]),
 
     async linkNote(projectId, itemId, noteId) {
       const at = now();
