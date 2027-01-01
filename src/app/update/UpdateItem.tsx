@@ -72,6 +72,7 @@ export function UpdateDialog({ updates, open, onOpenChange }: { updates: Updates
           <DialogDescription>지금 버전은 {current}입니다.</DialogDescription>
         </DialogHeader>
         {available?.notes && <p className="max-h-60 overflow-y-auto text-sm leading-6 whitespace-pre-wrap">{available.notes}</p>}
+        {available?.manual && <p className="text-sm leading-6 text-muted-foreground">브라우저가 APK를 받으면 알림을 눌러 설치하세요. 앱을 지우지 않고 그대로 설치하면 데이터가 남습니다.</p>}
         {working && (
           <div className="grid gap-2 text-sm text-muted-foreground">
             <ProgressBar value={status === "installing" ? 1 : state.status === "downloading" ? state.progress : undefined} />
@@ -91,7 +92,7 @@ export function UpdateDialog({ updates, open, onOpenChange }: { updates: Updates
                 {working ? "숨기기" : "나중에"}
               </Button>
               <Button size="sm" disabled={working} onClick={() => void updates.install()}>
-                {failed ? "다시 시도" : "업데이트하고 다시 켜기"}
+                {failed ? "다시 시도" : available.manual ? "새 버전 받기" : "업데이트하고 다시 켜기"}
               </Button>
             </>
           ) : (

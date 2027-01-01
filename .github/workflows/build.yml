@@ -1,86 +1,96 @@
-# 설치 파일 빌드. 무료 사용 시간을 아끼기 위해 손으로 실행할 때만 돈다.
-# GitHub의 Actions 탭 > build > Run workflow. 결과는 실행 화면 아래 Artifacts에서 받는다.
-# 윈도우 설치 파일은 시험까지 통과하면 비공개 초안 릴리스(Releases)에도 올라간다.
+# 윈도우, 맥, 안드로이드 설치 파일 빌드와 시험. 손으로 실행할 때만 돈다.
+# GitHub의 Actions 탭 > build > Run workflow. 시험까지 통과하면 비공개 초안 릴리스(Releases)에 올라간다.
+# 공개는 scripts/publish.sh로 한다. 릴리스 서명 키는 여기에 없다.
 name: build
 on:
   workflow_dispatch:
     inputs:
       platform:
-        description: 빌드할 플랫폼
+        description: 빌드할 플랫폼 (새 버전은 언제나 all)
         type: choice
-        options: [windows, macos, android, all]
-        default: windows
+        options: [all, windows, macos, android]
+        default: all
       test_run:
-        description: 새로 빌드하지 않고 이 실행 번호의 윈도우 설치 파일만 다시 시험 (비우면 빌드)
+        description: 새로 빌드하지 않고 이 실행 번호의 설치 파일만 다시 시험 (비우면 빌드)
         type: string
 permissions:
   contents: read
 jobs:
   desktop:
     if: inputs.platform != 'android' && !inputs.test_run
-    strategy:
+    strategy: &computers
       fail-fast: false
       matrix:
         os: ${{ fromJSON(inputs.platform == 'windows' && '["windows-latest"]' || inputs.platform == 'macos' && '["macos-latest"]' || '["windows-latest","macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - &checkout
+        uses: actions/checkout@v7
+      - &pnpm
+        uses: pnpm/action-setup@v6
+      - &node
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
-      - run: rustup toolchain install stable --profile minimal
-      - uses: swatinem/rust-cache@v2
+      - &rust
+        run: rustup toolchain install stable --profile minimal
+      - &rust-cache
+        uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
-      - run: pnpm install --frozen-lockfile
+      - &install
+        run: pnpm install --frozen-lockfile
       - if: runner.os == 'Windows'
         run: pnpm tauri build --bundles nsis
+      # 인텔과 애플 칩 맥에서 모두 도는 앱 하나. 앱 안 업데이트는 .app.tar.gz를 받는다.
       - if: runner.os == 'macOS'
-        run: pnpm tauri build --bundles dmg
+        run: |
+          rustup target add x86_64-apple-darwin aarch64-apple-darwin
+          pnpm tauri build --target universal-apple-darwin --bundles app,dmg
+          cd src-tauri/target/universal-apple-darwin/release/bundle
+          name=$(jq -r '"\(.productName)_\(.version)_universal"' "$GITHUB_WORKSPACE/src-tauri/tauri.conf.json")
+          COPYFILE_DISABLE=1 tar -czf "macos/$name.app.tar.gz" -C macos "$(basename macos/*.app)"
       - uses: actions/upload-artifact@v7
         with:
           name: superapp-${{ runner.os }}
           path: |
             src-tauri/target/release/bundle/nsis/*.exe
-            src-tauri/target/release/bundle/dmg/*.dmg
+            src-tauri/target/universal-apple-darwin/release/bundle/**/*.dmg
+            src-tauri/target/universal-apple-darwin/release/bundle/**/*.app.tar.gz
           if-no-files-found: error
 
   # 앱 안 업데이트를 시험할 옛 버전. 한 번 쓰고 버리는 키와 이 기계 안의 주소를 믿는 것 말고는 진짜 앱과 같다.
   # 이름은 처음 이름(SuperApp)이라, 이름을 바꾼 뒤에도 그 이름으로 쓰던 기기의 업데이트를 시험한다.
-  windows-old:
-    if: inputs.platform != 'android' && inputs.platform != 'macos' && !inputs.test_run
-    runs-on: windows-latest
+  old:
+    if: inputs.platform != 'android' && !inputs.test_run
+    strategy: *computers
+    runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: rustup toolchain install stable --profile minimal
-      - uses: swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-      - run: pnpm install --frozen-lockfile
+      - *checkout
+      - *pnpm
+      - *node
+      - *rust
+      - *rust-cache
+      - *install
       - shell: bash
         run: |
           mkdir old
           pnpm tauri signer generate --ci -p test -w old/test.key > /dev/null
           jq -n --arg key "$(cat old/test.key.pub)" '{productName: "SuperApp", version: "0.0.1", plugins: {updater: {pubkey: $key, endpoints: ["http://127.0.0.1:8787/latest.json"], dangerousInsecureTransportProtocol: true}}}' > old/config.json
-          pnpm tauri build --bundles nsis --config old/config.json
-          cp src-tauri/target/release/bundle/nsis/*_0.0.1_*-setup.exe old/
+          pnpm tauri build --bundles ${{ runner.os == 'macOS' && 'app' || 'nsis' }} --config old/config.json
+          cd src-tauri/target/release/bundle
+          if [ "$RUNNER_OS" = macOS ]; then tar -czf "$GITHUB_WORKSPACE/old/SuperApp.app.tar.gz" -C macos SuperApp.app; else cp nsis/*_0.0.1_*-setup.exe "$GITHUB_WORKSPACE/old/"; fi
       - uses: actions/upload-artifact@v7
         with:
-          name: windows-old
+          name: old-${{ runner.os }}
           path: old
           if-no-files-found: error
 
   # 만든 설치 파일로 설치해서 실제 앱을 켜 본다.
   windows-test:
-    needs: [desktop, windows-old]
-    if: always() && (inputs.test_run || (needs.desktop.result == 'success' && needs.windows-old.result == 'success'))
+    needs: [desktop, old]
+    if: always() && contains(fromJSON('["all","windows"]'), inputs.platform) && (inputs.test_run || (needs.desktop.result == 'success' && needs.old.result == 'success'))
     runs-on: windows-latest
     permissions:
       contents: write # 초안 릴리스에 있는 이전 버전 설치 파일을 받으려면 쓰기 권한이 필요하다
@@ -101,7 +111,7 @@ jobs:
           github-token: ${{ github.token }}
       - uses: actions/download-artifact@v8
         with:
-          name: windows-old
+          name: old-Windows
           path: old
           run-id: ${{ inputs.test_run || github.run_id }}
           github-token: ${{ github.token }}
@@ -162,73 +172,157 @@ jobs:
           path: shots
           if-no-files-found: ignore
 
-  # 시험을 통과한 설치 파일을 초안 릴리스에 올린다. 초안은 저장소 권한이 있는 사람만 본다.
-  windows-draft:
-    needs: windows-test
-    if: always() && needs.windows-test.result == 'success'
-    runs-on: ubuntu-latest
+  # 맥 앱은 화면 읽기 기능(손쉬운 사용)으로 단추를 눌러 시험한다. WKWebView에는 윈도우 같은 원격 디버깅이 없다.
+  macos-test:
+    needs: [desktop, old]
+    if: always() && contains(fromJSON('["all","macos"]'), inputs.platform) && (inputs.test_run || (needs.desktop.result == 'success' && needs.old.result == 'success'))
+    runs-on: macos-latest
     permissions:
-      contents: write
+      contents: read
       actions: read
     steps:
-      - uses: actions/checkout@v7
+      - *checkout
+      - *pnpm
+      - *node
+      - *install
       - uses: actions/download-artifact@v8
         with:
-          name: superapp-Windows
+          name: superapp-macOS
           path: installer
           run-id: ${{ inputs.test_run || github.run_id }}
           github-token: ${{ github.token }}
       - uses: actions/download-artifact@v8
         with:
-          name: windows-test-shots
+          name: old-macOS
+          path: old
+          run-id: ${{ inputs.test_run || github.run_id }}
+          github-token: ${{ github.token }}
+      - timeout-minutes: 15
+        run: |
+          mkdir -p shots update
+          cp installer/macos/*.app.tar.gz update/app.tar.gz
+          version=$(jq -r .version package.json)
+          pnpm tauri signer sign -f old/test.key -p test --app-version "$version" update/app.tar.gz > /dev/null
+          jq -n --arg version "$version" --arg signature "$(cat update/app.tar.gz.sig)" '{version: $version, notes: "시험용 안내", platforms: {"darwin-aarch64": {url: "http://127.0.0.1:8787/app.tar.gz", signature: $signature}}}' > update/latest.json
+          node e2e/macos.mjs shots installer/dmg/*.dmg old/SuperApp.app.tar.gz
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-test-shots
+          path: shots
+          if-no-files-found: ignore
+
+  # 서명하지 않은 APK. 서명은 scripts/publish.sh가 키가 있는 곳에서 한다.
+  android:
+    if: contains(fromJSON('["all","android"]'), inputs.platform) && !inputs.test_run
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: rustup toolchain install stable --profile minimal --target aarch64-linux-android,x86_64-linux-android
+      - *rust-cache
+      - *install
+      - name: APK 빌드
+        run: |
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          out=src-tauri/gen/android/app/build/outputs/apk
+          mkdir apk old
+          pnpm tauri android build --apk --target aarch64
+          mv $(find $out -name '*-unsigned.apk') "apk/$(jq -r '"\(.productName)_\(.version)_arm64-unsigned.apk"' src-tauri/tauri.conf.json)"
+          # 새 버전 알림을 시험할 옛 버전. 에뮬레이터에서 이 기계는 10.0.2.2다.
+          VITE_LATEST_JSON=http://10.0.2.2:8787/latest.json pnpm tauri android build --apk --target x86_64 --config '{"version": "0.0.1"}'
+          mv $(find $out -name '*-unsigned.apk') old/old.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: superapp-Android
+          path: apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: old-Android
+          path: old
+          if-no-files-found: error
+
+  android-test:
+    needs: android
+    if: always() && contains(fromJSON('["all","android"]'), inputs.platform) && (inputs.test_run || needs.android.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - *checkout
+      - uses: actions/download-artifact@v8
+        with:
+          name: superapp-Android
+          path: apk
+          run-id: ${{ inputs.test_run || github.run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: old-Android
+          path: old
+          run-id: ${{ inputs.test_run || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: 버리는 키로 서명하고 KVM 허용
+        run: |
+          keytool -genkeypair -keystore test.jks -storepass testtest -alias test -keyalg RSA -validity 30 -dname CN=test
+          for apk in apk/*.apk old/*.apk; do $(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1) sign --ks test.jks --ks-pass pass:testtest "$apk"; done
+          mkdir shots
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 300
+          script: timeout 600 node e2e/android.mjs shots old/old.apk apk/*.apk
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-test-shots
+          path: shots
+          if-no-files-found: ignore
+
+  # 시험을 통과한 설치 파일을 초안 릴리스에 올린다. 초안은 저장소 권한이 있는 사람만 본다.
+  draft:
+    needs: [desktop, old, android, windows-test, macos-test, android-test]
+    if: always() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - *checkout
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: superapp-*
+          path: files
+          run-id: ${{ inputs.test_run || github.run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: '*-test-shots'
           path: shots
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="v$(jq -r .version package.json)"
-          (cd shots && zip -q -r ../windows-test-shots.zip .)
+          for folder in shots/*; do (cd "$folder" && zip -q -r "$GITHUB_WORKSPACE/files/$(basename "$folder").zip" .); done
           if gh release view "$tag" > /dev/null 2>&1; then
             if [ "$(gh release view "$tag" --json isDraft --jq .isDraft)" != true ]; then echo "::error::$tag은 이미 공개했다. 버전을 올려야 한다"; exit 1; fi
             gh release edit "$tag" --target "$GITHUB_SHA"
           else
-            gh release create "$tag" --draft --target "$GITHUB_SHA" --title "$tag" --notes "윈도우 설치 파일"
+            gh release create "$tag" --draft --target "$GITHUB_SHA" --title "$tag" --notes "시험을 통과한 설치 파일"
           fi
-          gh release upload "$tag" installer/nsis/*.exe windows-test-shots.zip --clobber
-
-  android:
-    if: inputs.platform == 'android' || inputs.platform == 'all'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 21
-      - run: rustup toolchain install stable --profile minimal --target aarch64-linux-android
-      - uses: swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-      - run: pnpm install --frozen-lockfile
-      - name: 서명 설정
-        working-directory: src-tauri/gen/android
-        env:
-          KEY_BASE64: ${{ secrets.ANDROID_KEY_BASE64 }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          if [ -z "$KEY_BASE64" ]; then echo "::error::저장소 Secrets에 ANDROID_KEY_BASE64와 ANDROID_KEY_PASSWORD가 필요합니다."; exit 1; fi
-          base64 -d <<< "$KEY_BASE64" > "$RUNNER_TEMP/superapp.jks"
-          printf 'password=%s\nkeyAlias=superapp\nstoreFile=%s\n' "$KEY_PASSWORD" "$RUNNER_TEMP/superapp.jks" > keystore.properties
-      - name: APK 빌드
-        run: |
-          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
-          pnpm tauri android build --apk --target aarch64
-      - uses: actions/upload-artifact@v7
-        with:
-          name: superapp-android
-          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
-          if-no-files-found: error
+          find files -type f -print0 | xargs -0 gh release upload "$tag" --clobber

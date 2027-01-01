@@ -4,8 +4,8 @@ name: publish
 on:
   workflow_dispatch:
     inputs:
-      signature:
-        description: 윈도우 설치 파일의 서명(.sig 내용)
+      signatures:
+        description: 윈도우, 맥, 안드로이드 서명(JSON)
         type: string
         required: true
 permissions:
@@ -20,15 +20,13 @@ jobs:
           node-version: 22
       - env:
           GH_TOKEN: ${{ github.token }}
-          SIGNATURE: ${{ inputs.signature }}
+          SIGNATURES: ${{ inputs.signatures }}
         run: |
           tag="v$(jq -r .version src-tauri/tauri.conf.json)"
           if [ "$(gh release view "$tag" --json isDraft --jq .isDraft)" != true ]; then echo "::error::$tag 초안이 없거나 이미 공개했다"; exit 1; fi
-          mkdir installer
-          gh release download "$tag" --pattern '*-setup.exe' --dir installer
-          file=$(ls installer)
-          node scripts/latest.mjs "installer/$file" "$SIGNATURE" "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$file" > latest.json
-          jq -r .notes latest.json > notes.md
-          gh release upload "$tag" latest.json --clobber
-          gh release delete-asset "$tag" windows-test-shots.zip --yes || true
+          gh release download "$tag" --dir files
+          scripts/assemble.sh files "$SIGNATURES" "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag"
+          jq -r .notes files/latest.json > notes.md
+          gh release upload "$tag" files/latest.json $(ls files/*.apk | grep -v -- -unsigned.apk) --clobber
+          for extra in $(cd files && ls *-unsigned.apk *-test-shots.zip 2> /dev/null); do gh release delete-asset "$tag" "$extra" --yes; done
           gh release edit "$tag" --draft=false --latest --notes-file notes.md

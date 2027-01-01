@@ -51,6 +51,8 @@ export function createUpdates(updater: Updater, beforeInstall: () => Promise<voi
             await beforeInstall();
           },
         );
+        // 받기는 브라우저가 이어서 한다. 다시 받을 수 있게 처음으로 돌아간다.
+        if (available.manual) set({ ...kept(), status: "idle" });
       } catch (e) {
         set({ ...kept(), status: "failed", step: "install", message: String(e) });
       }

@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import type { Updater } from "./updater";
+import { androidUpdate, type Updater } from "./updater";
 import { createUpdates } from "./updates";
 
 const updater = (over: Partial<Updater> = {}): Updater => ({ currentVersion: async () => "1.0.0", check: async () => undefined, ...over });
@@ -53,4 +53,20 @@ test("설치에 실패하면 다시 시도할 수 있고, 진행 중에는 겹�
   await updates.check();
   expect(install).toHaveBeenCalledTimes(2);
   expect(updates.getState().status).toBe("downloading");
+});
+
+test("안드로이드는 더 새 버전이고 APK가 있을 때만, 저장한 뒤 APK 주소를 연다", async () => {
+  const android = { url: "https://example.com/app.apk" };
+  const open = vi.fn(async () => {});
+  expect(androidUpdate({ version: "1.9.0", android }, "1.9.0", open)).toBeUndefined();
+  expect(androidUpdate({ version: "1.9.0", android }, "1.10.0", open)).toBeUndefined();
+  expect(androidUpdate({ version: "1.10.0" }, "1.9.0", open)).toBeUndefined();
+
+  const save = vi.fn(async () => expect(open).not.toHaveBeenCalled());
+  const updates = createUpdates(updater({ check: async () => androidUpdate({ version: "1.10.0", android }, "1.9.0", open) }), save);
+  await updates.check();
+  await updates.install();
+  expect(save).toHaveBeenCalledOnce();
+  expect(open).toHaveBeenCalledWith(android.url);
+  expect(updates.getState()).toMatchObject({ status: "idle", available: { version: "1.10.0", manual: true } });
 });
