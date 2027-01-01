@@ -1,4 +1,6 @@
 mod files;
+#[cfg(target_os = "macos")]
+mod quit;
 mod sql;
 
 use tauri_plugin_sql::{Migration, MigrationKind};
@@ -34,6 +36,17 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init());
+    #[cfg(target_os = "macos")]
+    let builder = builder
+        .setup(|app| {
+            quit::install(app.handle());
+            Ok(())
+        })
+        .on_window_event(|_, event| {
+            if let tauri::WindowEvent::Destroyed = event {
+                quit::window_destroyed();
+            }
+        });
     builder
         .plugin(tauri_plugin_notification::init())
         .plugin(

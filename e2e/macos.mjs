@@ -85,12 +85,11 @@ const steps = {
     assert.deepEqual(sh("lipo", "-archs", `${appPath()}/Contents/MacOS/superapp`).split(" ").sort(), ["arm64", "x86_64"]);
     assert.equal(installedVersion(), version);
   },
-  async "켜서 메모를 쓰고, 껐다 켜도 남아 있다"() {
+  async "쓰자마자 종료해도 남아 있다"() {
     launch();
     await write("first note");
-    await sleep(300);
     await quit();
-    assert.ok(titles().includes("first note"), titles().join());
+    assert.deepEqual(titles(), ["first note"]);
     launch();
     await press("first note");
     await sleep(1000);
