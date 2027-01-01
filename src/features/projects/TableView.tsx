@@ -1,6 +1,6 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronDown, ChevronRight, FileText, GripVertical, ListTree, MoreHorizontal, PanelRightOpen, Plus } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { ColorPicker } from "@/components/ColorPicker";
 import { useGlide } from "@/components/motion";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,7 @@ import {
 import type { ColumnType, ProjectColumn, ProjectGroup, ProjectItem } from "@/data/projects";
 import { edgeScroll, elementAt, startDrag } from "@/lib/drag";
 import { TOUCH, useNarrow } from "@/lib/screen";
-import { tagSolid, tagStyle, type TagColor } from "@/lib/tagColors";
+import { tagSolid, tagStyle } from "@/lib/tagColors";
 import { cn } from "@/lib/utils";
 import { CustomCell, PillCell, PriorityCell, RangeCell, TextCell } from "./cells";
 import { COLUMN_TYPES, isFiltering, isOverdue, numberSum, formatRange, PRIORITIES } from "./model";
@@ -24,7 +24,7 @@ type Row =
   | { type: "summary"; key: string; group: ProjectGroup; items: ProjectItem[] }
   | { type: "add-group"; key: string };
 const LINE = TOUCH ? 44 : 36;
-const HEIGHT = { group: 64, item: LINE, add: LINE, summary: LINE, "add-group": 64 } as const;
+const HEIGHT = { group: 62, item: LINE, add: LINE, summary: LINE, "add-group": 64 } as const;
 
 /** 이보다 좁은 칸에서는 열을 나누지 않고 작업마다 두 줄로 보여 준다. 나머지 열은 작업을 열어 고친다. */
 const COMPACT = 560;
@@ -142,11 +142,11 @@ export function TableView(props: ProjectViewProps) {
       <div style={{ minWidth: compact ? undefined : minWidth }} className="px-4 pb-10">
         {!compact && <div className="sticky top-0 z-20 grid h-9 border-x border-b border-x-transparent bg-background text-xs text-muted-foreground" style={{ gridTemplateColumns: template }}>
           <span className="sticky left-0 z-10 flex items-center bg-background pl-9">작업</span>
-          <button type="button" className="flex items-center justify-center rounded-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring" onClick={() => props.onEditLabels("status")}>
+          <button type="button" className="flex items-center rounded-sm px-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring" onClick={() => props.onEditLabels("status")}>
             상태
           </button>
-          <span className="flex items-center justify-center">우선순위</span>
-          <span className="flex items-center justify-center">기간</span>
+          <span className="flex items-center px-2">우선순위</span>
+          <span className="flex items-center px-2">기간</span>
           {data.columns.map((c, i) => (
             <ColumnHead key={c.id} column={c} first={i === 0} last={i === data.columns.length - 1} {...props} />
           ))}
@@ -166,7 +166,7 @@ export function TableView(props: ProjectViewProps) {
                     key={v.key}
                     style={place}
                     data-drop={JSON.stringify({ groupId: row.group.id, before: first?.id ?? null, next: first?.id } satisfies Drop)}
-                    className="absolute inset-x-0 top-0 pt-4"
+                    className="absolute inset-x-0 top-0 pt-5"
                   >
                     <GroupHead {...props} compact={compact} group={row.group} items={row.items} open={open} onToggle={() => setCollapsed(toggle(collapsed, row.group.id))} autoFocus={newGroup === row.group.id} />
                   </div>
@@ -182,8 +182,6 @@ export function TableView(props: ProjectViewProps) {
                 const next = siblings[siblings.findIndex((i) => i.id === row.root.id) + 1]?.id ?? null;
                 const dropOn: Drop = { groupId: row.root.groupId, before: sub ? next : item.id, next };
                 const marked = !!drop && !sub && drop.target.groupId === item.groupId && drop.target.before === item.id;
-                const color = tagSolid(row.group.color);
-                const rowStyle = { ...place, ...cardStyle(row.group.color, depth) };
                 if (compact) {
                   return (
                     <div
@@ -191,10 +189,10 @@ export function TableView(props: ProjectViewProps) {
                       data-item={item.id}
                       data-depth={depth}
                       data-drop={JSON.stringify(dropOn)}
-                      style={rowStyle}
-                      className={cn("absolute inset-x-0 top-0 border-x border-b bg-(--row)", drop?.id === row.root.id && "opacity-40", marked && "shadow-[inset_0_2px_0_var(--primary)]")}
+                      style={place}
+                      className={cn(CARD, sub && SUB_ROW, props.openId === item.id && OPEN_ROW, drop?.id === row.root.id && "opacity-40", marked && "shadow-[inset_0_2px_0_var(--primary)]")}
                     >
-                      <CompactItem {...props} item={item} color={row.group.color} kids={kids} depth={depth} open={open} onToggle={() => setExpanded(toggle(expanded, item.id))} onDrag={canDrag && !sub ? (e) => drag(e, item) : undefined} />
+                      <CompactItem {...props} item={item} kids={kids} depth={depth} open={open} onToggle={() => setExpanded(toggle(expanded, item.id))} onDrag={canDrag && !sub ? (e) => drag(e, item) : undefined} />
                     </div>
                   );
                 }
@@ -204,9 +202,12 @@ export function TableView(props: ProjectViewProps) {
                     data-item={item.id}
                     data-depth={depth}
                       data-drop={JSON.stringify(dropOn)}
-                    style={{ ...rowStyle, gridTemplateColumns: template }}
+                    style={{ ...place, gridTemplateColumns: template }}
                     className={cn(
-                      "group/row absolute inset-x-0 top-0 grid border-x border-b bg-(--row) *:border-r [&>*:last-child]:border-r-0",
+                      "group/row grid",
+                      CARD,
+                      sub && SUB_ROW,
+                      props.openId === item.id && OPEN_ROW,
                       drop?.id === row.root.id && "opacity-40",
                       marked && "shadow-[inset_0_2px_0_var(--primary)]",
                     )}
@@ -214,9 +215,8 @@ export function TableView(props: ProjectViewProps) {
                     <div
                       className={cn(
                         "sticky left-0 z-10 flex min-w-0 items-center bg-(--row)",
-                        props.openId === item.id ? "bg-[color-mix(in_oklab,var(--primary)_16%,var(--row))]" : "group-hover/row:bg-[color-mix(in_oklab,var(--accent)_60%,var(--row))]",
+                        props.openId !== item.id && "group-hover/row:bg-[color-mix(in_oklab,var(--accent)_60%,var(--row))]",
                       )}
-                      style={{ boxShadow: barOf(row.group.color, depth) }}
                     >
                       <span
                         aria-hidden
@@ -277,7 +277,7 @@ export function TableView(props: ProjectViewProps) {
                       >
                         <PanelRightOpen />
                       </Button>
-                      <Guides depth={depth} open={open} color={color} size="wide" />
+                      <Guides depth={depth} open={open} size="wide" />
                     </div>
                     <StatusCell {...props} item={item} />
                     <PriorityCell value={item.priority} onChange={(priority) => actions.patch("item", item.id, { priority })} />
@@ -301,10 +301,12 @@ export function TableView(props: ProjectViewProps) {
                 return (
                   <div
                     key={v.key}
-                    style={{ ...place, ...cardStyle(row.group.color, row.depth), borderBottomColor: row.last ? groupBorder(row.group.color) : undefined }}
+                    style={place}
                     data-drop={row.parentId ? undefined : JSON.stringify({ groupId: row.group.id, before: null } satisfies Drop)}
                     className={cn(
-                      "absolute inset-x-0 top-0 flex border-x border-b bg-(--row)",
+                      "flex",
+                      CARD,
+                      row.depth > 0 && SUB_ROW,
                       row.last && "overflow-clip rounded-b-lg",
                       drop && !row.parentId && drop.target.groupId === row.group.id && drop.target.before === null && "shadow-[inset_0_2px_0_var(--primary)]",
                     )}
@@ -314,10 +316,9 @@ export function TableView(props: ProjectViewProps) {
                       style={{
                         width: compact ? undefined : name,
                         paddingLeft: TRUNK[size] + (compact ? 10 : 6) + indentOf(row.depth, size),
-                        boxShadow: barOf(row.group.color, Math.max(1, row.depth)),
                       }}
                     >
-                      {row.depth > 0 && <Guides depth={row.depth} end color={tagSolid(row.group.color)} size={size} />}
+                      {row.depth > 0 && <Guides depth={row.depth} end size={size} />}
                       <AddItem
                         key={adding && adding.parentId === row.parentId ? adding.at : undefined}
                         autoFocus={!!adding && adding.parentId === row.parentId}
@@ -330,8 +331,8 @@ export function TableView(props: ProjectViewProps) {
               }
               case "summary":
                 return (
-                  <div key={v.key} style={{ ...place, ...cardStyle(row.group.color, 1), borderBottomColor: groupBorder(row.group.color), gridTemplateColumns: template }} className="absolute inset-x-0 top-0 grid items-center overflow-clip rounded-b-lg border-x border-b bg-(--row) text-xs text-muted-foreground">
-                    <span className="sticky left-0 flex h-full items-center pl-9" style={{ boxShadow: barOf(row.group.color, 1) }}>합계</span>
+                  <div key={v.key} style={{ ...place, gridTemplateColumns: template }} className={cn("grid items-center overflow-clip rounded-b-lg text-xs text-muted-foreground", CARD)}>
+                    <span className="sticky left-0 flex h-full items-center pl-9">합계</span>
                     <span />
                     <span />
                     <span />
@@ -360,42 +361,37 @@ export function TableView(props: ProjectViewProps) {
   );
 }
 
-/** 묶음을 한 장의 카드로 보이게 하는 테두리와, 아래 단계일수록 묶음 색이 짙어지는 바탕(--row) */
-const cardStyle = (color: TagColor, depth: number) =>
-  ({
-    "--row": depth ? `color-mix(in oklab, var(--tag-${color}-bg) ${Math.min(25 + depth * 20, 85)}%, var(--background))` : "var(--background)",
-    borderInlineColor: groupBorder(color),
-  }) as CSSProperties;
-const groupBorder = (color: TagColor) => `color-mix(in oklab, ${tagSolid(color)} 35%, var(--border))`;
-const barOf = (color: TagColor, depth: number) => `inset 4px 0 0 ${depth ? `color-mix(in oklab, ${tagSolid(color)} 40%, transparent)` : tagSolid(color)}`;
+/** 묶음 하나가 가계부의 카드처럼 테두리 한 장으로 보이게 하는 줄. 바탕은 옆으로 밀어도 남는 이름 칸이 함께 쓴다. */
+const CARD = "absolute inset-x-0 top-0 border-x border-b bg-(--row) [--row:var(--card)]";
+const SUB_ROW = "[--row:color-mix(in_oklab,var(--muted)_40%,var(--card))]";
+const OPEN_ROW = "[--row:var(--accent)]";
 
 /** 상위 작업에서 하위 작업으로 내려오는 줄. end는 그 단계의 마지막 줄에서 꺾여 끝난다. */
-function Guides({ depth, open, end, color, size }: { depth: number; open?: boolean; end?: boolean; color: string; size: keyof typeof STEP }) {
+function Guides({ depth, open, end, size }: { depth: number; open?: boolean; end?: boolean; size: keyof typeof STEP }) {
   if (!depth && !open) return null;
   const level = Math.min(depth, MAX_INDENT);
   const at = (k: number) => TRUNK[size] + k * STEP[size];
-  const line = { borderColor: `color-mix(in oklab, ${color} 45%, transparent)` };
   return (
-    <span aria-hidden className="pointer-events-none absolute inset-0">
+    <span aria-hidden className="pointer-events-none absolute inset-0 *:border-muted-foreground/35">
       {Array.from({ length: level }, (_, k) => (
-        <span key={k} className={cn("absolute top-0 border-l-[1.5px]", end && k === level - 1 ? "h-1/2" : "-bottom-px")} style={{ left: at(k), ...line }} />
+        <span key={k} className={cn("absolute top-0 border-l", end && k === level - 1 ? "h-1/2" : "-bottom-px")} style={{ left: at(k) }} />
       ))}
-      {level > 0 && <span className="absolute top-1/2 border-t-[1.5px]" style={{ left: at(level - 1), width: STEP[size] - 10, ...line }} />}
-      {open && level < MAX_INDENT && <span className="absolute top-[calc(50%+9px)] -bottom-px border-l-[1.5px]" style={{ left: at(level), ...line }} />}
+      {level > 0 && <span className="absolute top-1/2 border-t" style={{ left: at(level - 1), width: STEP[size] - 10 }} />}
+      {open && level < MAX_INDENT && <span className="absolute top-[calc(50%+9px)] -bottom-px border-l" style={{ left: at(level) }} />}
     </span>
   );
 }
 
 /** 좁은 칸의 작업 한 줄. 누르면 상세가 열리고, 길게 눌러 끌면 순서를 바꾼다. */
-function CompactItem(props: ProjectViewProps & { item: ProjectItem; color: TagColor; kids: ProjectItem[]; depth: number; open: boolean; onToggle: () => void; onDrag?: (e: ReactPointerEvent) => void }) {
+function CompactItem(props: ProjectViewProps & { item: ProjectItem; kids: ProjectItem[]; depth: number; open: boolean; onToggle: () => void; onDrag?: (e: ReactPointerEvent) => void }) {
   const { item, index, kids, depth, open } = props;
   const done = index.isDone(item);
   const priority = PRIORITIES.find((p) => p.value === item.priority);
   const range = formatRange(item.startDate, item.dueDate);
   const notes = index.noteCount(item.id);
   return (
-    <div className={cn("relative flex h-full items-center", props.openId === item.id && "bg-[color-mix(in_oklab,var(--primary)_16%,var(--row))]")} style={{ boxShadow: barOf(props.color, depth) }}>
-      <Guides depth={depth} open={open} color={tagSolid(props.color)} size="compact" />
+    <div className="relative flex h-full items-center">
+      <Guides depth={depth} open={open} size="compact" />
       <span className="shrink-0" style={{ width: indentOf(depth, "compact") }} />
       {kids.length > 0 ? (
         <button type="button" aria-label={open ? "하위 작업 접기" : "하위 작업 펼치기"} aria-expanded={open} onClick={props.onToggle} className="ml-1 flex h-full w-8 shrink-0 items-center justify-center text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
@@ -416,7 +412,7 @@ function CompactItem(props: ProjectViewProps & { item: ProjectItem; color: TagCo
         )}
       </button>
       <div className="h-full w-22 shrink-0">
-        <StatusCell {...props} item={item} />
+        <StatusCell {...props} item={item} className="justify-end" />
       </div>
     </div>
   );
@@ -508,22 +504,21 @@ function GroupHead(props: ProjectViewProps & { group: ProjectGroup; items: Proje
   const counts = data.statuses.filter((s) => !s.isDone).map((s) => ({ s, n: items.filter((i) => index.statusOf(i)?.id === s.id).length }));
   return (
     <div
-      className={cn("h-full border", open ? "rounded-t-lg" : "rounded-lg")}
-      style={{ backgroundColor: `var(--tag-${group.color}-bg)`, borderColor: groupBorder(group.color), boxShadow: barOf(group.color, 0) }}
+      className={cn("h-full border bg-[color-mix(in_oklab,var(--muted)_70%,var(--card))]", open ? "rounded-t-lg" : "rounded-lg")}
     >
-      <div className="group/head sticky left-0 flex h-full w-fit max-w-[100cqw] items-center gap-1 pl-2">
+      <div className="group/head sticky left-0 flex h-full w-fit max-w-[100cqw] items-center gap-1 pl-1.5">
         <button
           type="button"
           aria-label={open ? "묶음 접기" : "묶음 펼치기"}
           aria-expanded={open}
           onClick={props.onToggle}
-          className="flex size-6 items-center justify-center rounded outline-none hover:bg-background/60 focus-visible:ring-2 focus-visible:ring-ring"
-          style={{ color: tagSolid(group.color) }}
+          className="flex size-6 items-center justify-center rounded text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ChevronRight className={cn("size-4 transition-transform", open && "rotate-90")} />
         </button>
-        <span className="grid" style={{ color: `var(--tag-${group.color}-fg)` }}>
-          <span aria-hidden className="invisible col-start-1 row-start-1 min-w-16 px-1.5 text-base font-semibold whitespace-pre">{group.name}</span>
+        <span aria-hidden className="ml-0.5 size-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: tagSolid(group.color) }} />
+        <span className="grid">
+          <span aria-hidden className="invisible col-start-1 row-start-1 min-w-16 px-1.5 text-sm font-semibold whitespace-pre">{group.name}</span>
           <span className="col-start-1 row-start-1 min-w-0">
             <TextCell
               label="묶음 이름"
@@ -531,7 +526,7 @@ function GroupHead(props: ProjectViewProps & { group: ProjectGroup; items: Proje
               value={group.name}
               required
               onSave={(name) => actions.patch("group", group.id, { name })}
-              className="rounded px-1.5 text-base font-semibold"
+              className="rounded px-1.5 text-sm font-semibold"
             />
           </span>
         </span>
@@ -585,7 +580,7 @@ function GroupHead(props: ProjectViewProps & { group: ProjectGroup; items: Proje
 function ColumnHead({ column, first, last, actions, onEditLabels }: ProjectViewProps & { column: ProjectColumn; first: boolean; last: boolean }) {
   return (
     <div className="group/col flex min-w-0 items-center">
-      <TextCell label="열 이름" value={column.name} required onSave={(name) => actions.patch("column", column.id, { name })} className="px-1 text-center text-xs" />
+      <TextCell label="열 이름" value={column.name} required onSave={(name) => actions.patch("column", column.id, { name })} className={cn("text-xs", column.type === "number" && "text-right")} />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="icon-xs" aria-label={`${column.name} 열 메뉴`} className="-ml-6 opacity-0 group-hover/col:bg-background group-hover/col:opacity-100 touch:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100">

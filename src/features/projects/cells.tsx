@@ -96,19 +96,19 @@ export function PillCell<T extends string | number>(props: {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" aria-label={`${props.label}: ${current?.label ?? "없음"}`} className={cn(cell, "group/pill p-1", props.className)}>
+        <button type="button" aria-label={`${props.label}: ${current?.label ?? "없음"}`} className={cn(cell, "group/pill px-2 py-1", props.className)}>
           <span
             style={current && tagStyle(current.color)}
             className={cn(
-              "flex h-6 w-full min-w-0 items-center justify-center rounded px-2 text-xs font-medium",
-              !current && "text-muted-foreground/60 group-hover/pill:bg-accent",
+              "flex h-5.5 max-w-full min-w-0 items-center rounded px-2 text-xs font-medium",
+              !current && "w-full text-muted-foreground/60 group-hover/pill:bg-accent",
             )}
           >
             <span className="truncate">{current?.label || (props.empty ?? "")}</span>
           </span>
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="center" className="min-w-40">
+      <DropdownMenuContent align="start" className="min-w-40">
         {props.options.map((o) => (
           <DropdownMenuItem key={o.value} onSelect={() => props.onChange(o.value)}>
             <span className="size-2.5 rounded-full" style={{ backgroundColor: tagSolid(o.color) }} />
@@ -167,12 +167,12 @@ export function RangeCell(props: {
         <button
           type="button"
           aria-label={`기간: ${text || "없음"}${props.overdue ? ", 마감 지남" : ""}`}
-          className={cn(cell, "group/range justify-center tabular-nums hover:bg-accent/60", props.overdue && "text-destructive", props.className)}
+          className={cn(cell, "group/range tabular-nums hover:bg-accent/60", props.overdue && "text-destructive", props.className)}
         >
           <span className="truncate">{text || (props.empty ?? <CalendarRange className="size-4 text-muted-foreground/60 opacity-0 group-hover/range:opacity-100 touch:opacity-100" />)}</span>
         </button>
       </PopoverTrigger>
-      <PopoverContent align="center" className="w-auto p-3">
+      <PopoverContent align="start" className="w-auto p-3">
         <div className="mb-2 grid grid-cols-2 gap-1.5">
           {([["start", "시작일", startDate], ["due", "마감일", dueDate]] as const).map(([id, label, value]) => (
             <button
@@ -219,11 +219,11 @@ function DayCell(props: { value: string; label: string; onChange: (value: string
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button type="button" aria-label={`${props.label}: ${props.value || "없음"}`} className={cn(cell, "justify-center tabular-nums hover:bg-accent/60", props.className)}>
+        <button type="button" aria-label={`${props.label}: ${props.value || "없음"}`} className={cn(cell, "tabular-nums hover:bg-accent/60", props.className)}>
           {props.value && formatShortDay(props.value)}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="center" className="w-auto p-2">
+      <PopoverContent align="start" className="w-auto p-2">
         <MonthGrid value={props.value || null} onSelect={set} />
         {props.value && (
           <Button variant="ghost" size="sm" className="w-full text-muted-foreground" onClick={() => set("")}>
@@ -253,7 +253,7 @@ export function CustomCell(props: { column: ProjectColumn; value: string; onChan
       );
     case "checkbox":
       return (
-        <span className={cn(cell, "justify-center", className)}>
+        <span className={cn(cell, className)}>
           <Checkbox aria-label={label} checked={value === "1"} onCheckedChange={(on) => onChange(on ? "1" : "")} />
         </span>
       );
