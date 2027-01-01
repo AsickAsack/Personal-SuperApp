@@ -81,9 +81,12 @@ export function CalendarPage() {
     const rect = anchor.getBoundingClientRect();
     setEditing({ target, value: { ...target.event, ...target.time } as EventInput, anchor: { getBoundingClientRect: () => rect } });
   };
-  const create = (time: EventTime, rect: DOMRect) => {
+  const create = async (time: EventTime, rect: DOMRect) => {
     const last = localStorage.getItem("calendar-last");
-    const calendarId = (calendars.find((c) => c.id === last && !hidden.has(c.id)) ?? calendars.find((c) => !hidden.has(c.id)) ?? calendars[0]).id;
+    // 화면이 뜨자마자 누르면 목록을 아직 읽는 중이다.
+    const all = calendars.length ? calendars : await repo.calendars();
+    const shown = all.filter((c) => !hidden.has(c.id));
+    const calendarId = (shown.find((c) => c.id === last) ?? shown[0] ?? all[0]).id;
     setEditing({
       value: { calendarId, title: "", location: "", memo: "", recurrence: null, reminders: defaultReminders(time.allDay), ...time },
       anchor: { getBoundingClientRect: () => rect },
@@ -94,7 +97,7 @@ export function CalendarPage() {
     const day = view === "month" && cursor.slice(0, 7) !== now.day.slice(0, 7) ? cursor : view === "month" ? now.day : cursor;
     const startAt = fromWall(day, Math.min(23, Math.floor(now.minutes / 60) + 1) * 60);
     const rect = button?.getBoundingClientRect() ?? new DOMRect(innerWidth / 2, 80, 0, 0);
-    create({ allDay: false, startAt, endAt: startAt + 3_600_000, tz: localTz() }, rect);
+    void create({ allDay: false, startAt, endAt: startAt + 3_600_000, tz: localTz() }, rect);
   };
 
   /** 반복 일정이면 범위를 물어본 뒤 고친다. */
@@ -153,7 +156,7 @@ export function CalendarPage() {
     selectedKey: editing ? (editing.target?.key ?? draft?.key) : undefined,
     colorOf,
     onOpen: open,
-    onCreate: create,
+    onCreate: (time, rect) => void create(time, rect),
     onMove: (o, time) => {
       const shift = diffDays(o.date, anchorDay(time));
       update(o, { ...o.event, ...time, recurrence: o.event.recurrence && shiftRule(o.event.recurrence, shift) } as EventInput);

@@ -139,6 +139,21 @@ const DEFAULT_CALENDARS = [
   ["기념일", "pink"],
 ] as const;
 
+/** 처음 쓸 때 기본 캘린더를 만든다. 모두 지운 적이 있으면 다시 만들지 않는다. */
+async function seedCalendars(db: SqlDb, now: () => number) {
+  if ((await db.select("SELECT 1 FROM calendars LIMIT 1")).length) return;
+  const at = now();
+  const keys = generateNKeysBetween(null, null, DEFAULT_CALENDARS.length);
+  for (const [i, [name, color]] of DEFAULT_CALENDARS.entries()) {
+    // 기본 캘린더는 기기마다 따로 만들어지므로 id가 같아야 동기화 뒤에 겹치지 않는다.
+    await db.execute(
+      `INSERT INTO calendars (id, name, color, sort_key, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (id) DO NOTHING`,
+      [await uuidFrom("default-calendar", String(i)), name, color, keys[i], at, at],
+    );
+  }
+}
+
 export function createEventsRepository(db: SqlDb, now: () => number = Date.now): EventsRepository {
   const params = (e: EventInput) => [
     e.calendarId,
@@ -203,6 +218,8 @@ export function createEventsRepository(db: SqlDb, now: () => number = Date.now):
   const isFirst = (target: Occurrence) => target.date <= anchorDay(target.event);
 
   const listeners = new Set<() => void>();
+  // 여러 화면이 동시에 처음 읽어도 기본 캘린더가 다 만들어진 뒤에 돌려준다.
+  let seeding: Promise<void> | undefined;
   /** 여러 문장으로 된 저장도 끝난 뒤 한 번만 알린다. */
   const notifying =
     <A extends unknown[], R>(write: (...args: A) => Promise<R>) =>
@@ -221,22 +238,11 @@ export function createEventsRepository(db: SqlDb, now: () => number = Date.now):
     },
 
     async calendars() {
-      const load = () =>
-        db.select<Calendar>("SELECT id, name, color, sort_key AS sortKey FROM calendars WHERE deleted = 0 ORDER BY sort_key, id");
-      const any = await db.select("SELECT 1 FROM calendars LIMIT 1");
-      if (!any.length) {
-        const at = now();
-        const keys = generateNKeysBetween(null, null, DEFAULT_CALENDARS.length);
-        for (const [i, [name, color]] of DEFAULT_CALENDARS.entries()) {
-          // 기본 캘린더는 기기마다 따로 만들어지므로 id가 같아야 동기화 뒤에 겹치지 않는다.
-          await db.execute(
-            `INSERT INTO calendars (id, name, color, sort_key, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6)
-             ON CONFLICT (id) DO NOTHING`,
-            [await uuidFrom("default-calendar", String(i)), name, color, keys[i], at, at],
-          );
-        }
-      }
-      return load();
+      await (seeding ??= seedCalendars(db, now).catch((e) => {
+        seeding = undefined;
+        throw e;
+      }));
+      return db.select<Calendar>("SELECT id, name, color, sort_key AS sortKey FROM calendars WHERE deleted = 0 ORDER BY sort_key, id");
     },
     saveCalendar: notifying(async ({ id, name, color }) => {
       const at = now();

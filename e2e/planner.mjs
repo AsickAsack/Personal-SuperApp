@@ -52,6 +52,20 @@ async function newProject(page) {
 const names = (page) => page.locator("[data-item]").getByLabel("작업 이름").evaluateAll((all) => all.map((e) => e.value));
 
 const checks = {
+  async "캘린더: 화면이 뜨자마자 새 일정을 눌러도 열린다"(page) {
+    await page.addInitScript(() => {
+      new MutationObserver((_, observer) => {
+        const add = [...document.querySelectorAll("main button")].find((b) => b.textContent.trim() === "새 일정");
+        if (!add) return;
+        observer.disconnect();
+        add.click();
+      }).observe(document, { childList: true, subtree: true });
+    });
+    await page.reload();
+    await page.getByPlaceholder("일정 제목").fill("치과");
+    await button(page, "저장").click();
+    await events(page, "치과").first().waitFor();
+  },
   async "캘린더: 단축키로 저장해도 일정은 하나다"(page) {
     await addEvent(page, "치과");
     await page.keyboard.press("Control+Enter");
