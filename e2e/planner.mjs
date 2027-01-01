@@ -173,6 +173,27 @@ const checks = {
     await page.goto(project);
     await page.getByText("기획서, 회의록, 참고 자료를").waitFor();
   },
+  async "프로젝트: 연결한 메모에서 프로젝트와 작업으로 돌아온다"(page) {
+    await newProject(page);
+    await page.getByRole("tab", { name: "문서" }).click();
+    await page.getByRole("button", { name: "문서 추가" }).last().click();
+    await page.keyboard.type("회의록");
+    await page.getByRole("option", { name: /새 페이지 만들기/ }).click();
+    await page.getByRole("main").getByRole("button", { name: "회의록", exact: true }).waitFor();
+    await page.getByRole("tab", { name: "표" }).click();
+    await page.locator("[data-item]").first().hover();
+    await button(page, "견적 받기 열기").click();
+    await button(page, "메모 연결").click();
+    await page.getByRole("option", { name: "회의록" }).click();
+    await page.getByRole("complementary", { name: "작업 상세" }).getByText("회의록").waitFor();
+    await page.goto("http://localhost:1420/#/notes");
+    await page.getByRole("region", { name: "페이지", exact: true }).getByText("회의록").click();
+    const linked = page.getByRole("region", { name: "연결된 프로젝트" });
+    await linked.getByRole("button", { name: "이사", exact: true }).waitFor();
+    if (shots) await page.screenshot({ path: `${shots}/연결된 프로젝트.png` });
+    await linked.getByRole("button", { name: "견적 받기 이사" }).click();
+    await page.getByRole("complementary", { name: "작업 상세" }).getByText("회의록").waitFor();
+  },
   async "가계부: 예산을 고치다 Esc를 누르면 저장하지 않는다"(page) {
     await page.goto("http://localhost:1420/#/ledger/budget");
     await button(page, "통장 추가").click();

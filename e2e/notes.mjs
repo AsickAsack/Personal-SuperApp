@@ -171,26 +171,6 @@ const checks = {
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => document.querySelector("textarea[aria-label=제목]")?.value === "주간 정리");
   },
-  async "연결된 프로젝트: 보이고, 누르면 그 작업으로 간다"(page) {
-    await create(page, "회의록");
-    await page.evaluate(async () => {
-      const { projects } = await (await import("/src/data/index.ts")).openRepositories();
-      const noteId = location.hash.split("/").at(-1);
-      const id = await projects.create("이사", "blue");
-      const { groups, statuses } = await projects.get(id);
-      const item = crypto.randomUUID();
-      await projects.add(id, "item", item, { groupId: groups[0].id, statusId: statuses[0].id, title: "트럭 예약", sortKey: "a0" });
-      await projects.linkNote(id, null, noteId);
-      await projects.linkNote(id, item, noteId);
-    });
-    await page.reload();
-    const linked = page.getByRole("region", { name: "연결된 프로젝트" });
-    await linked.getByRole("button", { name: "이사", exact: true }).waitFor();
-    if (shots) await page.screenshot({ path: `${shots}/연결된 프로젝트.png` });
-    await linked.getByRole("button", { name: "트럭 예약 이사" }).click();
-    await page.waitForFunction(() => /^#\/projects\/.+\/table\/.+/.test(location.hash));
-    await page.getByRole("main").getByText("트럭 예약").first().waitFor();
-  },
   async "빠르게 옮겨 다녀도 쓴 글이 남는다"(page) {
     await create(page, "첫째");
     await create(page, "둘째");
