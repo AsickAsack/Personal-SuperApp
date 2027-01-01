@@ -57,6 +57,7 @@ export interface SearchHit {
   snippet: string;
 }
 
+/** 한 공간의 메모. 다른 공간의 메모는 어떤 조회에도 나오지 않는다. */
 export interface NotesRepository {
   /** 완전히 지운 것과 잠긴 그룹 안의 것을 뺀 모두(휴지통 포함). 순서는 sortKey. */
   list(): Promise<NoteSummary[]>;
@@ -71,6 +72,8 @@ export interface NotesRepository {
   setFavorite(id: string, on: boolean): Promise<void>;
   /** beforeId 앞에 놓는다. 없으면 맨 끝. 자기 하위, 담을 수 없는 곳(canContain), 잠긴 그룹으로는 옮길 수 없다. */
   move(id: string, parentId: string | null, beforeId?: string | null): Promise<void>;
+  /** 하위 페이지까지 통째로 다른 공간의 최상위로 옮긴다. */
+  moveToSpace(id: string, spaceId: string): Promise<void>;
   /** 하위 페이지까지 복사하고 새 페이지를 돌려준다. 그룹은 복제하지 않는다. */
   duplicate(id: string): Promise<Note>;
   trash(id: string): Promise<void>;
@@ -113,9 +116,12 @@ const hiddenCte = (open: string) => `WITH RECURSIVE hidden(id) AS (
     OR parent_id IN (SELECT id FROM notes WHERE lock <> '' AND id NOT IN (SELECT value FROM json_each(${open}))))
   UNION SELECT n.id FROM notes n JOIN hidden h ON n.parent_id = h.id)`;
 
+/** 이 공간에 속한 메모. 메모의 공간은 최상위 행만 알고 있어 note_spaces 보기로 찾는다. */
+const inSpace = (param: string) => `id IN (SELECT id FROM note_spaces WHERE space_id = ${param})`;
+
 const likeTerm = (term: string) => `%${term.replace(/[\\%_]/g, "\\$&")}%`;
 
-export function createNotesRepository(db: SqlDb, now: () => number = Date.now): NotesRepository {
+export function createNotesRepository(db: SqlDb, spaceId: string, now: () => number = Date.now): NotesRepository {
   const listeners = new Set<() => void>();
   const write = async (sql: string, params: unknown[]) => {
     await db.execute(sql, params);
@@ -133,9 +139,9 @@ export function createNotesRepository(db: SqlDb, now: () => number = Date.now): 
 
   /** 잠긴 것까지 모두. 저장소 안에서만 쓴다. */
   const all = async () =>
-    (await db.select<Row<NoteSummary>>(`SELECT ${SUMMARY} FROM notes WHERE deleted = 0 ORDER BY sort_key, id`)).map((r) => fromRow<NoteSummary>(r));
+    (await db.select<Row<NoteSummary>>(`SELECT ${SUMMARY} FROM notes WHERE deleted = 0 AND ${inSpace("$1")} ORDER BY sort_key, id`, [spaceId])).map((r) => fromRow<NoteSummary>(r));
   const read = async (id: string) => {
-    const rows = await db.select<Row<Note>>(`SELECT ${SUMMARY}, content FROM notes WHERE id = $1 AND deleted = 0`, [id]);
+    const rows = await db.select<Row<Note>>(`SELECT ${SUMMARY}, content FROM notes WHERE id = $1 AND deleted = 0 AND ${inSpace("$2")}`, [id, spaceId]);
     return rows[0] && fromRow<Note>(rows[0]);
   };
 
@@ -153,8 +159,8 @@ export function createNotesRepository(db: SqlDb, now: () => number = Date.now): 
     const rows = await db.select<{ id: string }>(
       `WITH RECURSIVE up(id) AS (
          SELECT parent_id FROM notes WHERE id = $1 UNION SELECT n.parent_id FROM notes n JOIN up ON n.id = up.id)
-       SELECT id FROM notes WHERE deleted = 0 AND lock <> '' AND id IN (SELECT id FROM up)`,
-      [id],
+       SELECT id FROM notes WHERE deleted = 0 AND lock <> '' AND id IN (SELECT id FROM up) AND ${inSpace("$2")}`,
+      [id, spaceId],
     );
     return rows.find((r) => !unlocked.has(r.id))?.id;
   };
@@ -165,11 +171,13 @@ export function createNotesRepository(db: SqlDb, now: () => number = Date.now): 
     return row?.lock || undefined;
   };
 
-  const siblings = (parentId: string | null) =>
+  const siblings = (parentId: string | null, space = spaceId) =>
     db.select<{ id: string; sortKey: string }>(
-      "SELECT id, sort_key AS sortKey FROM notes WHERE deleted = 0 AND parent_id IS $1 ORDER BY sort_key, id",
-      [parentId],
+      `SELECT id, sort_key AS sortKey FROM notes WHERE deleted = 0 AND parent_id IS $1 AND (parent_id IS NOT NULL OR ${inSpace("$2")}) ORDER BY sort_key, id`,
+      [parentId, space],
     );
+  /** space_id 열에 적을 값. 하위 페이지는 상위를 따라가므로 비워 둔다. */
+  const spaceUnder = (parentId: string | null) => (parentId ? null : spaceId);
 
   /** 두 기기에서 같은 순서 값이 나올 수 있으므로 같은 값이 이어지면 건너뛴다. */
   const keyBefore = (rows: { id: string; sortKey: string }[], beforeId?: string | null) => {
@@ -181,11 +189,11 @@ export function createNotesRepository(db: SqlDb, now: () => number = Date.now): 
 
   const insert = async (note: Note) =>
     write(
-      `INSERT INTO notes (id, kind, parent_id, sort_key, title, icon, cover, full_width, content, search_text, created_at, edited_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+      `INSERT INTO notes (id, kind, parent_id, sort_key, title, icon, cover, full_width, content, search_text, created_at, edited_at, updated_at, space_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
       [
         note.id, note.kind, note.parentId, note.sortKey, note.title, note.icon, note.cover, note.fullWidth ? 1 : 0,
-        note.content, normalizeText(extractText(note.content)), note.createdAt, note.editedAt, note.updatedAt,
+        note.content, normalizeText(extractText(note.content)), note.createdAt, note.editedAt, note.updatedAt, spaceUnder(note.parentId),
       ],
     );
 
@@ -237,14 +245,20 @@ export function createNotesRepository(db: SqlDb, now: () => number = Date.now): 
       if (id === beforeId) return;
       const byId = new Map((await all()).map((n) => [n.id, n]));
       const moved = byId.get(id);
+      if (parentId && !byId.has(parentId)) throw new Error("옮길 곳을 찾을 수 없습니다.");
       if (moved && !canContain(parentId ? (byId.get(parentId)?.kind ?? "page") : null, moved.kind)) throw new Error("여기로는 옮길 수 없습니다.");
       if (parentId && (byId.get(parentId)?.locked || (await lockedGroupOf(parentId)))) throw new Error("잠긴 그룹으로는 옮길 수 없습니다.");
       for (let p: string | null | undefined = parentId; p; p = byId.get(p)?.parentId) {
         if (p === id) throw new Error("자기 하위 페이지로는 옮길 수 없습니다.");
       }
       const key = keyBefore((await siblings(parentId)).filter((r) => r.id !== id), beforeId);
-      await write("UPDATE notes SET parent_id = $1, sort_key = $2, updated_at = $3 WHERE id = $4 AND deleted = 0", [
-        parentId, key, now(), id,
+      await write("UPDATE notes SET parent_id = $1, sort_key = $2, updated_at = $3, space_id = $4 WHERE id = $5 AND deleted = 0", [
+        parentId, key, now(), spaceUnder(parentId), id,
+      ]);
+    },
+    async moveToSpace(id, target) {
+      await write("UPDATE notes SET parent_id = NULL, space_id = $1, sort_key = $2, updated_at = $3 WHERE id = $4 AND deleted = 0", [
+        target, keyBefore(await siblings(null, target)), now(), id,
       ]);
     },
     async duplicate(id) {
@@ -279,12 +293,15 @@ export function createNotesRepository(db: SqlDb, now: () => number = Date.now): 
     },
     async restore(id) {
       // 상위 페이지가 없어졌거나 아직 휴지통에 있으면 최상위로 되살린다.
-      await write(
-        `UPDATE notes SET trashed_at = NULL, updated_at = $1, parent_id = CASE WHEN parent_id IN (
-           ${TRASHED} SELECT id FROM notes WHERE deleted = 0 AND id NOT IN (SELECT id FROM hidden)) THEN parent_id END
-         WHERE id = $2 AND deleted = 0`,
-        [now(), id],
+      const [parent] = await db.select<{ id: string }>(
+        `${TRASHED} SELECT p.id FROM notes n JOIN notes p ON p.id = n.parent_id
+         WHERE n.id = $1 AND p.deleted = 0 AND p.id NOT IN (SELECT id FROM hidden)`,
+        [id],
       );
+      const parentId = parent?.id ?? null;
+      await write("UPDATE notes SET trashed_at = NULL, updated_at = $1, parent_id = $2, space_id = $3 WHERE id = $4 AND deleted = 0", [
+        now(), parentId, spaceUnder(parentId), id,
+      ]);
     },
     async remove(id) {
       await write(
@@ -298,7 +315,7 @@ export function createNotesRepository(db: SqlDb, now: () => number = Date.now): 
       const terms = normalizeText(query).split(/\s+/).filter(Boolean);
       if (terms.length === 0) return [];
       // FTS5 trigram은 세 글자부터 찾으므로 쓰지 않는다. 한 사람 분량은 LIKE로 충분히 빠르다.
-      const params: unknown[] = [unlockedJson()];
+      const params: unknown[] = [unlockedJson(), spaceId];
       const where = terms.map((term) => {
         const p = `$${params.push(likeTerm(term))}`;
         return `(lower(n.title) LIKE ${p} ESCAPE '\\' OR n.search_text LIKE ${p} ESCAPE '\\')`;
@@ -311,7 +328,7 @@ export function createNotesRepository(db: SqlDb, now: () => number = Date.now): 
          SELECT n.id, n.kind, n.title, n.icon, n.edited_at AS editedAt,
            substr(n.search_text, max(1, instr(n.search_text, ${first}) - 24), 140) AS snippet
          FROM notes n
-         WHERE n.deleted = 0 AND n.id NOT IN (SELECT id FROM hidden) AND ${where.join(" AND ")}
+         WHERE n.deleted = 0 AND n.id NOT IN (SELECT id FROM hidden) AND n.${inSpace("$2")} AND ${where.join(" AND ")}
          ORDER BY (lower(n.title) LIKE ${title} ESCAPE '\\') DESC, n.edited_at DESC
          LIMIT ${max}`,
         params,
@@ -322,9 +339,9 @@ export function createNotesRepository(db: SqlDb, now: () => number = Date.now): 
       const rows = await db.select<Row<NoteSummary>>(
         `${hiddenCte("$3")}
          SELECT ${SUMMARY} FROM notes
-         WHERE deleted = 0 AND id <> $1 AND id NOT IN (SELECT id FROM hidden) AND content LIKE $2
+         WHERE deleted = 0 AND id <> $1 AND id NOT IN (SELECT id FROM hidden) AND ${inSpace("$4")} AND content LIKE $2
          ORDER BY edited_at DESC`,
-        [id, `%"type":"pageLink"%"pageId":"${id}"%`, unlockedJson()],
+        [id, `%"type":"pageLink"%"pageId":"${id}"%`, unlockedJson(), spaceId],
       );
       return rows.map((r) => fromRow<NoteSummary>(r));
     },

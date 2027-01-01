@@ -3,6 +3,7 @@ import { beforeEach, expect, test } from "vitest";
 import { migrate, wrap } from "./browserDb";
 import { createNotesRepository, type NotesRepository } from "./notes";
 import type { SqlDb } from "./db";
+import { DEFAULT_SPACE } from "./spaces";
 
 let db: SqlDb;
 let notes: NotesRepository;
@@ -18,7 +19,7 @@ beforeEach(async () => {
   migrate(raw);
   migrate(raw); // 두 번 실행해도 안전해야 한다
   db = wrap(raw, async () => {});
-  notes = createNotesRepository(db, () => ++clock);
+  notes = createNotesRepository(db, DEFAULT_SPACE, () => ++clock);
 });
 
 test("저장한 제목과 본문을 그대로 돌려준다", async () => {
@@ -187,9 +188,9 @@ test("잠긴 그룹 안의 것은 어떤 조회에도 나오지 않는다", asyn
   expect(await notes.unlock(group.id, "1234")).toBe(true);
 
   // 다시 켠 앱은 잠긴 채로 시작하고, 저장소에는 비밀번호 원문이 없다
-  expect((await createNotesRepository(db).list()).map((n) => n.title)).toEqual(["일기", "바깥"]);
+  expect((await createNotesRepository(db, DEFAULT_SPACE).list()).map((n) => n.title)).toEqual(["일기", "바깥"]);
   const [row] = await db.select<{ lock: string }>("SELECT lock FROM notes WHERE id = $1", [group.id]);
   expect(row.lock).not.toContain("1234");
   await notes.removePassword(group.id);
-  expect(await createNotesRepository(db).search("비밀")).toHaveLength(2);
+  expect(await createNotesRepository(db, DEFAULT_SPACE).search("비밀")).toHaveLength(2);
 });

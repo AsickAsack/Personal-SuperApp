@@ -108,6 +108,7 @@ type Parts = { group: ProjectGroup; status: ProjectStatus; column: ProjectColumn
 export type PartKind = keyof Parts;
 export type PartPatch<K extends PartKind> = Partial<Omit<Parts[K], "id" | "createdAt" | "updatedAt">>;
 
+/** 한 공간의 프로젝트. 작업, 묶음, 열은 프로젝트가 속한 공간을 따른다. */
 export interface ProjectsRepository {
   list(): Promise<ProjectSummary[]>;
   /** 완료하지 않은 작업 중 마감이 until 이전인 것 */
@@ -118,6 +119,8 @@ export interface ProjectsRepository {
   create(name: string, color: TagColor): Promise<string>;
   update(id: string, patch: Partial<Omit<Project, "id">>): Promise<void>;
   remove(id: string): Promise<void>;
+  /** 작업까지 통째로 다른 공간으로 옮긴다. 원래 공간에 남은 메모와의 연결은 메모도 같은 공간에 올 때까지 보이지 않는다. */
+  moveToSpace(id: string, spaceId: string): Promise<void>;
   add<K extends PartKind>(projectId: string, kind: K, id: string, value: PartPatch<K>): Promise<void>;
   patch<K extends PartKind>(kind: K, id: string, patch: PartPatch<K>): Promise<void>;
   /** 작업을 지우면 하위 작업도, 묶음을 지우면 그 안의 작업도 함께 지운다. */
@@ -151,7 +154,7 @@ const DEFAULT_STATUSES: [string, TagColor, boolean][] = [
   ["완료", "green", true],
 ];
 
-export function createProjectsRepository(db: SqlDb, now: () => number = Date.now): ProjectsRepository {
+export function createProjectsRepository(db: SqlDb, spaceId: string, now: () => number = Date.now): ProjectsRepository {
   const listeners = new Set<() => void>();
   const write = async (sql: string, params: unknown[]) => {
     await db.execute(sql, params);
@@ -193,13 +196,14 @@ export function createProjectsRepository(db: SqlDb, now: () => number = Date.now
     LEFT JOIN project_statuses s ON s.id = i.status_id AND s.deleted = 0`;
   const liveWhere = "i.deleted = 0 AND (i.parent_id IS NULL OR p.deleted = 0)";
 
-  const acrossProjects = (where: string, order: string, limit: number, params: unknown[]) =>
+  /** where에는 첫 매개변수 $1만 쓸 수 있다. $2는 공간이다. */
+  const acrossProjects = (where: string, order: string, limit: number, param: unknown) =>
     db.select<ProjectTask>(
       `SELECT ${itemColumns}, pr.id AS projectId, pr.name AS projectName, pr.color AS projectColor,
          s.name AS statusName, s.color AS statusColor
-       FROM project_items i ${live} JOIN projects pr ON pr.id = i.project_id AND pr.deleted = 0
+       FROM project_items i ${live} JOIN projects pr ON pr.id = i.project_id AND pr.deleted = 0 AND pr.space_id = $2
        WHERE ${liveWhere} AND ${where} ORDER BY ${order} LIMIT ${limit}`,
-      params,
+      [param, spaceId],
     );
 
   return {
@@ -217,16 +221,17 @@ export function createProjectsRepository(db: SqlDb, now: () => number = Date.now
            SELECT i.id, i.project_id, i.due_date, i.updated_at, COALESCE(s.is_done, 0) AS done
            FROM project_items i ${live} WHERE ${liveWhere} AND i.parent_id IS NULL
          ) t ON t.project_id = pr.id
-         WHERE pr.deleted = 0 GROUP BY pr.id ORDER BY pr.archived, pr.sort_key, pr.id`,
+         WHERE pr.deleted = 0 AND pr.space_id = $1 GROUP BY pr.id ORDER BY pr.archived, pr.sort_key, pr.id`,
+        [spaceId],
       );
       return rows.map((r) => ({ ...r, archived: !!r.archived }));
     },
 
     upcoming: (until) =>
-      acrossProjects("pr.archived = 0 AND i.due_date <= $1 AND COALESCE(s.is_done, 0) = 0", "i.due_date, i.priority DESC, i.sort_key", 200, [until]),
+      acrossProjects("pr.archived = 0 AND i.due_date <= $1 AND COALESCE(s.is_done, 0) = 0", "i.due_date, i.priority DESC, i.sort_key", 200, until),
     search(query) {
       const pattern = `%${query.trim().normalize("NFC").replace(/[\\%_]/g, "\\$&")}%`;
-      return acrossProjects("(i.title LIKE $1 ESCAPE '\\' OR i.description LIKE $1 ESCAPE '\\')", "i.updated_at DESC", 30, [pattern]);
+      return acrossProjects("(i.title LIKE $1 ESCAPE '\\' OR i.description LIKE $1 ESCAPE '\\')", "i.updated_at DESC", 30, pattern);
     },
 
     async get(id) {
@@ -234,8 +239,8 @@ export function createProjectsRepository(db: SqlDb, now: () => number = Date.now
         db.select<T>(`SELECT ${columns} FROM ${table} WHERE project_id = $1 AND deleted = 0 ORDER BY sort_key, id`, [id]);
       const [projects, groups, statuses, columns, items, values, notes] = await Promise.all([
         db.select<Omit<Project, "archived"> & { archived: number }>(
-          "SELECT id, name, description, color, archived, sort_key AS sortKey FROM projects WHERE id = $1 AND deleted = 0",
-          [id],
+          "SELECT id, name, description, color, archived, sort_key AS sortKey FROM projects WHERE id = $1 AND deleted = 0 AND space_id = $2",
+          [id, spaceId],
         ),
         q<ProjectGroup>("id, name, color, sort_key AS sortKey", "project_groups"),
         q<Omit<ProjectStatus, "isDone"> & { isDone: number }>(
@@ -254,9 +259,9 @@ export function createProjectsRepository(db: SqlDb, now: () => number = Date.now
         ),
         db.select<ProjectNoteLink>(
           `SELECT l.id, l.item_id AS itemId, l.note_id AS noteId FROM project_notes l
-           JOIN notes n ON n.id = l.note_id AND n.deleted = 0
-           WHERE l.project_id = $1 AND l.deleted = 0 ORDER BY l.created_at, l.id`,
-          [id],
+           WHERE l.project_id = $1 AND l.deleted = 0 AND l.note_id IN (SELECT id FROM note_spaces WHERE space_id = $2)
+           ORDER BY l.created_at, l.id`,
+          [id, spaceId],
         ),
       ]);
       if (!projects[0]) return undefined;
@@ -274,7 +279,7 @@ export function createProjectsRepository(db: SqlDb, now: () => number = Date.now
     async create(name, color) {
       const id = crypto.randomUUID();
       const [last] = await db.select<{ key: string | null }>("SELECT max(sort_key) AS key FROM projects");
-      await insert("projects", { id, name, color, sort_key: generateKeyBetween(last?.key || null, null) });
+      await insert("projects", { id, space_id: spaceId, name, color, sort_key: generateKeyBetween(last?.key || null, null) });
       const keys = generateNKeysBetween(null, null, DEFAULT_STATUSES.length);
       for (const [i, [label, c, done]] of DEFAULT_STATUSES.entries()) {
         await insert("project_statuses", {
@@ -288,6 +293,7 @@ export function createProjectsRepository(db: SqlDb, now: () => number = Date.now
     },
     update: (id, patch) => update("projects", id, patch),
     remove: (id) => update("projects", id, { deleted: 1 }),
+    moveToSpace: (id, target) => update("projects", id, { space_id: target }),
 
     add: (projectId, kind, id, value) =>
       insert(TABLES[kind].table, { id, project_id: projectId, ...columnsOf(kind, value) }),
@@ -329,11 +335,11 @@ export function createProjectsRepository(db: SqlDb, now: () => number = Date.now
     linksOf: (noteId) =>
       db.select(
         `SELECT l.project_id AS projectId, pr.name AS projectName, l.item_id AS itemId, i.title AS itemTitle
-         FROM project_notes l JOIN projects pr ON pr.id = l.project_id AND pr.deleted = 0
+         FROM project_notes l JOIN projects pr ON pr.id = l.project_id AND pr.deleted = 0 AND pr.space_id = $2
          LEFT JOIN project_items i ON i.id = l.item_id
          WHERE l.note_id = $1 AND l.deleted = 0 AND (l.item_id IS NULL OR i.deleted = 0)
          ORDER BY pr.sort_key, l.item_id IS NOT NULL, l.created_at`,
-        [noteId],
+        [noteId, spaceId],
       ),
   };
 }
