@@ -5,7 +5,7 @@
         <service
             android:name=".TestIme"
             android:exported="true"
-            android:label="SuperApp Test IME"
+            android:label="Onchae Test IME"
             android:process=":testime"
             android:permission="android.permission.BIND_INPUT_METHOD">
             <intent-filter>
