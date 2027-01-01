@@ -86,6 +86,17 @@ const checks = {
     await page.getByRole("dialog").waitFor({ state: "detached" });
     assert.equal(await sidebar(page).getByRole("button", { name: "이사" }).count(), 1);
   },
+  async "창: 닫히는 동안 다시 누르면 다시 열려 있고, 바깥을 누르면 닫힌다"(page) {
+    const theme = button(page, "테마");
+    await theme.click();
+    await settle(page);
+    await page.keyboard.press("Escape");
+    await theme.click();
+    await page.waitForTimeout(500);
+    assert.equal(await page.getByRole("dialog").count(), 1);
+    await page.mouse.click(5, 5);
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+  },
   async "프로젝트: 상세 패널이 밀려 들어오고 나가며, 탭 표시가 미끄러진다"(page) {
     await page.getByRole("main").getByRole("button", { name: "새 프로젝트" }).click();
     await page.getByLabel("프로젝트 이름").fill("이사");

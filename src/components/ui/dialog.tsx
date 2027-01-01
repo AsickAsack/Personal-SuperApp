@@ -18,17 +18,26 @@ export function Dialog({ open, ...props }: React.ComponentProps<typeof DialogPri
 export const DialogTrigger = DialogPrimitive.Trigger
 export const DialogClose = DialogPrimitive.Close
 
-export function DialogContent({ className, children, showCloseButton = true, ...props }: React.ComponentProps<typeof DialogPrimitive.Content> & { showCloseButton?: boolean }) {
+export function DialogContent({ className, children, showCloseButton = true, onPointerDownOutside, ...props }: React.ComponentProps<typeof DialogPrimitive.Content> & { showCloseButton?: boolean }) {
   const open = React.use(OpenContext)
   // 닫히는 동안에는 마지막 내용을 그대로 보여 주고, 다시 눌리거나 엔터가 한 번 더 먹지 않게 막는다.
   const shown = React.useRef(children)
   if (open) shown.current = children
+  const openedAt = React.useRef(0)
+  React.useLayoutEffect(() => {
+    if (open) openedAt.current = performance.now()
+  }, [open])
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/30 duration-200 data-[state=closed]:pointer-events-none! data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 dark:bg-black/55" />
       <DialogPrimitive.Content
         data-slot="dialog-content"
         inert={!open}
+        // 닫히는 동안 여는 단추를 누르면, 그 누름이 뒤늦게 "바깥을 눌렀다"로 처리되어 방금 다시 연 창을 닫는다. 열리기 전의 누름은 넘긴다.
+        onPointerDownOutside={(event) => {
+          if (event.detail.originalEvent.timeStamp < openedAt.current) event.preventDefault()
+          onPointerDownOutside?.(event)
+        }}
         className={cn(
           "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-xl border bg-popover p-5 text-popover-foreground shadow-xl outline-none duration-200 ease-soft",
           "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-96 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-96 data-[state=open]:slide-in-from-bottom-2",
