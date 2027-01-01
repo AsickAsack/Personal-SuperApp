@@ -141,6 +141,10 @@ const steps = {
     const name = screen().map((node) => node.text).find((text) => /^(Messages|Messaging|메시지)$/.test(text));
     assert.ok(name, "문자 앱이 목록에 없다");
     await tap(name);
+    // 허용 여부는 설정에 다녀올 때처럼 앱으로 돌아오면 다시 읽는다.
+    shell("input keyevent HOME");
+    await sleep(2000);
+    launch();
     await see("확인할 결제가 없습니다. 카드를 쓰면 여기에 나타납니다.");
     shell("input keyevent HOME");
     await sleep(3000);
