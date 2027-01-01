@@ -49,7 +49,7 @@ export function DialogContent({ className, children, showCloseButton = true, onP
         {showCloseButton && (
           <DialogPrimitive.Close
             aria-label="닫기"
-            className="absolute top-3.5 right-3.5 grid size-7 place-items-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            className="absolute top-3.5 right-3.5 grid size-7 touch:-m-1.5 touch:size-10 place-items-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >
             <XIcon className="size-4" />
           </DialogPrimitive.Close>

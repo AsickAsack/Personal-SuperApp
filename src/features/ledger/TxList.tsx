@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Tx } from "@/data/ledger";
 import { hangulIncludes } from "@/lib/hangul";
+import { TOUCH } from "@/lib/screen";
 import { cn } from "@/lib/utils";
 import { inMonth, totals } from "./calc";
 import { dateLabel } from "./dates";
@@ -88,10 +89,10 @@ export function TxList() {
 
   const kind = filter.type === "income" ? "income" : "expense";
   return (
-    <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col px-4 pt-3 md:px-8">
+    <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col px-4 pt-3 @3xl/main:px-8">
       <div className="flex flex-wrap items-center gap-2 pb-3">
         <div className="relative min-w-48 flex-1">
-          <Search aria-hidden className="absolute top-2 left-2.5 size-4 text-muted-foreground" />
+          <Search aria-hidden className="absolute inset-y-0 left-2.5 my-auto size-4 text-muted-foreground" />
           <Input type="search" aria-label="내역 검색" placeholder="내용, 메모, 태그, 금액 검색" value={filter.query} onChange={(e) => set({ query: e.target.value })} className="pl-8" />
         </div>
         <Tabs value={filter.type ?? "all"} onValueChange={(v) => set({ type: v === "all" ? null : (v as Tx["type"]), categoryId: null })}>
@@ -102,10 +103,10 @@ export function TxList() {
             <TabsTrigger value="transfer">이체</TabsTrigger>
           </TabsList>
         </Tabs>
-        <AccountSelect value={filter.accountId} onChange={(accountId) => set({ accountId })} clearable="모든 계좌" className="w-36" />
+        <AccountSelect value={filter.accountId} onChange={(accountId) => set({ accountId })} clearable="모든 계좌" className="w-36 @max-md/main:w-auto @max-md/main:flex-1" />
         {filter.type !== "transfer" && (
           <Select value={filter.categoryId ?? "all"} onValueChange={(v) => set({ categoryId: v === "all" ? null : v })}>
-            <SelectTrigger aria-label="분류" className="w-32">
+            <SelectTrigger aria-label="분류" className="w-32 @max-md/main:w-auto @max-md/main:flex-1">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -133,7 +134,7 @@ export function TxList() {
           </Button>
         )}
       </div>
-      <div className="flex gap-5 border-b px-2 pb-2.5 text-sm text-muted-foreground tabular-nums">
+      <div className="flex gap-5 border-b px-2 pb-2.5 text-sm whitespace-nowrap @max-md/main:justify-between @max-md/main:gap-2 @max-md/main:px-1 @max-md/main:text-xs text-muted-foreground tabular-nums">
         <span>{won(count)}건</span>
         <span>
           지출 <b className="font-medium text-foreground">{won(sum.expense)}</b>
@@ -161,7 +162,7 @@ function Rows({ rows }: { rows: Row[] }) {
   const list = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scroller.current,
-    estimateSize: (i) => (rows[i].kind === "day" ? 40 : 38),
+    estimateSize: (i) => (rows[i].kind === "day" ? 40 : TOUCH ? 44 : 38),
     getItemKey: (i) => {
       const row = rows[i];
       return row.kind === "day" ? row.date : row.tx.id;

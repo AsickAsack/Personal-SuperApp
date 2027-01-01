@@ -1,8 +1,9 @@
-import { Palette, PanelLeftClose } from "lucide-react";
+import { Palette, PanelLeftClose, Search } from "lucide-react";
 import { useEffect, useState, type ComponentProps, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/tooltip";
+import { useKeyboard } from "@/lib/screen";
 import { cn } from "@/lib/utils";
 import { useApp } from "./context";
 import { FEATURES } from "./features";
@@ -22,12 +23,12 @@ export function SidebarItem({ active, className, ...props }: ComponentProps<"but
   return <button type="button" aria-current={active ? "page" : undefined} className={cn(sidebarItem, active && sidebarItemActive, className)} {...props} />;
 }
 export const sidebarItem =
-  "flex h-7.5 w-full shrink-0 items-center gap-2 rounded-md px-2 text-left text-sm text-sidebar-foreground transition-colors outline-none hover:bg-sidebar-accent/70 focus-visible:ring-2 focus-visible:ring-sidebar-ring [&_svg]:size-4 [&_svg]:shrink-0";
+  "flex h-7.5 w-full shrink-0 touch:h-10 items-center gap-2 rounded-md px-2 text-left text-sm text-sidebar-foreground transition-colors outline-none hover:bg-sidebar-accent/70 focus-visible:ring-2 focus-visible:ring-sidebar-ring [&_svg]:size-4 [&_svg]:shrink-0";
 export const sidebarItemActive = "bg-sidebar-accent font-medium text-sidebar-accent-foreground";
 
 export function SidebarHeading({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex h-7 shrink-0 items-center justify-between pr-1 pl-2 text-xs font-medium text-muted-foreground">
+    <div className="flex h-7 shrink-0 touch:h-9 items-center justify-between pr-1 pl-2 text-xs font-medium text-muted-foreground">
       {children}
       {action}
     </div>
@@ -53,14 +54,14 @@ export function Sidebar(props: { top?: ReactNode; onPanelSlot: (el: HTMLElement 
 
   return (
     <>
-      <div aria-hidden className={cn("fixed inset-0 z-30 bg-black/30 transition-opacity duration-200 md:hidden", !sidebarOpen && "pointer-events-none opacity-0")} onClick={toggleSidebar} />
+      <div aria-hidden data-back={sidebarOpen || undefined} className={cn("fixed inset-0 z-30 bg-black/30 transition-opacity duration-200 md:hidden", !sidebarOpen && "pointer-events-none opacity-0")} onClick={toggleSidebar} />
       <aside
         aria-label="사이드바"
         inert={!sidebarOpen}
         // 접으면 폭은 그대로 두고 왼쪽 밖으로 밀어낸다. 안의 글자가 눌려 줄바꿈되지 않고, 본문은 그만큼 넓어진다.
         style={{ width, marginLeft: sidebarOpen ? 0 : -width }}
         className={cn(
-          "theme-pattern relative flex shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-[margin,visibility] duration-250 ease-soft max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:shadow-xl",
+          "theme-pattern relative flex shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-[margin,visibility] duration-250 ease-soft max-md:fixed max-md:max-w-[86vw] max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:shadow-xl",
           !sidebarOpen && "invisible",
         )}
       >
@@ -108,8 +109,11 @@ export function Sidebar(props: { top?: ReactNode; onPanelSlot: (el: HTMLElement 
 }
 
 /** 폰의 하단 탭 */
-export function BottomTabs() {
+export function BottomTabs({ onSearch }: { onSearch: () => void }) {
   const { feature } = useRoute();
+  // 키보드가 올라와 있는 동안은 감춰서 쓰는 자리를 넓힌다.
+  if (useKeyboard()) return null;
+  const tab = "flex flex-1 flex-col items-center gap-1 py-2 text-xs text-muted-foreground transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring [&>svg]:size-5";
   return (
     <nav aria-label="주 메뉴" className="flex shrink-0 border-t bg-sidebar md:hidden">
       {FEATURES.map(({ id, label, icon: Icon }) => (
@@ -117,12 +121,16 @@ export function BottomTabs() {
           key={id}
           href={hrefFor(id)}
           aria-current={feature === id ? "page" : undefined}
-          className={cn("flex flex-1 flex-col items-center gap-1 py-2 text-xs text-muted-foreground transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring", feature === id && "font-medium text-primary")}
+          className={cn(tab, feature === id && "font-medium text-primary")}
         >
-          <Icon className="size-5" />
+          <Icon />
           {label}
         </a>
       ))}
+      <button type="button" className={tab} onClick={onSearch}>
+        <Search />
+        검색
+      </button>
     </nav>
   );
 }

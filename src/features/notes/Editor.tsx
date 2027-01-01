@@ -5,6 +5,8 @@ import "@blocknote/shadcn/style.css";
 import {
   BlockColorsItem,
   DragHandleMenu,
+  FormattingToolbar,
+  FormattingToolbarController,
   getDefaultReactSlashMenuItems,
   RemoveBlockItem,
   SideMenu,
@@ -15,6 +17,7 @@ import {
   useBlockNoteEditor,
   useComponentsContext,
   useCreateBlockNote,
+  useEditorState,
   useExtensionState,
   type DefaultReactSuggestionItem,
   type SideMenuProps,
@@ -28,6 +31,7 @@ import { openNote } from "@/app/router";
 import type { Note } from "@/data/notes";
 import { hangulIncludes } from "@/lib/hangul";
 import { openExternal } from "@/lib/openExternal";
+import { TOUCH } from "@/lib/screen";
 import { schema, type NotesBlock, type NotesEditor, type NotesPartialBlock } from "./blocks";
 import { useTreeContext } from "./context";
 import { NoteIcon } from "./NoteIcon";
@@ -142,12 +146,19 @@ export function Editor({ editor, noteId, onChange, flush }: { editor: NotesEdito
   }, [noteId]);
 
   return (
-    <BlockNoteView editor={editor} theme={theme} slashMenu={false} sideMenu={false} onChange={onChange}>
+    <BlockNoteView editor={editor} theme={theme} slashMenu={false} sideMenu={false} formattingToolbar={!TOUCH} onChange={onChange}>
       <SuggestionMenuController triggerCharacter="/" getItems={slashItems} shouldOpen={(tr) => !tr.selection.$from.parent.type.isInGroup("tableContent")} />
       <SuggestionMenuController triggerCharacter="@" getItems={linkItems} />
-      <SideMenuController sideMenu={sideMenu} />
+      {TOUCH ? <FormattingToolbarController formattingToolbar={SelectionToolbar} /> : <SideMenuController sideMenu={sideMenu} />}
     </BlockNoteView>
   );
+}
+
+/** 키보드가 올라와 있으면 BlockNote가 이 줄을 늘 키보드 위에 띄운다. 글자를 골랐을 때만 그려서, 평소에는 그 자리에 MobileToolbar가 보이게 한다. */
+function SelectionToolbar() {
+  const editor = useBlockNoteEditor();
+  const empty = useEditorState({ editor, selector: ({ editor }) => editor.prosemirrorState.selection.empty });
+  return empty ? null : <FormattingToolbar />;
 }
 
 /** 블록 왼쪽 손잡이를 눌렀을 때의 메뉴 */

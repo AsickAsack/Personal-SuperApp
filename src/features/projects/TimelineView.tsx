@@ -5,6 +5,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ProjectGroup, ProjectItem } from "@/data/projects";
 import { addDays, addMonths, dayRange, diffDays, formatDay, parts, startOfMonth, startOfWeek, today, weekday, type Day } from "@/lib/dates";
 import { startDrag } from "@/lib/drag";
+import { TOUCH, useNarrow } from "@/lib/screen";
 import { tagSolid, tagStyle } from "@/lib/tagColors";
 import { cn } from "@/lib/utils";
 import { holidayName } from "@/lib/holidays";
@@ -13,7 +14,6 @@ import type { ProjectViewProps } from "./view";
 
 const SCALES = { day: ["일", 36], week: ["주", 14], month: ["월", 5] } as const;
 type Scale = keyof typeof SCALES;
-const NAME = 260;
 const ROW = 36;
 const HEAD = 48;
 
@@ -27,6 +27,7 @@ export function TimelineView(props: ProjectViewProps) {
   const width = SCALES[scale][1];
   const [moving, setMoving] = useState<{ id: string } & Span>();
   const scroller = useRef<HTMLDivElement>(null);
+  const NAME = useNarrow(scroller, 560) ? 132 : 260;
   const now = today();
 
   const rows = useMemo(
@@ -125,8 +126,8 @@ export function TimelineView(props: ProjectViewProps) {
         <Button variant="outline" size="sm" onClick={() => toToday("smooth")}>
           오늘
         </Button>
-        <span className="text-xs text-muted-foreground">
-          {rows.length ? "막대를 끌어 옮기고, 양 끝을 끌어 기간을 바꿉니다. 빈 줄을 누르면 기간이 생깁니다." : "보여 줄 작업이 없습니다."}
+        <span className="text-xs text-muted-foreground @max-md/main:hidden">
+          {rows.length ? `막대를 ${TOUCH ? "길게 눌러 " : ""}끌어 옮기고, 양 끝을 끌어 기간을 바꿉니다. 빈 줄을 누르면 기간이 생깁니다.` : "보여 줄 작업이 없습니다."}
         </span>
       </div>
       <div ref={scroller} className="min-h-0 flex-1 overflow-auto border-t">
@@ -179,7 +180,7 @@ export function TimelineView(props: ProjectViewProps) {
             if (row.type === "group") {
               return (
                 <div key={v.key} style={style} className="absolute inset-x-0 top-0 flex border-b">
-                  <span className="sticky left-0 z-20 flex shrink-0 items-center gap-2 border-r bg-background px-4 text-sm font-semibold" style={{ width: NAME, color: `var(--tag-${row.group.color}-fg)` }}>
+                  <span className="sticky left-0 z-20 flex shrink-0 items-center gap-2 border-r bg-background px-4 @max-md/main:px-3 text-sm font-semibold" style={{ width: NAME, color: `var(--tag-${row.group.color}-fg)` }}>
                     <span className="size-2 rounded-full" style={{ backgroundColor: tagSolid(row.group.color) }} />
                     <span className="truncate">{row.group.name}</span>
                   </span>
@@ -200,7 +201,7 @@ export function TimelineView(props: ProjectViewProps) {
                   style={{ width: NAME }}
                   className={cn(
                     "sticky left-0 z-20 shrink-0 truncate border-r bg-background pr-3 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-                    sub ? "pl-12 text-muted-foreground" : "pl-8",
+                    NAME < 200 ? cn("pl-3", sub && "pl-6 text-muted-foreground") : sub ? "pl-12 text-muted-foreground" : "pl-8",
                     props.openId === item.id ? "bg-accent" : "group-hover/row:bg-accent",
                   )}
                 >

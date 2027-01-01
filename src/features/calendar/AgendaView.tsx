@@ -47,7 +47,7 @@ export function AgendaView(props: Pick<ViewProps, "occurrences" | "colorOf" | "o
             const away = diffDays(today(), row.day);
             const holiday = holidayName(row.day);
             return (
-              <div key={v.key} style={position} className="absolute inset-x-0 top-0 flex items-end gap-2 px-6 pb-1.5 text-sm">
+              <div key={v.key} style={position} className="absolute inset-x-0 top-0 flex items-end gap-2 px-6 @max-md/main:px-5 pb-1.5 text-sm">
                 <span className={cn("font-semibold", holiday && "text-destructive")}>{formatDay(row.day, row.day.slice(0, 4) !== today().slice(0, 4))}</span>
                 {holiday && <span className="text-xs leading-5 text-destructive">{holiday}</span>}
                 <span className="text-xs leading-5 text-muted-foreground tabular-nums">
@@ -65,12 +65,15 @@ export function AgendaView(props: Pick<ViewProps, "occurrences" | "colorOf" | "o
               data-event={o.key}
               onClick={(e) => props.onOpen(o, e.currentTarget)}
               className={cn(
-                "absolute inset-x-4 top-0 flex items-center gap-3 rounded-md px-2 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
+                "absolute inset-x-4 @max-md/main:inset-x-3 top-0 flex items-center gap-3 rounded-md px-2 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
                 props.selectedKey === o.key && "bg-accent",
               )}
             >
               <span className="h-6 w-1 shrink-0 rounded-full" style={{ backgroundColor: tagSolid(props.colorOf(o.event.calendarId)) }} />
-              <span className="w-40 shrink-0 text-muted-foreground tabular-nums">{timeLabel(o)}</span>
+              <span className="w-40 shrink-0 text-muted-foreground tabular-nums @max-md/main:w-17">
+                {timeLabel(o).split(" – ")[0]}
+                {!o.time.allDay && <span className="@max-md/main:hidden"> – {timeLabel(o).split(" – ")[1]}</span>}
+              </span>
               <span className="truncate font-medium">{o.event.title || "제목 없음"}</span>
               {o.lastDay > o.firstDay && (
                 <span className="shrink-0 text-xs text-muted-foreground">{formatDay(o.lastDay)}까지</span>

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { swipe } from "@/lib/swipe";
 import { cn } from "@/lib/utils";
 
 const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -6,8 +7,9 @@ const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matc
 /**
  * 달이나 탭처럼 앞뒤가 있는 화면. value가 커지면 오른쪽에서, 작아지면 왼쪽에서 밀려 들어온다.
  * scope(월/주 같은 보기)가 바뀌면 방향 없이 나타난다. 안의 내용을 새로 만들지 않아 스크롤과 입력 상태가 그대로다.
+ * swipe를 주면 손가락으로 옆으로 밀 때 1(다음)이나 -1(이전)로 부른다.
  */
-export function Slide({ value, scope, className, children }: { value: string | number; scope?: string; className?: string; children: ReactNode }) {
+export function Slide({ value, scope, swipe: step, className, children }: { swipe?: (direction: 1 | -1) => void; value: string | number; scope?: string; className?: string; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const shown = useRef({ value, scope });
   useLayoutEffect(() => {
@@ -19,7 +21,7 @@ export function Slide({ value, scope, className, children }: { value: string | n
     return () => motion.cancel();
   }, [value, scope]);
   return (
-    <div ref={box} className={cn("animate-page", className)}>
+    <div ref={box} {...(step && swipe(step))} className={cn("animate-page", className)}>
       {children}
     </div>
   );

@@ -156,15 +156,15 @@ function Overview({ projects, upcoming }: { projects: ProjectSummary[]; upcoming
                   <button
                     type="button"
                     onClick={() => navigate("projects", i.projectId, "table", i.id)}
-                    className="grid h-10 w-full grid-cols-[1fr_auto] items-center gap-3 px-3 text-left text-sm outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset md:grid-cols-[minmax(0,1fr)_10rem_5rem_4rem_9rem]"
+                    className="grid h-10 touch:h-11 w-full grid-cols-[1fr_auto] items-center gap-3 px-3 text-left text-sm outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset @xl/main:grid-cols-[minmax(0,1fr)_10rem_5rem_4rem_9rem]"
                   >
                     <span className="truncate font-medium">{i.title || "제목 없음"}</span>
-                    <span className="flex min-w-0 items-center gap-2 text-muted-foreground max-md:hidden">
+                    <span className="flex min-w-0 items-center gap-2 text-muted-foreground @max-xl/main:hidden">
                       <span className="size-2 shrink-0 rounded-[2px]" style={{ backgroundColor: tagSolid(i.projectColor) }} />
                       <span className="truncate">{i.projectName}</span>
                     </span>
-                    <span className="max-md:hidden">{i.statusColor && <Pill color={i.statusColor}>{i.statusName}</Pill>}</span>
-                    <span className="max-md:hidden">{priority && <Pill color={priority.color}>{priority.label}</Pill>}</span>
+                    <span className="@max-xl/main:hidden">{i.statusColor && <Pill color={i.statusColor}>{i.statusName}</Pill>}</span>
+                    <span className="@max-xl/main:hidden">{priority && <Pill color={priority.color}>{priority.label}</Pill>}</span>
                     <span className={cn("text-right text-xs text-muted-foreground tabular-nums", s.overdue && "text-destructive")}>
                       {s.overdue ? `${diffDays(i.dueDate!, now)}일 지남` : formatDay(i.dueDate!)}
                     </span>

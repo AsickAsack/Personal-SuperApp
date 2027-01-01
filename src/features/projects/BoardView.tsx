@@ -1,6 +1,7 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { CalendarRange, FileText, ListTree, Plus, Settings2 } from "lucide-react";
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { createPortal } from "react-dom";
 import { useGlide } from "@/components/motion";
 import { Button } from "@/components/ui/button";
 import type { ProjectItem, ProjectStatus } from "@/data/projects";
@@ -57,7 +58,7 @@ export function BoardView(props: ProjectViewProps) {
   };
 
   return (
-    <div ref={scroller} className="flex min-h-0 flex-1 gap-3 overflow-x-auto p-4">
+    <div ref={scroller} className={cn("flex min-h-0 flex-1 gap-3 overflow-x-auto p-4 @max-md/main:scroll-px-4", !drag && "@max-md/main:snap-x @max-md/main:snap-mandatory")}>
       {columns.map((status) => (
         <Column
           key={status?.id ?? "none"}
@@ -72,10 +73,11 @@ export function BoardView(props: ProjectViewProps) {
       <Button variant="ghost" size="icon-sm" aria-label="상태 편집" title="상태 편집" className="mt-1 -ml-1.5 shrink-0 text-muted-foreground" onClick={() => props.onEditLabels("status")}>
         <Settings2 />
       </Button>
-      {drag && (
+      {drag && createPortal(
         <div className="pointer-events-none fixed top-0 left-0 z-50 rotate-1 opacity-90 shadow-xl" style={{ width: drag.width, transform: `translate(${drag.x}px, ${drag.y}px)` }}>
           <Card {...props} item={drag.item} />
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
@@ -106,7 +108,7 @@ function Column(
   const line = <span className="absolute inset-x-0 -top-[5px] h-0.5 rounded-full bg-primary" />;
 
   return (
-    <section data-status={status?.id ?? ""} aria-label={status?.name ?? "상태 없음"} className="flex min-w-60 max-w-80 flex-1 flex-col rounded-lg bg-muted/60">
+    <section data-status={status?.id ?? ""} aria-label={status?.name ?? "상태 없음"} className="flex min-w-60 max-w-80 flex-1 snap-start @max-md/main:min-w-[78cqw] flex-col rounded-lg bg-muted/60">
       <header className="flex h-10 shrink-0 items-center gap-2 px-3 text-sm">
         <span className="size-2.5 rounded-full" style={{ backgroundColor: status ? tagSolid(status.color) : "var(--muted-foreground)" }} />
         <span className="truncate font-medium">{status ? status.name || "이름 없음" : "상태 없음"}</span>
@@ -135,7 +137,7 @@ function Column(
                   data-card={item.id}
                   onPointerDown={(e) => props.onDragStart(e, item)}
                   onKeyDown={(e) => e.key === "Enter" && props.onOpen(item.id)}
-                  className={cn("rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring", props.dragging === item.id && "opacity-40", props.openId === item.id && "ring-2 ring-ring")}
+                  className={cn("rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring touch:select-none", props.dragging === item.id && "opacity-40", props.openId === item.id && "ring-2 ring-ring")}
                 >
                   <Card {...props} item={item} />
                 </div>

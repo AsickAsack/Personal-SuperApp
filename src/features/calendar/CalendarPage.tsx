@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, Plus, Search, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { PageHeader } from "@/app/PageHeader";
+import { PageHeader, secondRow } from "@/app/PageHeader";
 import { SidebarPanel } from "@/app/Sidebar";
 import { useRepos } from "@/app/context";
 import { MoveToSpace, useCanMoveSpace } from "@/app/MoveToSpace";
@@ -15,11 +15,13 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { anchorDay, toOccurrence, type Calendar, type EditScope, type EventInput, type EventTime, type Occurrence } from "@/data/events";
 import { addDays, addMonths, diffDays, formatDay, fromWall, localTz, parts, startOfWeek, today, toWall, type Day } from "@/lib/dates";
+import { cn } from "@/lib/utils";
 import { AgendaView } from "./AgendaView";
 import { CalendarList } from "./CalendarList";
 import { defaultReminders, EventForm } from "./EventForm";
 import { MonthView, monthRange } from "./MonthView";
 import { shiftRule } from "@/lib/recurrence";
+import { useLayout } from "@/lib/screen";
 import { TimeGrid } from "./TimeGrid";
 import type { ViewProps } from "./views";
 
@@ -27,6 +29,8 @@ const VIEWS = { month: "월", week: "주", day: "일", agenda: "목록" } as con
 type View = keyof typeof VIEWS;
 const AGENDA_DAYS = 90;
 const NEW = "new";
+/** 폰과 펼친 폴드에서는 일정 옆에 폼이 다 들어가지 않을 수 있어 화면 위 가운데에 띄운다. */
+const TOP = { getBoundingClientRect: () => new DOMRect(window.innerWidth / 2, 8, 0, 0) };
 
 interface Editing {
   value: EventInput;
@@ -52,6 +56,7 @@ export function CalendarPage() {
   const canMoveSpace = useCanMoveSpace();
   const [moving, setMoving] = useState<Calendar>();
   const [query, setQuery] = useState<string>();
+  const centered = useLayout() !== "desktop";
 
   const [from, to] = useMemo((): [Day, Day] => {
     if (view === "month") return monthRange(cursor);
@@ -201,6 +206,7 @@ export function CalendarPage() {
       <PageHeader
         title={searching ? "일정 검색" : titleOf(view, cursor, from, to)}
         className="border-b"
+        twoRows
         actions={
           <>
             {query === undefined ? (
@@ -208,7 +214,7 @@ export function CalendarPage() {
                 <Search />
               </Button>
             ) : (
-              <div className="relative mr-1">
+              <div className={cn("relative mr-1 @max-2xl/main:mr-0 @max-2xl/main:w-full", secondRow)}>
                 <Input
                   autoFocus
                   value={query}
@@ -216,14 +222,14 @@ export function CalendarPage() {
                   onKeyDown={(e) => e.key === "Escape" && setQuery(undefined)}
                   placeholder="제목, 장소, 메모"
                   aria-label="일정 검색"
-                  className="h-8 w-56 pr-8"
+                  className="h-8 w-56 pr-8 @max-2xl/main:w-full"
                 />
-                <Button variant="ghost" size="icon-xs" aria-label="검색 닫기" className="absolute top-1 right-1" onClick={() => setQuery(undefined)}>
+                <Button variant="ghost" size="icon-xs" aria-label="검색 닫기" className="absolute inset-y-0 right-1 my-auto" onClick={() => setQuery(undefined)}>
                   <X />
                 </Button>
               </div>
             )}
-            <Tabs value={view} onValueChange={(v) => go(v as View, cursor)}>
+            <Tabs value={view} onValueChange={(v) => go(v as View, cursor)} className={secondRow}>
               <TabsList>
                 {(Object.keys(VIEWS) as View[]).map((v) => (
                   <TabsTrigger key={v} value={v}>
@@ -232,8 +238,8 @@ export function CalendarPage() {
                 ))}
               </TabsList>
             </Tabs>
-            <Button size="sm" className="ml-2" onClick={(e) => createNow(e.currentTarget)}>
-              <Plus /> 새 일정
+            <Button size="sm" className="ml-2" aria-label="새 일정" onClick={(e) => createNow(e.currentTarget)}>
+              <Plus /> <span className="@max-md/main:hidden">새 일정</span>
             </Button>
           </>
         }
@@ -253,7 +259,7 @@ export function CalendarPage() {
         )}
       </PageHeader>
 
-      <Slide value={searching ? "" : cursor} scope={searching ? "search" : view} className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <Slide swipe={searching ? undefined : step} value={searching ? "" : cursor} scope={searching ? "search" : view} className="flex min-h-0 min-w-0 flex-1 flex-col">
         {searching ? (
           <AgendaView {...viewProps} from="0000-01-01" empty="찾은 일정이 없습니다." />
         ) : view === "month" ? (
@@ -268,14 +274,14 @@ export function CalendarPage() {
       <Exit>
         {editing && (
           <Popover open onOpenChange={(next) => !next && setEditing(undefined)}>
-            <PopoverAnchor virtualRef={{ current: editing.anchor }} />
+            <PopoverAnchor virtualRef={{ current: centered ? TOP : editing.anchor }} />
             <PopoverContent
               // 다른 일정을 열면 폼을 새로 시작한다.
               key={editing.target?.key ?? NEW}
-              side="right"
-              align="start"
+              side={centered ? "bottom" : "right"}
+              align={centered ? "center" : "start"}
               collisionPadding={12}
-              className="flex max-h-(--radix-popover-content-available-height) w-96 flex-col p-0"
+              className="flex max-h-(--radix-popover-content-available-height) w-96 max-w-[calc(100vw-1.5rem)] flex-col p-0"
               onOpenAutoFocus={(e) => editing.target && e.preventDefault()}
             >
               <EventForm

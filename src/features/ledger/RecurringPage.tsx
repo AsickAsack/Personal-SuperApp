@@ -70,14 +70,15 @@ export function RecurringPage() {
                           <span className="min-w-0 flex-1">
                             <span className="block truncate font-medium">{r.payee || "이름 없음"}</span>
                             <span className="block truncate text-xs text-muted-foreground">
+                              {next && <span className="@md/main:hidden">{shortDate(next)}, </span>}
                               {describeRule(r)}, {accounts.get(r.accountId ?? "")?.name ?? "계좌 없음"}
                               {r.type === "transfer" && ` → ${accounts.get(r.toAccountId ?? "")?.name ?? "계좌 없음"}`}
                             </span>
                           </span>
-                          <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                          <span className="shrink-0 text-xs text-muted-foreground tabular-nums @max-md/main:hidden">
                             {next ? `${shortDate(next)}, ${daysBetween(now, next)}일 뒤` : r.active ? "끝남" : "멈춤"}
                           </span>
-                          <span className={cn("w-28 shrink-0 text-right tabular-nums", type === "income" && next && "text-positive")}>{type === "income" ? signed(r.amount) : won(r.amount)}</span>
+                          <span className={cn("w-28 @max-md/main:w-auto shrink-0 text-right tabular-nums", type === "income" && next && "text-positive")}>{type === "income" ? signed(r.amount) : won(r.amount)}</span>
                         </button>
                         <Hint label={r.active ? "잠시 멈추기" : "다시 시작"}>
                           <Button
@@ -205,7 +206,7 @@ function RecurringForm({ rule, onClose }: { rule?: Recurring; onClose: () => voi
           <CategoryPicker kind={row.type} value={row.categoryId} onChange={(categoryId) => set({ categoryId })} />
         </Field>
       )}
-      <div className="flex items-center gap-2 border-t pt-4">
+      <div className="flex items-center gap-2 border-t pt-4 max-md:sticky max-md:-bottom-5 max-md:z-10 max-md:-mx-5 max-md:-mb-5 max-md:bg-popover max-md:px-5 max-md:py-3">
         {rule && (
           <Button type="button" variant="ghost" size="sm" className="text-destructive" onClick={async () => (await remove("recurring", rule.id)) && onClose()}>
             <Trash2 /> 삭제

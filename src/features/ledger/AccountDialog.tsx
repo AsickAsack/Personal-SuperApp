@@ -160,7 +160,7 @@ function AccountForm({ account, kind, onClose }: { account?: Account; kind?: Acc
           <Checkbox checked={row.inTotal} onCheckedChange={(v) => set({ inTotal: v === true })} /> 순자산에 넣기
         </label>
       )}
-      <div className="flex items-center justify-end gap-3 border-t pt-4">
+      <div className="flex items-center justify-end gap-3 border-t pt-4 max-md:sticky max-md:-bottom-5 max-md:z-10 max-md:-mx-5 max-md:-mb-5 max-md:bg-popover max-md:px-5 max-md:py-3">
         <p role="alert" className="text-sm text-destructive">
           {tried && problem}
         </p>

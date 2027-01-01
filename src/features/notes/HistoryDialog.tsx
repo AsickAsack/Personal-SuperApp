@@ -15,7 +15,7 @@ const REASON: Record<NoteVersion["reason"], string> = { auto: "자동 저장", r
 export function HistoryDialog({ noteId, open, onOpenChange, onRestore }: { noteId: string; open: boolean; onOpenChange: (open: boolean) => void; onRestore: (version: { title: string; content: string }) => Promise<void> }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex h-[min(44rem,calc(100dvh-4rem))] max-w-4xl gap-0 overflow-hidden p-0">
+      <DialogContent className="flex h-[min(44rem,calc(100dvh-4rem))] max-w-4xl flex-col gap-0 md:flex-row overflow-hidden p-0">
         <History noteId={noteId} onRestore={(v) => onRestore(v).then(() => onOpenChange(false))} />
       </DialogContent>
     </Dialog>
@@ -43,7 +43,7 @@ function History({ noteId, onRestore }: { noteId: string; onRestore: (version: {
 
   return (
     <>
-      <aside className="flex w-60 shrink-0 flex-col border-r bg-sidebar">
+      <aside className="flex w-60 shrink-0 flex-col border-r max-md:h-52 max-md:w-full max-md:border-r-0 max-md:border-b bg-sidebar">
         <div className="px-4 pt-4 pb-2">
           <DialogTitle>이전 버전</DialogTitle>
           <DialogDescription className="mt-1 text-xs">고치는 동안 10분마다 남깁니다.</DialogDescription>
@@ -59,14 +59,14 @@ function History({ noteId, onRestore }: { noteId: string; onRestore: (version: {
           ))}
         </ul>
       </aside>
-      <section className="flex min-w-0 flex-1 flex-col">
+      <section className="flex min-h-0 min-w-0 flex-1 flex-col">
         {versions?.length === 0 ? (
           <p className="m-auto px-8 text-center text-sm text-muted-foreground">아직 이전 버전이 없습니다. 내용을 고치면 고치기 전 상태가 여기에 남습니다.</p>
         ) : (
           content && (
             <>
-              <div className="min-h-0 flex-1 overflow-y-auto pt-10 pb-8">
-                <h2 className="px-10 pb-3 text-2xl font-bold">{content.title || "제목 없음"}</h2>
+              <div className="min-h-0 flex-1 overflow-y-auto pt-10 pb-8 max-md:pt-5">
+                <h2 className="px-10 max-md:px-5 pb-3 text-2xl font-bold">{content.title || "제목 없음"}</h2>
                 <Preview key={content.id} content={content.content} />
               </div>
               <footer className="flex shrink-0 justify-end border-t p-3">

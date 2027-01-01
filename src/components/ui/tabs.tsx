@@ -27,7 +27,7 @@ export function TabsList({ className, children, ...props }: React.ComponentProps
     }
   }, [])
   return (
-    <TabsPrimitive.List ref={list} className={cn("relative inline-flex h-8 w-fit items-center gap-0.5 rounded-lg bg-muted p-0.5", className)} {...props}>
+    <TabsPrimitive.List ref={list} className={cn("relative inline-flex h-8 touch:h-9 w-fit items-center gap-0.5 rounded-lg bg-muted p-0.5", className)} {...props}>
       <span ref={thumb} aria-hidden className="absolute inset-y-0.5 rounded-md bg-background shadow-xs transition-[left,width] duration-200 ease-soft dark:bg-accent" />
       {children}
     </TabsPrimitive.List>
@@ -38,7 +38,7 @@ export function TabsTrigger({ className, ...props }: React.ComponentProps<typeof
   return (
     <TabsPrimitive.Trigger
       className={cn(
-        "relative inline-flex h-7 items-center justify-center gap-1.5 rounded-md px-2.5 text-sm whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:font-medium data-[state=active]:text-foreground [&_svg]:size-4",
+        "relative inline-flex h-7 touch:h-8 items-center justify-center gap-1.5 rounded-md px-2.5 text-sm whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:font-medium data-[state=active]:text-foreground [&_svg]:size-4",
         className,
       )}
       {...props}

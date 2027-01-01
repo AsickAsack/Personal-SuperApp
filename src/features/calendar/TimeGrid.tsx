@@ -3,6 +3,7 @@ import { moveTo, type EventTime, type Occurrence, type TimedTime } from "@/data/
 import { addDays, dayRange, diffDays, formatDay, formatMinutes, fromWall, localTz, parts, today, toWall, WEEKDAYS, weekday, type Day } from "@/lib/dates";
 import { edgeScroll, elementAt, startDrag } from "@/lib/drag";
 import { tagSolid, tagStyle } from "@/lib/tagColors";
+import { useNarrow } from "@/lib/screen";
 import { cn } from "@/lib/utils";
 import { EventChip } from "./EventChip";
 import { holidayName } from "@/lib/holidays";
@@ -25,7 +26,8 @@ export function TimeGrid({ from, days, ...view }: ViewProps & { from: Day; days:
   const [picked, setPicked] = useState<{ day: Day; start: number; end: number }>();
   const now = useNow();
   const columns = dayRange(from, days);
-  const template = `3.5rem repeat(${days}, minmax(0, 1fr))`;
+  const compact = useNarrow(grid, 576) && days > 1;
+  const template = `var(--gutter) repeat(${days}, minmax(0, 1fr))`;
 
   useEffect(() => {
     scroller.current!.scrollTop = 6.75 * HOUR;
@@ -117,7 +119,7 @@ export function TimeGrid({ from, days, ...view }: ViewProps & { from: Day; days:
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col [--gutter:3.5rem] @max-xl/main:[--gutter:3rem]">
       <div className="shrink-0 border-b pr-[var(--scrollbar,0px)]">
         <div className="grid" style={{ gridTemplateColumns: template }}>
           <span />
@@ -129,7 +131,7 @@ export function TimeGrid({ from, days, ...view }: ViewProps & { from: Day; days:
                 type="button"
                 onClick={() => view.onPickDay(day)}
                 aria-label={`${formatDay(day)} 하루 보기`}
-                className="flex min-w-0 items-center gap-1.5 border-l px-2 py-1.5 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                className={cn("flex min-w-0 items-center gap-1.5 border-l px-2 py-1.5 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset", days > 1 && "@max-xl/main:flex-col @max-xl/main:gap-0.5 @max-xl/main:px-0")}
               >
                 <span className={cn("text-muted-foreground", (weekday(day) === 0 || holiday) && "text-destructive")}>
                   {WEEKDAYS[weekday(day)]}
@@ -143,13 +145,13 @@ export function TimeGrid({ from, days, ...view }: ViewProps & { from: Day; days:
                 >
                   {parts(day).d}
                 </span>
-                {holiday && <span className="truncate text-destructive">{holiday}</span>}
+                {holiday && <span className={cn("truncate text-destructive", days > 1 && "@max-xl/main:hidden")}>{holiday}</span>}
               </button>
             );
           })}
         </div>
         <div className="grid" style={{ gridTemplateColumns: template }}>
-          <span className="py-1 pr-2 text-right text-[0.6875rem] text-muted-foreground">종일</span>
+          <span className="py-1 pr-2 text-right text-[0.6875rem] @max-xl/main:pr-1.5 text-muted-foreground">종일</span>
           <div
             className="relative col-start-2 -col-end-1 grid max-h-40 overflow-y-auto"
             style={{ gridTemplateColumns: `repeat(${days}, minmax(0, 1fr))`, height: Math.max(1, ...bars.map((b) => b.lane + 1)) * LANE + 6 }}
@@ -173,6 +175,7 @@ export function TimeGrid({ from, days, ...view }: ViewProps & { from: Day; days:
                 after={b.after}
                 faded={moving?.key === b.occurrence.key}
                 selected={view.selectedKey === b.occurrence.key}
+                compact={compact}
                 onPointerDown={(e) => dragBar(e, b.occurrence)}
                 onOpen={(el) => view.onOpen(b.occurrence, el)}
                 style={{
@@ -191,7 +194,7 @@ export function TimeGrid({ from, days, ...view }: ViewProps & { from: Day; days:
         <div className="relative grid" style={{ gridTemplateColumns: template, height: 24 * HOUR }}>
           <div className="relative text-right text-[0.6875rem] text-muted-foreground tabular-nums">
             {Array.from({ length: 23 }, (_, i) => (
-              <span key={i} className="absolute right-2 -translate-y-1/2" style={{ top: (i + 1) * HOUR }}>
+              <span key={i} className="absolute right-2 whitespace-nowrap @max-xl/main:right-1 @max-xl/main:text-[0.625rem] -translate-y-1/2" style={{ top: (i + 1) * HOUR }}>
                 {`${i + 1 < 12 ? "오전" : "오후"} ${(i + 1) % 12 || 12}시`}
               </span>
             ))}
@@ -229,20 +232,21 @@ export function TimeGrid({ from, days, ...view }: ViewProps & { from: Day; days:
                           width: `calc(${100 / n}% - 6px)`,
                         }}
                         className={cn(
-                          "absolute z-10 overflow-hidden rounded-md px-1.5 text-left text-xs leading-tight outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          "absolute z-10 overflow-hidden rounded-md text-left text-xs leading-tight outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          compact ? "px-0.5 text-[0.6875rem]" : "px-1.5",
                           height > 30 && "flex flex-col gap-0.5 py-1",
                           moving?.key === o.key && "z-20 opacity-75 shadow-lg",
                           view.selectedKey === o.key && "ring-2 ring-ring",
                         )}
                       >
-                        <span className="block truncate font-medium">{o.event.title || "제목 없음"}</span>
-                        {height > 30 && (
+                        <span className={cn("block font-medium", compact ? "overflow-hidden break-all" : "truncate")}>{o.event.title || "제목 없음"}</span>
+                        {height > 30 && !compact && (
                           <span className="block truncate tabular-nums opacity-80">
                             {formatMinutes(toWall((o.time as TimedTime).startAt).minutes)} –{" "}
                             {formatMinutes(toWall((o.time as TimedTime).endAt).minutes)}
                           </span>
                         )}
-                        {height > 60 && o.event.location && <span className="block truncate opacity-80">{o.event.location}</span>}
+                        {height > 60 && !compact && o.event.location && <span className="block truncate opacity-80">{o.event.location}</span>}
                         {o.lastDay === day && (
                           <span
                             className="absolute inset-x-0 bottom-0 h-1.5 cursor-ns-resize"

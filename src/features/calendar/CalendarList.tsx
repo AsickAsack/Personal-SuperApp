@@ -55,7 +55,7 @@ export function CalendarList(props: {
                   variant="ghost"
                   size="icon-xs"
                   aria-label={`${c.name} 설정`}
-                  className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
+                  className="opacity-0 group-hover:opacity-100 touch:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
                 >
                   <MoreHorizontal />
                 </Button>

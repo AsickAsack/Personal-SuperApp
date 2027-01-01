@@ -18,6 +18,7 @@
 - **기능끼리 이어집니다.** 프로젝트 작업에 메모를 붙이고, 메모에서는 연결된 작업이 보입니다.
 - **한 번에 찾습니다.** `Ctrl+K`(맥은 `⌘K`)로 메모, 일정, 작업, 가계부 내역을 함께 검색합니다.
 - **한국 생활에 맞췄습니다.** 공휴일과 대체공휴일, 음력, 카드 결제일과 실적, 할부, 승인 문자를 압니다.
+- **폰과 폴드에서도 편합니다.** 안드로이드에서는 접은 화면과 펼친 화면에 맞춰 배치가 바뀌고, 접었다 펴도 보던 곳과 쓰던 글이 이어집니다.
 
 ## 공간
 
@@ -118,7 +119,7 @@ pnpm dev            # 브라우저에서 화면만 (http://localhost:1420, Index
 pnpm tauri dev      # 데스크톱 앱
 pnpm test           # 단위 시험
 ```
-화면 시험(`pnpm dev`를 켠 채): `CHROME=<크롬 실행 파일> node e2e/hangul.mjs`(한글 조합 입력 흉내), `notes.mjs`(메모), `ledger.mjs`(가계부), `planner.mjs`(캘린더, 프로젝트), `spaces.mjs`(공간), `themes.mjs`(테마), `motion.mjs`(움직임). 단위 시험과 화면 시험은 main에 올릴 때마다 GitHub Actions가 모두 돌린다.
+화면 시험(`pnpm dev`를 켠 채): `CHROME=<크롬 실행 파일> node e2e/hangul.mjs`(한글 조합 입력 흉내), `notes.mjs`(메모), `ledger.mjs`(가계부), `planner.mjs`(캘린더, 프로젝트), `spaces.mjs`(공간), `themes.mjs`(테마), `motion.mjs`(움직임), `mobile.mjs`(폰과 폴드). 단위 시험과 화면 시험은 main에 올릴 때마다 GitHub Actions가 모두 돌린다.
 
 ### 설치 파일
 ```
@@ -163,6 +164,16 @@ pnpm tauri android build --apk --target aarch64      # 안드로이드
 - `{open && <창 />}`처럼 바로 없어지는 것은 `<Exit>`로 감싼다. `Dialog`와 `Popover`는 알아서 닫히고, 직접 만든 패널은 `useLeaving()`을 보고 나가는 움직임과 `inert`를 단다.
 - 접었다 펴는 칸은 `<Collapse open>`, 가상 목록의 줄은 `useGlide(목록 ref, rows)`, 카드 묶음은 `stagger`, 막대는 `animate-grow`.
 - 가상 목록의 줄에 나타나는 움직임을 늘 켜 두지 않는다. 스크롤할 때마다 움직인다.
+
+#### 화면 크기
+새 화면은 PC, 접은 폴드(폭 369 안팎), 펼친 폴드(707×775 안팎)에서 모두 확인한다. 크기와 시험은 `e2e/mobile.mjs`에 있다.
+- 공통 틀은 `useLayout()`의 세 가지다. `phone`(폭 600 미만)은 서랍과 아래 탭, `rail`(600 이상의 터치 기기나 768 미만)은 사이드바나 좁은 막대, `desktop`은 사이드바. CSS로는 `md:`와 `rail:`을 쓴다.
+- 본문은 창이 아니라 놓인 칸을 잰다. CSS는 `@lg/main:` 같은 컨테이너 쿼리, 계산이 필요하면 `useNarrow(ref, 폭)`을 쓴다. 사이드바나 상세 패널을 열어도 맞는다.
+- 손가락용 크기는 `touch:`, 코드에서는 `TOUCH`로 준다. 가리켜야 나타나는 단추에는 `touch:opacity-100`을 함께 단다.
+- 머리글에 단추가 많으면 `<PageHeader twoRows>`와 `secondRow`로 좁을 때 두 줄로 나눈다.
+- 끌기는 `startDrag`를 쓴다. 손가락은 길게 눌러야 끌리고, 그 전에는 스크롤이다. 옆으로 밀어 넘기는 화면은 `<Slide swipe>`.
+- 직접 만든 패널과 서랍은 닫는 단추에 `data-back`을 단다. 안드로이드의 뒤로 가기가 이것을 누른다. `Dialog`, `Popover`, 메뉴는 알아서 닫힌다.
+- 폭에 따라 입력하는 컴포넌트를 바꿔 끼우지 않는다. 접었다 펼 때 쓰던 것이 사라진다. 스크롤 위치는 `useKeepPlace`가 모든 화면에서 맞춘다.
 
 #### 공간 구조
 - `storage.openSpace(id)`가 한 공간만 보는 저장소를 만들고, 화면은 `useRepos()`로 그것만 받는다. 공간 저장소의 새 조회에는 공간 조건을 넣고 `spaces.test.ts`에 시험을 더한다.

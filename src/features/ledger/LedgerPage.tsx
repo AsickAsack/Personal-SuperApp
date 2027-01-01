@@ -1,5 +1,6 @@
 import { CalendarDays, ChartColumn, CreditCard, LayoutDashboard, List, MessageSquareText, PiggyBank, Plus, Repeat, Tags, Wallet } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useApp } from "@/app/context";
 import { PageHeader } from "@/app/PageHeader";
 import { navigate, replaceRoute, useRoute } from "@/app/router";
 import { shortcut, useShortcut } from "@/app/shortcut";
@@ -7,6 +8,7 @@ import { SidebarHeading, SidebarItem, SidebarPanel } from "@/app/Sidebar";
 import { Exit, Slide } from "@/components/motion";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/tooltip";
+import { useLayout } from "@/lib/screen";
 import { AccountDialog } from "./AccountDialog";
 import { AccountView, AssetsView } from "./AssetsView";
 import { BudgetView } from "./BudgetView";
@@ -69,6 +71,7 @@ function Ledger() {
 
   return (
     <>
+      <ViewTabs view={view} />
       <SidebarPanel>
         <div className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto">
           {MENU.map(({ id, label, icon: Icon }) => (
@@ -135,20 +138,47 @@ function Ledger() {
   );
 }
 
+/** 사이드바가 닫혀 있는 폰과 펼친 폴드에서 보기를 바로 바꾸는 줄 */
+function ViewTabs({ view }: { view: string }) {
+  const { sidebarOpen } = useApp();
+  const layout = useLayout();
+  const bar = useRef<HTMLElement>(null);
+  const shown = layout === "phone" || (layout === "rail" && !sidebarOpen);
+  useEffect(() => {
+    bar.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [view, shown]);
+  if (!shown) return null;
+  return (
+    <nav ref={bar} aria-label="가계부 보기" className="order-first flex shrink-0 gap-1 overflow-x-auto border-b px-3 [scrollbar-width:none]">
+      {[...MENU, { id: "categories", label: "분류" }].map(({ id, label }) => (
+        <button
+          key={id}
+          type="button"
+          aria-current={view === id || (view === "account" && id === "assets") ? "page" : undefined}
+          onClick={() => navigate("ledger", id)}
+          className="h-10 shrink-0 border-b-2 border-transparent px-2.5 text-sm whitespace-nowrap text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-[current]:border-primary aria-[current]:font-medium aria-[current]:text-foreground"
+        >
+          {label}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
 function MonthHeader({ title }: { title: ReactNode }) {
   const { editTx } = useLedger();
   const [sms, setSms] = useState(false);
   return (
     <PageHeader
-      title={title}
+      title={<span className="@max-md/main:hidden">{title}</span>}
       actions={
         <div className="flex gap-1.5">
-          <Button variant="ghost" size="sm" onClick={() => setSms(true)}>
-            <MessageSquareText /> <span className="max-md:hidden">문자 붙여넣기</span>
+          <Button variant="ghost" size="sm" aria-label="문자 붙여넣기" onClick={() => setSms(true)}>
+            <MessageSquareText /> <span className="@max-2xl/main:hidden">문자 붙여넣기</span>
           </Button>
           <Hint label="내역 추가" shortcut={shortcut("J")}>
-            <Button size="sm" onClick={() => editTx({})}>
-              <Plus /> 내역 추가
+            <Button size="sm" aria-label="내역 추가" onClick={() => editTx({})}>
+              <Plus /> <span className="@max-md/main:hidden">내역 추가</span>
             </Button>
           </Hint>
           <Exit>{sms && <SmsDialog onClose={() => setSms(false)} />}</Exit>

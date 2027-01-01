@@ -10,6 +10,7 @@ import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/component
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Hint } from "@/components/ui/tooltip";
 import { canContain, type NoteSummary } from "@/data/notes";
+import { TOUCH } from "@/lib/screen";
 import { cn } from "@/lib/utils";
 import { CoverArt } from "./Cover";
 import { NoteIcon } from "./NoteIcon";
@@ -18,7 +19,7 @@ import { flattenTree, noteTitle, type NoteTree, type TreeRow } from "./tree";
 import { TrashDialog } from "./TrashDialog";
 import { useNoteActions } from "./useNoteActions";
 
-const ROW = 31;
+const ROW = TOUCH ? 40 : 31;
 const DRAG_TYPE = "application/x-superapp-note";
 type DropPlace = { id: string; where: "before" | "inside" | "after" };
 
@@ -129,7 +130,8 @@ export function PageTree({ tree, currentId, expanded, onToggle }: Props) {
                   key={key}
                   className="absolute inset-x-0 top-0"
                   style={{ height: ROW, transform: `translateY(${start}px)` }}
-                  draggable
+                  // 손가락으로 길게 누르면 메뉴가 열린다. 옮기기는 그 메뉴에 있다.
+                  draggable={!TOUCH}
                   onDragStart={(e) => {
                     dragged.current = row.note.id;
                     e.dataTransfer.setData(DRAG_TYPE, row.note.id);
@@ -176,7 +178,7 @@ function PageRow({ note, row, active, onToggle, dropInside }: { note: NoteSummar
               aria-expanded={row.open}
               tabIndex={row.hasChildren ? 0 : -1}
               onClick={onToggle}
-              className={cn("z-10 -mr-1 grid size-5 shrink-0 place-items-center rounded outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring", !row.hasChildren && "invisible")}
+              className={cn("z-10 -mr-1 grid size-5 touch:h-10 touch:w-7 shrink-0 place-items-center rounded outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring", !row.hasChildren && "invisible")}
             >
               <ChevronRight className={cn("!size-3.5 text-muted-foreground transition-transform", row.open && "rotate-90")} />
             </button>
@@ -186,10 +188,10 @@ function PageRow({ note, row, active, onToggle, dropInside }: { note: NoteSummar
             <span className={cn("truncate", !note.title && "text-muted-foreground", note.kind === "group" && "font-medium")}>{noteTitle(note)}</span>
             {note.locked && <Lock aria-label="잠김" className="mr-2 ml-auto !size-3.5 text-muted-foreground" />}
           </button>
-          <div className="hidden shrink-0 items-center pr-1 text-muted-foreground group-focus-within/row:flex group-hover/row:flex has-[[data-state=open]]:flex">
+          <div className="hidden touch:flex shrink-0 items-center pr-1 text-muted-foreground group-focus-within/row:flex group-hover/row:flex has-[[data-state=open]]:flex">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button type="button" aria-label={`${noteTitle(note)} 메뉴`} className="grid size-5 place-items-center rounded outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring">
+                <button type="button" aria-label={`${noteTitle(note)} 메뉴`} className="grid size-5 touch:size-9 place-items-center rounded outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring">
                   <MoreHorizontal className="!size-3.5" />
                 </button>
               </DropdownMenuTrigger>
@@ -198,12 +200,12 @@ function PageRow({ note, row, active, onToggle, dropInside }: { note: NoteSummar
               </DropdownMenuContent>
             </DropdownMenu>
             {note.hasLock && !note.locked && (
-              <button type="button" aria-label={`${noteTitle(note)} 잠그기`} title="잠그기" onClick={() => notes.lock(note.id)} className="grid size-5 place-items-center rounded outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring">
+              <button type="button" aria-label={`${noteTitle(note)} 잠그기`} title="잠그기" onClick={() => notes.lock(note.id)} className="grid touch:hidden size-5 place-items-center rounded outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring">
                 <LockOpen className="!size-3.5" />
               </button>
             )}
             {!note.locked && (
-              <button type="button" aria-label={`${noteTitle(note)}에 하위 페이지 추가`} onClick={() => void createNote(note.id)} className="grid size-5 place-items-center rounded outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring">
+              <button type="button" aria-label={`${noteTitle(note)}에 하위 페이지 추가`} onClick={() => void createNote(note.id)} className="grid touch:hidden size-5 place-items-center rounded outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring">
                 <Plus className="!size-3.5" />
               </button>
             )}

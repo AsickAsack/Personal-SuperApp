@@ -12,6 +12,12 @@ import type { ViewProps } from "./views";
 
 const LANE = 22;
 const TOP = 28;
+/** 가로로 든 폰처럼 낮은 화면에서도 하루에 일정 한 줄은 보이게 하고, 넘치면 달력을 굴린다. */
+const MIN_ROW = TOP + LANE + 2;
+/** 하루 칸이 이보다 좁으면 일정에 제목만 쓴다. */
+const COMPACT = 116;
+/** 이보다 좁으면 빈 곳을 눌러 그날을 연다. 손가락으로 칸을 정확히 누르기 어려워 새 일정은 길게 눌러 만든다. */
+const TINY = 72;
 
 export const monthRange = (cursor: Day): [Day, Day] => {
   const first = startOfMonth(cursor);
@@ -25,14 +31,14 @@ export function MonthView({ cursor, showLunar, ...view }: ViewProps & { cursor: 
   const [from, to] = monthRange(cursor);
   const weeks = dayRange(from, (diffDays(from, to) + 1) / 7).map((_, i) => addDays(from, i * 7));
   const body = useRef<HTMLDivElement>(null);
-  const [rowHeight, setRowHeight] = useState(110);
+  const [{ rowHeight, dayWidth }, setSize] = useState({ rowHeight: 110, dayWidth: 140 });
   const [moving, setMoving] = useState<{ key: string; days: number }>();
   const [range, setRange] = useState<[Day, Day]>();
   const [more, setMore] = useState<Day>();
 
   useEffect(() => {
     const el = body.current!;
-    const observer = new ResizeObserver(() => setRowHeight(el.clientHeight / weeks.length));
+    const observer = new ResizeObserver(() => setSize({ rowHeight: Math.max(MIN_ROW, el.clientHeight / weeks.length), dayWidth: el.clientWidth / 7 }));
     observer.observe(el);
     return () => observer.disconnect();
   }, [weeks.length]);
@@ -44,6 +50,7 @@ export function MonthView({ cursor, showLunar, ...view }: ViewProps & { cursor: 
       )
     : view.occurrences;
   // 칸 아래쪽 한 줄은 "+n개"에 남긴다.
+  const gap = dayWidth < COMPACT ? 2 : 4;
   const lanes = Math.max(1, Math.floor((rowHeight - TOP - 2) / LANE));
 
   function dragEvent(e: ReactPointerEvent, o: Occurrence) {
@@ -78,7 +85,7 @@ export function MonthView({ cursor, showLunar, ...view }: ViewProps & { cursor: 
         if (other) setRange((picked = other < day ? [other, day] : [day, other]));
       },
       onDrop: create,
-      onClick: create,
+      onClick: dayWidth < TINY ? () => view.onPickDay(day) : create,
       onCancel: () => setRange(undefined),
     });
   }
@@ -92,7 +99,7 @@ export function MonthView({ cursor, showLunar, ...view }: ViewProps & { cursor: 
           </span>
         ))}
       </div>
-      <div ref={body} className="grid min-h-0 flex-1" style={{ gridAutoRows: "minmax(0, 1fr)" }}>
+      <div ref={body} className="grid min-h-0 flex-1 overflow-y-auto" style={{ gridAutoRows: `minmax(${MIN_ROW}px, 1fr)` }}>
         {weeks.map((week) => {
           const bars = layoutBars(list, week, 7);
           // 넘치는 날에 걸친 막대는 마지막 층을 "+n개"에 내준다.
@@ -137,7 +144,7 @@ export function MonthView({ cursor, showLunar, ...view }: ViewProps & { cursor: 
                         {d === 1 ? `${m}월 1일` : d}
                       </button>
                       {holiday && <span className="truncate text-destructive">{holiday}</span>}
-                      {lunar && (d % 5 === 0 || lunar.day === 1 || lunar.day === 15) && (
+                      {lunar && dayWidth >= TINY && (d % 5 === 0 || lunar.day === 1 || lunar.day === 15) && (
                         <span className="ml-auto shrink-0 pr-1 text-[0.6875rem] text-muted-foreground tabular-nums">
                           음 {lunar.leap ? "윤" : ""}
                           {lunar.month}.{lunar.day}
@@ -191,13 +198,14 @@ export function MonthView({ cursor, showLunar, ...view }: ViewProps & { cursor: 
                     after={b.after}
                     faded={moving?.key === b.occurrence.key}
                     selected={view.selectedKey === b.occurrence.key}
+                    compact={dayWidth < COMPACT}
                     onPointerDown={(e) => dragEvent(e, b.occurrence)}
                     onOpen={(el) => view.onOpen(b.occurrence, el)}
                     style={{
                       position: "absolute",
                       top: TOP + b.lane * LANE,
-                      left: `calc(${(b.start / 7) * 100}% + ${b.before ? 0 : 4}px)`,
-                      width: `calc(${(b.span / 7) * 100}% - ${(b.before ? 0 : 4) + (b.after ? 0 : 5)}px)`,
+                      left: `calc(${(b.start / 7) * 100}% + ${b.before ? 0 : gap}px)`,
+                      width: `calc(${(b.span / 7) * 100}% - ${(b.before ? 0 : gap) + (b.after ? 0 : gap + 1)}px)`,
                     }}
                   />
                 );

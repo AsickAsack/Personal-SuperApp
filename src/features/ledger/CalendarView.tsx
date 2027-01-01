@@ -34,7 +34,7 @@ export function CalendarView() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      <div className="mx-auto w-full max-w-5xl px-4 pt-4 md:px-8">
+      <div className="mx-auto w-full max-w-5xl px-4 pt-4 @3xl/main:px-8">
         <div className="grid grid-cols-7 pb-1.5 text-xs text-muted-foreground">
           {WEEKDAYS.map((d, i) => (
             <span key={d} className={cn("px-2", i === 0 && "text-negative")}>
@@ -57,14 +57,14 @@ export function CalendarView() {
                 onClick={() => setPicked(date)}
                 onDoubleClick={() => editTx({ date })}
                 className={cn(
-                  "flex h-20 min-w-0 flex-col items-stretch gap-0.5 bg-background p-1.5 text-left text-xs tabular-nums outline-none hover:bg-accent focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring",
+                  "flex h-20 min-w-0 flex-col items-stretch gap-0.5 bg-background p-1.5 @max-md/main:p-1 @max-md/main:text-[0.6875rem] text-left text-xs tabular-nums outline-none hover:bg-accent focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring",
                   date === selected && "bg-[color-mix(in_oklch,var(--primary)_9%,var(--background))] ring-1 ring-primary ring-inset",
                 )}
               >
                 <span className={cn("grid size-5 place-items-center rounded-full", weekday(date) === 0 && "text-negative", date === now && "bg-primary font-medium text-primary-foreground")}>{dayOf(date)}</span>
                 {day && day.income !== 0 && <span className="truncate text-right text-positive">+{compact(day.income)}</span>}
                 {day && day.expense !== 0 && <span className="truncate text-right">{compact(day.expense)}</span>}
-                {ahead.length > 0 && <span className="truncate text-right text-muted-foreground">예정 {compact(ahead.reduce((s, u) => s + u.amount, 0))}</span>}
+                {ahead.length > 0 && <span className="truncate text-right text-muted-foreground"><span className="@max-md/main:hidden">예정 </span>{compact(ahead.reduce((s, u) => s + u.amount, 0))}</span>}
               </button>
             );
           })}

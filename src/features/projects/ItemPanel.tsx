@@ -27,7 +27,7 @@ export function ItemPanel(props: ProjectViewProps & { item: ProjectItem; tree: N
   const links = data.notes.filter((n) => n.itemId === item.id);
   const doneStatus = data.statuses.find((s) => s.isDone);
   const openStatus = data.statuses.find((s) => !s.isDone);
-  const cellClass = "h-8 justify-start rounded-md px-2 text-left hover:bg-accent/60 [&>span:first-child]:w-fit [&>span:first-child]:min-w-16";
+  const cellClass = "h-8 touch:h-10 justify-start rounded-md px-2 text-left hover:bg-accent/60 [&>span:first-child]:w-fit [&>span:first-child]:min-w-16";
 
   return (
     <aside
@@ -81,7 +81,7 @@ export function ItemPanel(props: ProjectViewProps & { item: ProjectItem; tree: N
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <Button variant="ghost" size="icon-sm" aria-label="닫기" onClick={props.onClose}>
+        <Button variant="ghost" size="icon-sm" aria-label="닫기" data-back onClick={props.onClose}>
           <X />
         </Button>
       </header>
@@ -119,7 +119,7 @@ export function ItemPanel(props: ProjectViewProps & { item: ProjectItem; tree: N
         {!item.parentId && (
           <Section title={`하위 작업${kids.length ? ` ${kids.filter(index.isDone).length}/${kids.length}` : ""}`}>
             {kids.map((k) => (
-              <div key={k.id} className="group/kid flex h-8 items-center gap-1 rounded-md hover:bg-accent/60">
+              <div key={k.id} className="group/kid flex h-8 touch:h-10 items-center gap-1 rounded-md hover:bg-accent/60">
                 <Checkbox
                   aria-label={`${k.title} 완료`}
                   className="ml-1.5"
@@ -132,12 +132,12 @@ export function ItemPanel(props: ProjectViewProps & { item: ProjectItem; tree: N
                   onSave={(title) => actions.patch("item", k.id, { title: title.trim() })}
                   className={cn("flex-1", index.isDone(k) && "text-muted-foreground line-through")}
                 />
-                <Button variant="ghost" size="xs" className="mr-1 text-muted-foreground opacity-0 group-hover/kid:opacity-100 focus-visible:opacity-100" onClick={() => props.onOpen(k.id)}>
+                <Button variant="ghost" size="xs" className="mr-1 text-muted-foreground opacity-0 group-hover/kid:opacity-100 touch:opacity-100 focus-visible:opacity-100" onClick={() => props.onOpen(k.id)}>
                   열기
                 </Button>
               </div>
             ))}
-            <div className="h-8">
+            <div className="h-8 touch:h-10">
               <AddItem label="하위 작업 추가" onAdd={(title) => actions.addItem({ title, groupId: item.groupId, parentId: item.id })} />
             </div>
           </Section>
@@ -159,12 +159,12 @@ export function ItemPanel(props: ProjectViewProps & { item: ProjectItem; tree: N
             links.map((l) => {
               const note = tree?.byId.get(l.noteId);
               return (
-                <div key={l.id} className="group/note flex h-8 items-center rounded-md hover:bg-accent/60">
+                <div key={l.id} className="group/note flex h-8 touch:h-10 items-center rounded-md hover:bg-accent/60">
                   <button type="button" onClick={() => props.onOpenDoc(l.noteId)} className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <NoteIcon icon={note?.icon} />
                     <span className="truncate">{note?.title || "제목 없음"}</span>
                   </button>
-                  <Button variant="ghost" size="icon-xs" aria-label="연결 끊기" title="연결 끊기" className="mr-1 text-muted-foreground opacity-0 group-hover/note:opacity-100 focus-visible:opacity-100" onClick={() => actions.unlinkNote(l.id)}>
+                  <Button variant="ghost" size="icon-xs" aria-label="연결 끊기" title="연결 끊기" className="mr-1 text-muted-foreground opacity-0 group-hover/note:opacity-100 touch:opacity-100 focus-visible:opacity-100" onClick={() => actions.unlinkNote(l.id)}>
                     <X />
                   </Button>
                 </div>
@@ -296,7 +296,7 @@ function Updates({ projectId, itemId }: { projectId: string; itemId: string }) {
           <li key={u.id} className="group/update text-sm">
             <div className="flex h-5 items-center justify-between text-xs text-muted-foreground tabular-nums">
               {updateTime.format(u.createdAt)}
-              <Button variant="ghost" size="icon-xs" aria-label="기록 삭제" className="opacity-0 group-hover/update:opacity-100 focus-visible:opacity-100" onClick={() => void repo.removeUpdate(u.id)}>
+              <Button variant="ghost" size="icon-xs" aria-label="기록 삭제" className="opacity-0 group-hover/update:opacity-100 touch:opacity-100 focus-visible:opacity-100" onClick={() => void repo.removeUpdate(u.id)}>
                 <X />
               </Button>
             </div>

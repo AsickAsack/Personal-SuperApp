@@ -36,7 +36,7 @@ export function Body({ children, className }: { children: ReactNode; className?:
   const { month } = useLedger();
   return (
     <div className="min-h-0 flex-1 overflow-x-clip overflow-y-auto">
-      <Slide value={month} className={cn("mx-auto w-full max-w-5xl px-4 pt-4 pb-16 md:px-8", className)}>
+      <Slide value={month} className={cn("mx-auto w-full max-w-5xl px-4 pt-4 pb-16 @3xl/main:px-8", className)}>
         {children}
       </Slide>
     </div>

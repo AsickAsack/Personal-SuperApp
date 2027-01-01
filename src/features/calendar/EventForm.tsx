@@ -74,7 +74,7 @@ export function EventForm(props: {
       onKeyDown={(e) => {
         if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) props.onSave();
       }}
-      className="flex min-h-0 flex-col"
+      className="@container/form flex min-h-0 flex-col"
     >
       <div className="flex items-start gap-1 px-4 pt-3">
         <input
@@ -158,7 +158,7 @@ export function EventForm(props: {
 function Line({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
     <div className="flex items-start gap-2.5 [&>span>svg]:size-4">
-      <span className="flex h-8 shrink-0 items-center text-muted-foreground">{icon}</span>
+      <span className="flex h-8 touch:h-10 shrink-0 items-center text-muted-foreground">{icon}</span>
       {children}
     </div>
   );
@@ -172,7 +172,7 @@ function TimeInput(props: { label: string; value: number; onChange: (minutes: nu
       aria-label={props.label}
       value={minutesToInput(props.value)}
       onChange={(e) => e.target.value && props.onChange(inputToMinutes(e.target.value))}
-      className="h-8 w-32 shrink-0 rounded-md border border-input bg-transparent px-2 text-sm tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="h-8 w-32 @max-xs/form:w-29 shrink-0 rounded-md touch:min-h-10 border border-input bg-transparent px-2 text-sm tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring"
     />
   );
 }

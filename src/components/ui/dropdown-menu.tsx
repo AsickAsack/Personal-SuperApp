@@ -49,7 +49,7 @@ export function DropdownMenuSeparator({ className, ...props }: React.ComponentPr
 }
 
 export function DropdownMenuShortcut({ className, ...props }: React.ComponentProps<"span">) {
-  return <span className={cn("ml-auto pl-4 text-xs text-muted-foreground", className)} {...props} />
+  return <span className={cn("ml-auto pl-4 touch:hidden text-xs text-muted-foreground", className)} {...props} />
 }
 
 export function DropdownMenuSubTrigger({ className, children, ...props }: React.ComponentProps<typeof Primitive.SubTrigger>) {

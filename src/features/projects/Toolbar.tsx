@@ -15,15 +15,15 @@ export function Toolbar({ data, filter, onChange }: { data: ProjectData; filter:
   const set = (patch: Partial<Filter>) => onChange({ ...filter, ...patch });
   const count = filter.statuses.length + filter.priorities.length + Number(filter.hideDone);
   return (
-    <div className="flex items-center gap-1">
-      <div className="relative">
-        <Search className="pointer-events-none absolute top-2 left-2.5 size-4 text-muted-foreground" />
-        <Input value={filter.query} onChange={(e) => set({ query: e.target.value })} placeholder="작업 검색" aria-label="작업 검색" className="h-8 w-44 pl-8" />
+    <div className="flex items-center gap-1 @max-3xl/main:min-w-60 @max-3xl/main:flex-1">
+      <div className="relative @max-3xl/main:flex-1">
+        <Search className="pointer-events-none absolute inset-y-0 left-2.5 my-auto size-4 text-muted-foreground" />
+        <Input value={filter.query} onChange={(e) => set({ query: e.target.value })} placeholder="작업 검색" aria-label="작업 검색" className="h-8 w-44 pl-8 @max-3xl/main:w-full" />
       </div>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant={count ? "secondary" : "ghost"} size="sm">
-            <ListFilter /> 필터{count ? ` ${count}` : ""}
+            <ListFilter /> <span className="@max-3xl/main:sr-only">필터</span>{count ? ` ${count}` : ""}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-48">
@@ -49,7 +49,7 @@ export function Toolbar({ data, filter, onChange }: { data: ProjectData; filter:
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant={filter.sort === "manual" ? "ghost" : "secondary"} size="sm">
-            <ArrowUpDown /> {filter.sort === "manual" ? "정렬" : SORTS[filter.sort]}
+            <ArrowUpDown /> <span className="@max-3xl/main:sr-only">{filter.sort === "manual" ? "정렬" : SORTS[filter.sort]}</span>
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">

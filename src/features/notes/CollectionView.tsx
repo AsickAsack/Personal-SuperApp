@@ -53,13 +53,13 @@ export function CollectionView({ note, autoFocus, embedded }: { note: NoteSummar
       </PageHeader>
       <TrashBanner tree={tree} note={note} />
       <div ref={scroller} key={note.id} className="min-h-0 flex-1 animate-page overflow-y-auto">
-        <div className="mx-auto w-full max-w-4xl px-6 pt-6 pb-20">
-          <div className="flex items-end gap-6">
+        <div className="mx-auto w-full max-w-4xl px-6 @max-md/main:px-5 pt-6 pb-20">
+          <div className="flex items-end gap-6 @max-md/main:gap-4">
             {isGroup && (
               <CoverPicker cover={note.cover} clearable={false} onChange={(cover) => void notes.update(note.id, { cover })}>
                 <button type="button" aria-label="표지 바꾸기" className="group/cover relative rounded-l-sm rounded-r-lg outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                  <BookCover cover={note.cover} icon={note.icon} className="w-36" />
-                  <span className="absolute inset-x-2 bottom-2 flex items-center justify-center gap-1 rounded-md bg-background/90 py-1 text-xs opacity-0 transition-opacity group-hover/cover:opacity-100 group-focus-visible/cover:opacity-100">
+                  <BookCover cover={note.cover} icon={note.icon} className="w-36 @max-md/main:w-26" />
+                  <span className="absolute inset-x-2 bottom-2 flex items-center justify-center gap-1 rounded-md bg-background/90 py-1 text-xs opacity-0 transition-opacity group-hover/cover:opacity-100 touch:opacity-100 group-focus-visible/cover:opacity-100">
                     <ImageIcon className="size-3.5" /> 표지 바꾸기
                   </span>
                 </button>

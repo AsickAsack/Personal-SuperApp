@@ -169,7 +169,7 @@ export function RangeCell(props: {
           aria-label={`기간: ${text || "없음"}${props.overdue ? ", 마감 지남" : ""}`}
           className={cn(cell, "group/range justify-center tabular-nums hover:bg-accent/60", props.overdue && "text-destructive", props.className)}
         >
-          <span className="truncate">{text || (props.empty ?? <CalendarRange className="size-4 text-muted-foreground/60 opacity-0 group-hover/range:opacity-100" />)}</span>
+          <span className="truncate">{text || (props.empty ?? <CalendarRange className="size-4 text-muted-foreground/60 opacity-0 group-hover/range:opacity-100 touch:opacity-100" />)}</span>
         </button>
       </PopoverTrigger>
       <PopoverContent align="center" className="w-auto p-3">

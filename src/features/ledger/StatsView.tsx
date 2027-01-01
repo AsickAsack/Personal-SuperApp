@@ -81,7 +81,7 @@ export function StatsView() {
               <dt className="text-xs text-muted-foreground">
                 {span === "year" ? `${period}년` : monthLabel(period)} {label}
               </dt>
-              <dd className={cn("mt-1 text-xl font-semibold", color)}>{value}</dd>
+              <dd className={cn("mt-1 text-base font-semibold whitespace-nowrap @sm/main:text-xl", color)}>{value}</dd>
             </div>
           ))}
         </dl>
@@ -112,12 +112,12 @@ export function StatsView() {
                       className="-mx-2 grid w-[calc(100%+1rem)] grid-cols-[1rem_minmax(0,1fr)_auto_1rem] items-center gap-x-3 gap-y-1.5 rounded-md px-2 py-2 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <CategoryIcon id={c.id} className="text-muted-foreground" />
-                      <span className="flex items-baseline gap-2">
-                        <span className="font-medium">{categories.get(c.id ?? "")?.name ?? "미분류"}</span>
+                      <span className="flex min-w-0 items-baseline gap-2 whitespace-nowrap">
+                        <span className="truncate font-medium">{categories.get(c.id ?? "")?.name ?? "미분류"}</span>
                         <span className="text-xs text-muted-foreground tabular-nums">{whole > 0 ? Math.round((c.amount / whole) * 100) : 0}%</span>
                       </span>
                       <span className="flex items-baseline gap-3 tabular-nums">
-                        <span className="text-xs text-muted-foreground">
+                        <span className="text-xs text-muted-foreground @max-md/main:hidden">
                           {before.size === 0 || diff === 0 ? "" : `${span === "month" ? "지난달" : "지난해"}보다 ${signed(diff)}`}
                         </span>
                         <span className="w-24 text-right">{won(c.amount)}</span>

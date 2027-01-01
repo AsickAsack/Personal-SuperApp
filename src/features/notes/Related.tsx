@@ -42,7 +42,7 @@ export function Related({ noteId, editor, showProjects }: { noteId: string; edit
 
   const children = (tree?.children.get(noteId) ?? []).filter((n) => !shown.has(n.id));
   return (
-    <div className="space-y-6 px-5 pt-8 md:px-[3.375rem]">
+    <div className="space-y-6 px-(--note-pad) pt-8">
       <RelatedLinks title="하위 페이지" links={children.map(fromNote)} />
       {showProjects && <RelatedLinks title="연결된 프로젝트" links={projects.map((link) => fromProject(link, noteId))} />}
       <RelatedLinks title="이 페이지를 언급한 페이지" links={backlinks.map(fromNote)} />
@@ -84,7 +84,7 @@ function RelatedLinks({ title, links }: { title: string; links: RelatedLink[] })
           key={link.id}
           type="button"
           onClick={link.open}
-          className="flex h-8 w-full items-center gap-2 rounded-md px-1 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-muted-foreground"
+          className="flex h-8 touch:h-10 w-full items-center gap-2 rounded-md px-1 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-muted-foreground"
         >
           {link.icon}
           <span className="truncate">{link.title}</span>{" "}

@@ -18,6 +18,7 @@ import { EmojiPicker } from "./EmojiPicker";
 import { HistoryDialog } from "./HistoryDialog";
 import { InputLog } from "./InputLog";
 import { NoteMenuItems } from "./NoteMenu";
+import { MobileToolbar } from "./MobileToolbar";
 import { Outline } from "./Outline";
 import { Related } from "./Related";
 import { TrashBanner } from "./TrashBanner";
@@ -106,7 +107,7 @@ export function NoteView({ note, autoFocus, embedded, onReload }: { note: Note; 
         sidebarButton={!embedded}
         actions={
           <>
-            <span role="status" className={cn("px-2 text-xs", state === "error" ? "text-destructive" : "text-muted-foreground")}>
+            <span role="status" className={cn("px-2 text-xs whitespace-nowrap", state === "error" ? "text-destructive" : "text-muted-foreground")}>
               {SAVE_LABEL[state]}
             </span>
             <Hint label={info.favoriteKey === null ? "즐겨찾기에 추가" : "즐겨찾기에서 빼기"}>
@@ -156,7 +157,7 @@ export function NoteView({ note, autoFocus, embedded, onReload }: { note: Note; 
         <div className="flex">
           <div className="hidden w-52 shrink @5xl:block" />
           <div className={cn("group/page mx-auto min-w-0 flex-1 pb-[30vh]", width)}>
-            <div className={cn("flex items-end gap-2 px-5 pb-1 md:px-[3.375rem]", !info.cover ? "pt-8" : !info.icon && "pt-2")}>
+            <div className={cn("flex items-end gap-2 px-(--note-pad) pb-1", !info.cover ? "pt-8" : !info.icon && "pt-2")}>
               {info.icon && (
                 <EmojiPicker onPick={(icon) => void notes.update(note.id, { icon })} onClear={() => void notes.update(note.id, { icon: "" })}>
                   <button type="button" aria-label="아이콘 바꾸기" className={cn("relative -ml-1.5 grid size-18 place-items-center rounded-lg text-6xl leading-none outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring", info.cover && "-mt-9")}>
@@ -164,7 +165,7 @@ export function NoteView({ note, autoFocus, embedded, onReload }: { note: Note; 
                   </button>
                 </EmojiPicker>
               )}
-              <div className={"flex h-7 items-center gap-1 opacity-0 transition-opacity group-hover/page:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100"}>
+              <div className={"flex h-7 items-center gap-1 opacity-0 transition-opacity group-hover/page:opacity-100 touch:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100"}>
                 {!info.icon && (
                   <EmojiPicker onPick={(icon) => void notes.update(note.id, { icon })}>
                     <Button variant="ghost" size="xs" className="font-normal text-muted-foreground">
@@ -200,7 +201,7 @@ export function NoteView({ note, autoFocus, embedded, onReload }: { note: Note; 
                   editor.focus();
                 }
               }}
-              className="field-sizing-content block w-full resize-none bg-transparent px-5 pt-1 pb-3 text-3xl leading-tight font-bold outline-none placeholder:text-muted-foreground/40 md:px-[3.375rem] md:text-[2.125rem]"
+              className="field-sizing-content block w-full resize-none bg-transparent px-(--note-pad) pt-1 pb-3 text-3xl leading-tight font-bold outline-none placeholder:text-muted-foreground/40 md:text-[2.125rem]"
             />
             <Editor editor={editor} noteId={note.id} onChange={touch} flush={flush} />
             <Related noteId={note.id} editor={editor} showProjects={!embedded} />
@@ -211,6 +212,7 @@ export function NoteView({ note, autoFocus, embedded, onReload }: { note: Note; 
         </div>
       </div>
 
+      <MobileToolbar editor={editor} />
       {logging && <InputLog target={root} readDocument={() => editor.document} />}
       <HistoryDialog noteId={note.id} open={historyOpen} onOpenChange={setHistoryOpen} onRestore={restore} />
     </div>

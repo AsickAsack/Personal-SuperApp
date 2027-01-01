@@ -107,14 +107,14 @@ export function ProjectView({ id, params }: { id: string; params: string[] }) {
         </h1>
         {project.archived && <span className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">보관됨</span>}
         {roots.length > 0 && (
-          <span className="ml-2 flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
-            <StatusBar items={roots} data={data} index={index} className="w-32" />
+          <span className="ml-2 flex items-center gap-2 text-xs text-muted-foreground whitespace-nowrap tabular-nums">
+            <StatusBar items={roots} data={data} index={index} className="w-32 @max-md/main:hidden" />
             {Math.round((done / roots.length) * 100)}% 완료
           </span>
         )}
       </PageHeader>
 
-      <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-3">
+      <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-3 @max-3xl/main:flex-wrap">
         <Tabs value={view} onValueChange={(v) => go(v as View)}>
           <TabsList>
             {VIEWS.map(({ id: v, label, icon: Icon }) => (

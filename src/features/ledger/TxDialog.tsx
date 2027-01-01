@@ -217,7 +217,7 @@ function TxForm({ draft }: { draft: TxDraft }) {
         </p>
       )}
 
-      <div className="flex items-center gap-2 border-t pt-4">
+      <div className="flex items-center gap-2 border-t pt-4 max-md:sticky max-md:-bottom-5 max-md:z-10 max-md:-mx-5 max-md:-mb-5 max-md:bg-popover max-md:px-5 max-md:py-3">
         {editing && (
           <Button type="button" variant="ghost" size="sm" className="text-destructive" onClick={del}>
             <Trash2 /> 삭제

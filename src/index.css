@@ -6,6 +6,19 @@
 @source "../node_modules/@blocknote/shadcn";
 
 @custom-variant dark (&:is(.dark *));
+/* 손가락으로 쓰는 기기. 가리켜야 보이던 단추를 늘 보이고, 누르는 곳을 키운다. */
+@custom-variant touch (@media (pointer: coarse));
+/* 펼친 폴드와 태블릿. src/lib/screen.ts의 RAIL과 같다. */
+@custom-variant rail {
+  @media ((width >= 37.5rem) and (pointer: coarse)) or ((width >= 37.5rem) and (width < 48rem)) {
+    @slot;
+  }
+}
+
+@theme {
+  /* 폰과 그보다 넓은 화면의 경계. 펼친 폴드6은 세로로 들어도 이보다 넓다. */
+  --breakpoint-md: 37.5rem;
+}
 
 /* 색 토큰. 화면에서는 색 값을 직접 쓰지 말고 이 이름을 쓴다. */
 :root {
@@ -224,18 +237,23 @@
   background: transparent;
   color: var(--foreground);
   line-height: 1.65;
-  padding-inline: 3.375rem;
+  padding-inline: var(--note-pad);
 }
 .note-preview .bn-editor {
-  padding-inline: 2.5rem;
+  padding-inline: min(2.5rem, var(--note-pad));
 }
-@media (max-width: 767px) {
-  .note-editor .bn-editor {
-    padding-inline: 1.25rem;
+/* 메모 본문의 좌우 여백. 컴퓨터에서는 여기에 블록 손잡이가 놓인다. */
+:root {
+  --note-pad: 3.375rem;
+}
+@media (pointer: coarse) {
+  :root {
+    --note-pad: 2rem;
   }
-  /* 폰에서는 손잡이가 놓일 여백이 없다. 블록 추가는 / 메뉴를 쓴다. */
-  .note-editor .bn-side-menu {
-    display: none;
+}
+@media (width < 37.5rem) {
+  :root {
+    --note-pad: 1.25rem;
   }
 }
 .note-editor [data-content-type="heading"] {
@@ -339,6 +357,11 @@
 .note-editor .callout-color[data-state="open"] {
   opacity: 1;
 }
+@media (pointer: coarse) {
+  .note-editor .callout-color {
+    opacity: 1;
+  }
+}
 
 /* / 메뉴와 @ 메뉴: 한눈에 더 많이 보이게 줄인다. */
 .bn-suggestion-menu {
@@ -372,4 +395,22 @@
   background: none;
   color: var(--muted-foreground);
   font-weight: 400;
+}
+/* 손가락으로 쓸 때: 단축키를 빼고, 글자를 고르면 나오는 도구 줄이 평소 도구 줄(MobileToolbar)을 빈틈없이 덮게 한다. */
+@media (pointer: coarse) {
+  .bn-suggestion-menu [data-position="right"] {
+    display: none;
+  }
+  .bn-mobile-formatting-toolbar:has(.bn-toolbar) {
+    border-top: 1px solid var(--border);
+    background: var(--background);
+    .bn-toolbar {
+      max-width: 100%;
+      overflow-x: auto;
+      border: 0;
+      background: none;
+      box-shadow: none;
+      scrollbar-width: none;
+    }
+  }
 }

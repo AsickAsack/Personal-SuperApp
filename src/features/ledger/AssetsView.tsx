@@ -174,7 +174,7 @@ export function AccountView({ account }: { account: Account }) {
     <>
       <PageHeader title={account.name} actions={<AccountMenu account={account} />} />
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-5xl px-4 pt-4 pb-16 md:px-8">
+        <div className="mx-auto w-full max-w-5xl px-4 pt-4 pb-16 @3xl/main:px-8">
           <p className="text-sm text-muted-foreground">{label}</p>
           <p className="mt-1 text-3xl font-semibold tracking-tight">
             {won(balances.get(account.id) ?? 0)}

@@ -42,7 +42,7 @@ export function BudgetView() {
           <div className="flex items-start justify-between gap-4">
             <div>
               <p className="text-sm text-muted-foreground">{total === undefined ? "한 달 예산" : spent > total ? "예산을 넘긴 돈" : "남은 예산"}</p>
-              <p className={cn("mt-1 text-4xl font-semibold tracking-tight", total !== undefined && spent > total && "text-negative")}>
+              <p className={cn("mt-1 text-3xl font-semibold tracking-tight whitespace-nowrap @sm/main:text-4xl", total !== undefined && spent > total && "text-negative")}>
                 {total === undefined ? "정하지 않음" : won(Math.abs(total - spent))}
                 {total !== undefined && <span className="ml-1 text-xl font-medium">원</span>}
               </p>
@@ -68,7 +68,7 @@ export function BudgetView() {
                 <li key={c.id} className="flex items-center gap-3 px-2 py-2.5 text-sm">
                   <CategoryIcon id={c.id} className="text-muted-foreground" />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-baseline justify-between gap-3">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                       <span>{c.name}</span>
                       <span className={cn("text-xs text-muted-foreground tabular-nums", budget !== undefined && spent > budget && "font-medium text-negative")}>
                         {budget !== undefined

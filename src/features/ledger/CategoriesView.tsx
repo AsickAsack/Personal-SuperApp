@@ -108,7 +108,7 @@ function CategoryRow({ category, siblings, onAddChild }: { category: Category; s
         onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && e.currentTarget.blur()}
         className="flex-1 border-transparent bg-transparent shadow-none hover:border-input dark:bg-transparent"
       />
-      <div className="flex text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 max-md:opacity-100">
+      <div className="flex text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 touch:opacity-100 max-md:opacity-100">
         {onAddChild && (
           <Button variant="ghost" size="icon-sm" aria-label={`${category.name}에 하위 분류 추가`} onClick={onAddChild}>
             <Plus />
