@@ -19,7 +19,7 @@ import { type Filter, NO_FILTER, sortedCategories, useLedger } from "./store";
 /** 최근 날짜가 위, 같은 날은 나중에 적은 것이 위 */
 export const newestFirst = (a: Tx, b: Tx) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt || a.id.localeCompare(b.id);
 
-/** 한 건. 목록, 달력, 계좌 화면에서 같이 쓴다. */
+/** 한 건. 목록, 달력, 계좌 화면에서 같이 쓴다. 창이 아니라 놓인 칸의 너비에 맞춰 열을 줄인다. */
 export function TxRow({ tx, showDate, className }: { tx: Tx; showDate?: boolean; className?: string }) {
   const { accounts, categories, editTx } = useLedger();
   const category = categories.get(tx.categoryId ?? "");
@@ -30,21 +30,21 @@ export function TxRow({ tx, showDate, className }: { tx: Tx; showDate?: boolean;
     <button
       type="button"
       onClick={() => editTx(tx)}
-      className={cn("flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring", className)}
+      className={cn("@container flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring", className)}
     >
       <TxIcon tx={tx} className="text-muted-foreground" />
       <span className="flex min-w-0 flex-1 items-center gap-2">
         <span className="truncate">{tx.payee || kind}</span>
         {tx.installments > 1 && <span className="shrink-0 text-xs text-muted-foreground">{tx.installments}개월</span>}
         {tx.tags.slice(0, 3).map((tag) => (
-          <Badge key={tag} className="max-md:hidden">
+          <Badge key={tag} className="hidden @2xl:inline-flex">
             {tag}
           </Badge>
         ))}
-        {tx.memo && <span className="truncate text-xs text-muted-foreground max-md:hidden">{tx.memo}</span>}
+        {tx.memo && <span className="hidden truncate text-xs text-muted-foreground @2xl:block">{tx.memo}</span>}
       </span>
-      <span className="w-36 shrink-0 truncate text-xs text-muted-foreground max-lg:hidden">{showDate ? dateLabel(tx.date) : kind}</span>
-      <span className="w-40 shrink-0 truncate text-xs text-muted-foreground max-md:hidden">
+      <span className={cn("hidden w-36 shrink-0 truncate text-xs text-muted-foreground", showDate ? "@md:block" : "@2xl:block")}>{showDate ? dateLabel(tx.date) : kind}</span>
+      <span className={cn("hidden w-40 shrink-0 truncate text-xs text-muted-foreground", showDate ? "@2xl:block" : "@md:block")}>
         {tx.type === "transfer" ? `${name(tx.accountId)} → ${name(tx.toAccountId)}` : name(tx.accountId)}
       </span>
       <TxAmount tx={tx} className="w-28 shrink-0 text-right" />

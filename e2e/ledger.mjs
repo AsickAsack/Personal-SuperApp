@@ -110,6 +110,22 @@ await go("assets");
 await main.getByRole("button", { name: /국민은행.*2,000,000/ }).waitFor();
 await main.getByRole("button", { name: /신한카드.*-41,000/ }).waitFor();
 
+// 창이 좁아도 줄의 내용이 칸을 넘어 옆 칸을 덮지 않는다
+const over = [];
+for (const width of [1280, 1024, 768, 390]) {
+  await page.setViewportSize({ width, height: 820 });
+  for (const view of ["summary", "list", "calendar", "stats", "budget", "recurring", "cards", "assets"]) {
+    await go(view);
+    await main.locator("button").filter({ visible: true }).first().waitFor();
+    await page.waitForTimeout(100);
+    const found = await main.locator("button").evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline").map((e) => e.textContent.slice(0, 40)));
+    over.push(...found.map((text) => `${view} ${width}px: ${text}`));
+    if (width === 1024) await shot(`narrow-${view}`);
+  }
+}
+assert.deepEqual(over, []);
+await page.setViewportSize({ width: 1440, height: 900 });
+
 // 전체 검색에서 바로 연다
 await go("tx/none");
 await page.keyboard.press("Control+k");

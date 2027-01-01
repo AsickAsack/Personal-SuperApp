@@ -1,6 +1,7 @@
 const number = new Intl.NumberFormat("ko-KR");
 
-export const won = (n: number) => number.format(n);
+/** 0을 더해 -0이 "-0"으로 나오지 않게 한다. */
+export const won = (n: number) => number.format(n + 0);
 export const signed = (n: number) => (n > 0 ? "+" : "") + won(n);
 
 /** 차트와 달력처럼 좁은 곳에 쓰는 짧은 금액 */

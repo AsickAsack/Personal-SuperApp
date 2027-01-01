@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { compact, won } from "./format";
 
-const PAD = { top: 12, right: 8, bottom: 22, left: 56 };
+const PAD = { top: 18, right: 8, bottom: 22, left: 56 };
 
 function useWidth() {
   const ref = useRef<HTMLDivElement>(null);
