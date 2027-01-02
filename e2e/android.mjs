@@ -34,7 +34,7 @@ async function see(text, timeout = 90000) {
     } catch {
       // 화면이 움직이는 동안에는 읽지 못한다.
     }
-    const same = nodes.filter((node) => node.text === text);
+    const same = nodes.filter((node) => (text instanceof RegExp ? text.test(node.text) : node.text === text));
     if (same.length) return same.find((node) => node.clickable) ?? same[0];
     assert.ok(Date.now() < until, `"${text}"가 화면에 없다. 보이는 것: ${nodes.map((n) => n.text).filter(Boolean).join(" | ")}`);
     await sleep(1000);
@@ -196,6 +196,28 @@ const steps = {
     shot("10-지도");
     const texts = screen().map((node) => node.text).join(" | ");
     assert.ok(!texts.includes("지도를 받지 못했습니다"), texts);
+  },
+  async "백업을 시스템 파일 창으로 저장하고 다시 연다"() {
+    shell(`am force-stop ${identifier}`);
+    launch();
+    await tap("사이드바 열기");
+    await tap(/^설정/);
+    await tap(/^백업: /);
+    await tap("백업 파일에 비밀번호 걸기");
+    shot("11-백업");
+    await tap("백업 파일 만들기");
+    // 여기부터는 안드로이드의 파일 창이다. 시험 기계는 영어로 나온다.
+    await see(/^(save|저장)$/i);
+    shot("12-저장 창");
+    await tap(/^(save|저장)$/i);
+    await see("백업 파일을 만들었습니다.", 30000);
+    await tap("백업 파일 고르기");
+    await sleep(3000);
+    shot("13-열기 창");
+    await tap(/^Dovle 백업 .*\.dovle$/);
+    await see("없어진 것만 채우기");
+    await see("바뀌는 것이 없습니다. 모두 이 기기에 있습니다.");
+    shot("14-되살리기");
   },
 };
 

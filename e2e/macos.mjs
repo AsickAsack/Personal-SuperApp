@@ -3,7 +3,7 @@
 // 실행: node e2e/macos.mjs <스크린샷 폴더> <새 버전 .dmg> <옛 버전 .app.tar.gz>   (update/에 latest.json과 새 버전 파일)
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 
 const [shots, dmg, old] = process.argv.slice(2);
@@ -23,13 +23,13 @@ const jxa = (body) =>
      const role = (e) => { try { return e.role(); } catch { return ""; } };
      ${body}`,
   );
-async function button(name, { press = false, timeout = 60000 } = {}) {
+async function button(name, { press = false, starts = false, timeout = 60000 } = {}) {
   const until = Date.now() + timeout;
   for (;;) {
     let seen;
     try {
       seen = jxa(`const names = []; let found = false;
-        for (const e of walk(app)) { if (!["AXButton", "AXLink"].includes(role(e))) continue; const text = label(e); names.push(text); if (text === ${JSON.stringify(name)}) { found = true; ${press ? 'e.actions.byName("AXPress").perform();' : ""} break; } }
+        for (const e of walk(app)) { if (!["AXButton", "AXLink", "AXCheckBox"].includes(role(e))) continue; const text = label(e); names.push(text); if (${starts ? `text.startsWith(${JSON.stringify(name)})` : `text === ${JSON.stringify(name)}`}) { found = true; ${press ? 'e.actions.byName("AXPress").perform();' : ""} break; } }
         found ? "FOUND" : names.join(" | ");`);
     } catch (e) {
       seen = e.stderr || e.message;
@@ -39,8 +39,20 @@ async function button(name, { press = false, timeout = 60000 } = {}) {
     await sleep(1000);
   }
 }
+const pressStarting = (start) => button(start, { press: true, starts: true });
 const press = (name, options) => button(name, { press: true, ...options });
 const type = (text) => sh("osascript", "-e", `tell application "System Events" to keystroke "${text}"`);
+
+const key = (code) => sh("osascript", "-e", `tell application "System Events" to key code ${code}`);
+/** 저장·열기 창에서 ⇧⌘G로 경로를 친다. */
+async function answer(path) {
+  sh("osascript", "-e", 'tell application "System Events" to keystroke "g" using {command down, shift down}');
+  await sleep(1500);
+  type(path);
+  await sleep(1500);
+  key(36);
+  await sleep(1500);
+}
 
 const pid = () => {
   try {
@@ -112,10 +124,46 @@ const steps = {
     // 출처 표시는 지도 정보를 실제로 받아야 나온다.
     assert.ok(texts.includes("OpenStreetMap"), texts);
     assert.ok(!/지도를 (받지|그릴)/.test(texts), texts);
+    // 처음에 그림이 회색으로 남는 일이 있었다. 건드린 뒤의 모습도 남겨 사람이 본다.
+    await press("Zoom in", { timeout: 5000 }).catch(() => {});
+    await sleep(4000);
+    shot("5-지도 확대");
     // 앱은 마지막에 보던 화면을 기억한다. 다음 시험이 메모에서 시작하게 돌려 둔다.
     await press("취소");
     await press("메모");
     await button("새 페이지");
+    await quit();
+  },
+  async "백업을 파일로 저장하고 다시 연다"() {
+    launch();
+    await press("설정");
+    await pressStarting("백업: ");
+    await press("백업 파일에 비밀번호 걸기");
+    await press("백업 파일 만들기");
+    await sleep(3000);
+    shot("6-저장 창");
+    // 저장 창이 처음 여는 곳 대신 정한 폴더에 저장한다.
+    rmSync("/tmp/backup", { recursive: true, force: true });
+    mkdirSync("/tmp/backup");
+    await answer("/tmp/backup");
+    key(36);
+    const files = () => readdirSync("/tmp/backup");
+    for (let i = 0; !files().some((name) => name.endsWith(".dovle")); i++) {
+      if (i === 20) shot("6-저장하지 못함");
+      assert.ok(i < 20, `백업 파일이 없다: ${files()}`);
+      await sleep(500);
+    }
+    assert.equal(files().length, 1);
+    // 키 입력으로는 한글 이름을 칠 수 없다.
+    renameSync(`/tmp/backup/${files()[0]}`, "/tmp/backup/first.dovle");
+    await press("백업 파일 고르기");
+    await sleep(3000);
+    await answer("/tmp/backup/first.dovle");
+    key(36);
+    await button("취소", { timeout: 20000 });
+    shot("7-되살리기");
+    await press("취소");
+    await press("닫기");
     await quit();
   },
   async "옛 버전이 앱 안에서 새 버전으로 바뀌고, 직전까지 쓴 글이 남는다"() {

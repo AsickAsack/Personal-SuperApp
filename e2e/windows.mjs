@@ -4,7 +4,7 @@
 // update: 옛 버전에서 앱 안 업데이트를 누른다. 받을 파일은 update 폴더에 둔다.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import { createServer } from "node:http";
 import { chromium } from "playwright-core";
 
@@ -412,6 +412,48 @@ const steps = {
     await page.getByRole("alert").getByText("동기화 서버가 없습니다").waitFor();
     await page.keyboard.press("Escape");
     await page.getByRole("dialog").waitFor({ state: "detached" });
+  },
+  async "백업: 시스템 창에서 파일로 저장하고, 그때로 되돌린다"() {
+    const folder = mkdtempSync(`${process.cwd()}\\backup-`);
+    /** 윈도우의 저장·열기 창에 경로를 친다. 처음에 파일 이름 칸이 골라져 있다. */
+    const answer = async (path) => {
+      await sleep(3000);
+      powershell(`(New-Object -ComObject WScript.Shell).SendKeys('${path}{ENTER}')`);
+      await sleep(1000);
+    };
+    const note = async (name) => {
+      await go("#/notes");
+      await page.getByRole("main").getByRole("button", { name: "새 페이지" }).click();
+      await title().fill(name);
+      await page.getByText("저장됨").waitFor();
+    };
+    const inList = (name) => page.getByRole("complementary").getByRole("button", { name, exact: true });
+    await note("백업 전 메모");
+    await openSettings(/^백업/);
+    await page.getByLabel("비밀번호", { exact: true }).fill("1234");
+    await page.getByLabel("한 번 더").fill("1234");
+    await button("백업 파일 만들기").click();
+    await answer(`${folder}\\first`);
+    await page.getByText("백업 파일을 만들었습니다.").waitFor({ timeout: 30000 });
+    await shot("14-백업");
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    await note("백업 뒤 메모");
+    await openSettings(/^백업/);
+    await button("백업 파일 고르기").click();
+    await answer(`${folder}\\first.dovle`);
+    await page.getByLabel("백업 파일의 비밀번호").fill("1234");
+    await button("열기").click();
+    await page.getByRole("radio", { name: /백업한 때로 되돌리기/ }).check();
+    await page.getByText("지울 것").waitFor();
+    await shot("15-되살리기");
+    await button("지금 내용을 저장하고 되돌리기").click();
+    await answer(`${folder}\\before`);
+    await page.getByText("백업을 되살렸습니다.").waitFor({ timeout: 30000 });
+    assert.deepEqual(readdirSync(folder).sort(), ["before.dovle", "first.dovle"]);
+    await go("#/notes");
+    await inList("백업 전 메모").waitFor();
+    assert.equal(await inList("백업 뒤 메모").count(), 0);
   },
   async "창을 닫는다"() {
     await close();

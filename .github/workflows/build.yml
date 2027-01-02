@@ -288,7 +288,7 @@ jobs:
           emulator-boot-timeout: 300
           cores: 4
           ram-size: 4096M
-          script: timeout 600 node e2e/android.mjs shots old/old.apk apk/*.apk
+          script: timeout 840 node e2e/android.mjs shots old/old.apk apk/*.apk
       - if: always()
         uses: actions/upload-artifact@v7
         with:
