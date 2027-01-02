@@ -6,6 +6,8 @@ switch (args)
 {
     case ["restore", var name]:
         return BackupService.Restore(settings, name);
+    case ["snapshot", var name]:
+        return BackupService.Snapshot(settings, name);
     case ["healthcheck"]:
         using (var http = new HttpClient { Timeout = TimeSpan.FromSeconds(3) })
             return (await http.GetAsync($"http://127.0.0.1:{settings.Port}/api/info")).IsSuccessStatusCode ? 0 : 1;

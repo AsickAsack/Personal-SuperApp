@@ -254,6 +254,14 @@ public sealed class Store
         Run(db, "VACUUM INTO $path", ("$path", path));
     }
 
+    /// <summary>서버가 멈춰 있을 때 DB의 모양을 바꾸지 않고 그대로 옮긴다.</summary>
+    public static void Copy(string from, string to)
+    {
+        using var db = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = from, Mode = SqliteOpenMode.ReadWrite, Pooling = false }.ToString());
+        db.Open();
+        Run(db, "VACUUM INTO $path", ("$path", to));
+    }
+
     public static bool IsHealthy(string path)
     {
         using var db = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());

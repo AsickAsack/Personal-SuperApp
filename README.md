@@ -254,6 +254,8 @@ pnpm tauri android build --apk --target aarch64      # 안드로이드
 - `src/data/sync/`: 연결하면 표마다 트리거를 만들어 고친 행을 `sync_outbox`에 적고, `engine.ts`가 먼저 받아서 합친 뒤 올린다. 서버의 끝과 같을 때만 올릴 수 있어 충돌은 언제나 기기에서 푼다. 합치는 규칙은 `merge.ts`, 암호화는 `crypto.ts`.
 - 저장소와 화면은 동기화를 몰라도 된다. 새 표는 `tables.ts`에 넣고, 다른 기기의 변경은 저장소의 `subscribe`나 `sync.onRemoteChange`로 안다.
 - `pnpm test:sync`는 진짜 서버를 띄워 여러 기기를 흉내 낸다(.NET 10 SDK 필요). 화면은 `e2e/sync.mjs`.
+- 새 서버 버전: `SyncServer.csproj`의 버전을 올려 main에 푸시하고 Actions의 `server-release`를 손으로 실행한다. 시험을 통과하면 이미지를 올리고 `server-v버전` 태그를 만들며, 자동 업데이트를 켠 서버들이 그 태그를 보고 바꾼다. main에 푸시하는 것만으로는 나가지 않는다.
+- `server/update.sh`가 서버 쪽에서 바꾸고 되돌린다. 고치면 `sudo e2e/server-update.sh`로 시험한다(Docker 필요). 서버의 DB 모양은 `Store.cs`의 `Migrations` 끝에 더하기만 한다.
 - 사용자가 겪는 것이 바뀌면 [배포 가이드](docs/self-hosting.md)를 함께 고친다. 설정, 명령, 화면 글자가 어긋나면 `guide.test.ts`가 실패한다.
 
 ### 백업 구조

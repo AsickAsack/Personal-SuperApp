@@ -91,14 +91,10 @@ PC 브라우저에서 `https://내 고정 IP/api/info`를 엽니다. 경고 없�
   echo 'Unattended-Upgrade::Automatic-Reboot "true";' | sudo tee /etc/apt/apt.conf.d/52reboot
   ```
 
-- **서버 프로그램 업데이트**: 저절로 되지 않습니다. 한 달에 한 번쯤, 그리고 앱이 서버를 업데이트하라고 할 때 실행합니다.
+- **서버 프로그램 업데이트**: 한 번 실행해 두면 새 서버 버전을 스스로 받습니다. 바꾸기 전에 데이터베이스 사본을 만들고, 정상으로 켜지지 않으면 되돌립니다. 자세한 것은 [저절로 업데이트하기](self-hosting.md#5-저절로-업데이트하기)에 있습니다.
 
   ```sh
-  cd ~/Personal-SuperApp && git pull && cd server
-  sudo apt update && sudo apt upgrade -y
-  sudo docker compose pull caddy
-  sudo docker compose build --pull
-  sudo docker compose up -d
+  cd ~/Personal-SuperApp && git pull && sudo sh server/update.sh install
   ```
 
 - **디스크**: 사진은 용량을 줄여 저장하고, 안 쓰는 사진은 30일쯤 뒤에 [저절로 지웁니다](self-hosting.md#사진).

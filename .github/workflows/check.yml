@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call: # server-release.yml이 서버를 내기 전에 부른다
 permissions:
   contents: read
 jobs:
@@ -54,3 +55,10 @@ jobs:
           docker compose up -d --build
           timeout 60 sh -c 'until docker compose ps server | grep -q "(healthy)"; do sleep 1; done'
           docker compose logs server | grep "처음 설정 코드"
+
+  server-update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: 서버가 스스로 업데이트하고, 실패하면 되돌리는지
+        run: sudo e2e/server-update.sh

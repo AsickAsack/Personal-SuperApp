@@ -6,6 +6,8 @@ import example from "../../../server/.env.example?raw";
 import apiServer from "../../../server/Api.cs?raw";
 import backup from "../../../server/Backup.cs?raw";
 import compose from "../../../server/compose.yaml?raw";
+import update from "../../../server/update.sh?raw";
+import release from "../../../.github/workflows/server-release.yml?raw";
 import settings from "../../../server/Settings.cs?raw";
 import panel from "../../app/sync/SyncPanel.tsx?raw";
 import phases from "../../app/sync/phases.ts?raw";
@@ -34,6 +36,15 @@ test("가이드의 구성과 서비스가 실제로 있다", () => {
   expect(guide).toContain(`최근 ${/Keep = (\d+)/.exec(backup)![1]}개`);
   const [, perAddress, total] = /LoginsPerAddress = (\d+), LoginsInTotal = (\d+)/.exec(apiServer)!;
   expect(guide).toContain(`한 곳에서 1분에 ${perAddress}번, 서버 전체에서 1분에 ${total}번`);
+});
+
+test("저절로 업데이트하기 안내가 스크립트와 같다", () => {
+  for (const name of all(guide + aws, /server\/update\.sh (\w+)/g)) expect(update).toContain(`\n  ${name}) `);
+  expect(guide).toContain(`journalctl -u ${/^unit=(.+)$/m.exec(update)![1]}\``);
+  expect(guide).toContain(`${/OnUnitInactiveSec=(\d+)min/.exec(update)![1]}분마다`);
+  expect(guide).toContain(`최근 ${/KeepUpdates = (\d+)/.exec(backup)![1]}개`);
+  // 서버가 받는 이미지와 올리는 이미지가 같아야 한다.
+  expect(update).toContain(`:-${/IMAGE: (\S+)/.exec(release)![1]}}`);
 });
 
 test("가이드에서 말하는 화면 글자가 앱에 있다", () => {
