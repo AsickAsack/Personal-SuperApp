@@ -11,7 +11,7 @@ import type { Account } from "@/data/ledger";
 import { cn } from "@/lib/utils";
 import { accountGroups, Balance, owedLabel } from "./AccountParts";
 import { AccountDialog, AdjustDialog } from "./AccountDialog";
-import { AssetLockMenu } from "./AssetLock";
+import { AssetLockMenu, AssetLockOffer } from "./AssetLock";
 import { netWorth, netWorthSeries } from "./calc";
 import { LineChart } from "./charts";
 import { monthLabel, shortDate } from "./dates";
@@ -47,6 +47,7 @@ export function AssetsView() {
           <Empty action={<Button size="sm" variant="outline" onClick={() => setAdding(true)}>첫 계좌 추가</Button>}>통장, 현금, 카드, 투자, 대출을 등록하면 순자산을 계산합니다.</Empty>
         ) : (
           <>
+            <AssetLockOffer className="mb-5" />
             <p className="text-sm text-muted-foreground">순자산</p>
             <p className="mt-1 text-4xl font-semibold tracking-tight">
               {won(worth.net)}
