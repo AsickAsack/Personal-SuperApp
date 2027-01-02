@@ -3,6 +3,7 @@
 // 서명 JSON: {"windows": .sig 내용, "macos": .sig 내용}
 import { createHash, createPublicKey, verify } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
+import { plainNotes, releaseNotes } from "./changelog.mjs";
 
 const [folder, json, base] = process.argv.slice(2);
 const signatures = JSON.parse(json);
@@ -17,7 +18,7 @@ const windows = signed("-setup.exe", signatures.windows);
 const macos = signed(".app.tar.gz", signatures.macos);
 const latest = {
   version,
-  notes: releaseNotes(version),
+  notes: plainNotes(releaseNotes(version)),
   pub_date: new Date().toISOString(),
   platforms: { "windows-x86_64": windows, "darwin-aarch64": macos, "darwin-x86_64": macos },
   // 안드로이드 앱은 이 주소를 브라우저로 연다(src/app/update/updater.ts). 서명은 APK 안에 있다.
@@ -50,11 +51,4 @@ function signed(ending, signature) {
   if (!verify(null, Buffer.concat([sig.subarray(10), Buffer.from(comment)]), publicKey, Buffer.from(global, "base64"))) fail("서명에 적힌 버전이 바뀌었다");
   if (!comment.split("\t").some((part) => part.endsWith(`:${version}`))) fail(`서명에 적힌 버전이 ${version}이 아니다: ${comment}`);
   return { signature, url: address(name) };
-}
-
-/** CHANGELOG.md에서 이 버전의 내용 */
-function releaseNotes(version) {
-  const section = readFileSync("CHANGELOG.md", "utf8").split(/^## /m).find((part) => part.split("\n")[0].trim() === version);
-  if (!section) fail(`CHANGELOG.md에 ${version}이 없다`);
-  return section.slice(section.indexOf("\n")).trim();
 }

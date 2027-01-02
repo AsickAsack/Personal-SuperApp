@@ -154,7 +154,7 @@ pnpm tauri android build --apk --target aarch64      # 안드로이드
 
 ### 새 버전 내기
 앱은 공개된 최신 릴리스의 `latest.json`을 보고 새 버전을 찾고, `tauri.conf.json`에 든 공개 키로 서명을 확인한 뒤에만 설치한다.
-1. `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`의 버전을 올리고 `CHANGELOG.md`에 바뀐 점을 적는다.
+1. `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`의 버전을 올리고 `CHANGELOG.md`에 바뀐 점을 적는다. 적는 방법은 그 파일 맨 위에 있다.
 2. Actions의 build를 platform `all`로 실행한다. 덮어 설치하기와 앱 안 업데이트까지 시험한다.
 3. `ANDROID_HOME=<SDK 폴더> scripts/publish.sh <서명 키 폴더> <소유자/저장소>`로 서명하고 공개한다. 윈도우, 맥, 안드로이드 파일이 다 있어야 한다. 키는 GitHub에 올리지 않고 서명만 보낸다. APK도 서명 덩어리만 떼어 보내 그쪽에서 끼운다(`scripts/apk-signature.mjs`).
 

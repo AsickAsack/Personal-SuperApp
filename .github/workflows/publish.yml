@@ -26,7 +26,7 @@ jobs:
           if [ "$(gh release view "$tag" --json isDraft --jq .isDraft)" != true ]; then echo "::error::$tag 초안이 없거나 이미 공개했다"; exit 1; fi
           gh release download "$tag" --dir files
           scripts/assemble.sh files "$SIGNATURES" "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag"
-          jq -r .notes files/latest.json > notes.md
+          node scripts/changelog.mjs "${tag#v}" > notes.md
           gh release upload "$tag" files/latest.json $(ls files/*.apk | grep -v -- -unsigned.apk) --clobber
           for extra in $(cd files && ls *-unsigned.apk *-test-shots.zip 2> /dev/null); do gh release delete-asset "$tag" "$extra" --yes; done
           gh release edit "$tag" --draft=false --latest --notes-file notes.md

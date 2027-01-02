@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { finishWork } from "../closing";
 import { useRepos } from "../context";
 import { SidebarItem } from "../Sidebar";
+import { parseNotes } from "./notes";
 import { createUpdater } from "./updater";
 import { createUpdates, type Updates } from "./updates";
 
@@ -71,7 +72,7 @@ export function UpdateDialog({ updates, open, onOpenChange }: { updates: Updates
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>지금 버전은 {current}입니다.</DialogDescription>
         </DialogHeader>
-        {available?.notes && <p className="max-h-60 overflow-y-auto text-sm leading-6 whitespace-pre-wrap">{available.notes}</p>}
+        {available?.notes && <Notes text={available.notes} />}
         {available?.manual && <p className="text-sm leading-6 text-muted-foreground">브라우저가 APK를 받으면 알림을 눌러 설치하세요. 앱을 지우지 않고 그대로 설치하면 데이터가 남습니다.</p>}
         {working && (
           <div className="grid gap-2 text-sm text-muted-foreground">
@@ -103,6 +104,25 @@ export function UpdateDialog({ updates, open, onOpenChange }: { updates: Updates
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function Notes({ text }: { text: string }) {
+  return (
+    <div role="region" aria-label="바뀐 점" tabIndex={0} className="grid max-h-[50dvh] gap-4 overflow-y-auto rounded-lg bg-muted/50 px-4 py-3.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      {parseNotes(text).map(({ title, items }, i) => (
+        <section key={i}>
+          {title && <h3 className="font-semibold">{title}</h3>}
+          {items.length > 0 && (
+            <ul className={cn("grid list-disc gap-1 pl-4 leading-6 marker:text-muted-foreground", title && "mt-1")}>
+              {items.map((item, j) => (
+                <li key={j}>{item}</li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ))}
+    </div>
   );
 }
 
