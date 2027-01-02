@@ -1,5 +1,6 @@
 import { Pause, Play, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 import { PageHeader } from "@/app/PageHeader";
 import { Field, ignoreComposingEnter, MoneyInput } from "@/components/form";
 import { DatePicker } from "@/components/DatePicker";
@@ -105,7 +106,7 @@ export function RecurringPage() {
         )}
       </Body>
       <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
-        <DialogContent className="max-w-xl" aria-describedby={undefined}>
+        <DialogContent className="max-w-xl" aria-describedby={undefined} onInteractOutside={(e) => e.preventDefault()}>
           {editing && <RecurringForm rule={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
         </DialogContent>
       </Dialog>
@@ -145,6 +146,11 @@ function RecurringForm({ rule, onClose }: { rule?: Recurring; onClose: () => voi
     if (problem) return;
     const clean = { ...row, variesFrom: row.variesFrom && (rule ? row.variesFrom : row.startDate), payee: row.payee.trim(), toAccountId: row.type === "transfer" ? row.toAccountId : null, categoryId: row.type === "transfer" ? null : row.categoryId };
     if (await save("recurring", clean)) onClose();
+  };
+  const del = async (rule: Recurring) => {
+    if (!(await remove("recurring", rule.id))) return;
+    onClose();
+    toast("고정 내역을 삭제했습니다.", { action: { label: "되돌리기", onClick: () => void save("recurring", rule) } });
   };
 
   return (
@@ -257,7 +263,7 @@ function RecurringForm({ rule, onClose }: { rule?: Recurring; onClose: () => voi
       )}
       <div className="flex items-center gap-2 border-t pt-4 max-md:sticky max-md:-bottom-5 max-md:z-10 max-md:-mx-5 max-md:-mb-5 max-md:bg-popover max-md:px-5 max-md:py-3">
         {rule && (
-          <Button type="button" variant="ghost" size="sm" className="text-destructive" onClick={async () => (await remove("recurring", rule.id)) && onClose()}>
+          <Button type="button" variant="ghost" size="sm" className="text-destructive" onClick={() => void del(rule)}>
             <Trash2 /> 삭제
           </Button>
         )}

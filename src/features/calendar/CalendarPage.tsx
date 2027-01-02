@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { ChevronLeft, ChevronRight, Plus, Search, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader, secondRow } from "@/app/PageHeader";
@@ -22,6 +23,7 @@ import { defaultReminders, EventForm } from "./EventForm";
 import { MonthView, monthRange } from "./MonthView";
 import { shiftRule } from "@/lib/recurrence";
 import { useRemembered } from "@/lib/useRemembered";
+import { useResume } from "@/lib/useUnsaved";
 import { useLayout } from "@/lib/screen";
 import { TimeGrid } from "./TimeGrid";
 import type { ViewProps } from "./views";
@@ -35,10 +37,14 @@ const TOP = { getBoundingClientRect: () => new DOMRect(window.innerWidth / 2, 8,
 
 interface Editing {
   value: EventInput;
+  /** 열었을 때의 내용. 여기서 바뀌었으면 쓰던 일정으로 본다. */
+  original: EventInput;
   /** 고치는 일정. 없으면 새 일정 */
   target?: Occurrence;
   anchor: { getBoundingClientRect(): DOMRect };
 }
+
+const isUnsaved = (e?: Editing) => !!e && JSON.stringify(e.value) !== JSON.stringify(e.original);
 
 export function CalendarPage() {
   const { events: repo } = useRepos();
@@ -52,11 +58,12 @@ export function CalendarPage() {
   const [showLunar, setShowLunar] = useState(() => localStorage.getItem("calendar-lunar") === "1");
   const [occurrences, setOccurrences] = useRemembered<Occurrence[]>(repo, "occurrences", []);
   const [editing, setEditing] = useState<Editing>();
-  const [asking, setAsking] = useState<{ action: "update" | "remove"; run: (scope: EditScope) => void }>();
+  const [asking, setAsking] = useState<{ action: "update" | "remove"; run: (scope: EditScope) => void; /** 고르지 않고 닫으면 돌아갈, 쓰던 일정 */ back?: Editing }>();
   const [deleting, setDeleting] = useState<Calendar>();
   const canMoveSpace = useCanMoveSpace();
   const [moving, setMoving] = useState<Calendar>();
   const [query, setQuery] = useState<string>();
+  const offerResume = useResume();
   const centered = useLayout() !== "desktop";
 
   const [from, to] = useMemo((): [Day, Day] => {
@@ -70,7 +77,7 @@ export function CalendarPage() {
     const mine = ++turn.current;
     const [cals, list] = await Promise.all([
       repo.calendars(),
-      query?.trim() ? repo.search(query).then((found) => found.map((e) => toOccurrence(e, anchorDay(e)))) : repo.between(from, to),
+      query?.trim() ? repo.search(query) : repo.between(from, to),
     ]);
     if (mine !== turn.current) return;
     setCalendars(cals);
@@ -86,19 +93,24 @@ export function CalendarPage() {
   const visible = occurrences.filter((o) => !hidden.has(o.event.calendarId));
 
   const open = (target: Occurrence, anchor: Element) => {
-    if (target.event.id === NEW) return;
+    if (target.event.id === NEW || isUnsaved(editing)) return;
     // 일정이 다시 그려져도 창이 제자리에 있도록 위치를 고정해 둔다.
     const rect = anchor.getBoundingClientRect();
-    setEditing({ target, value: { ...target.event, ...target.time } as EventInput, anchor: { getBoundingClientRect: () => rect } });
+    const value = { ...target.event, ...target.time } as EventInput;
+    setEditing({ target, value, original: value, anchor: { getBoundingClientRect: () => rect } });
   };
   const create = async (time: EventTime, rect: DOMRect) => {
+    // 쓰던 일정이 있으면 그대로 둔다. 바깥을 잘못 눌러도 사라지지 않는다.
+    if (isUnsaved(editing)) return;
     const last = localStorage.getItem("calendar-last");
     // 화면이 뜨자마자 누르면 목록을 아직 읽는 중이다.
     const all = calendars.length ? calendars : await repo.calendars();
     const shown = all.filter((c) => !hidden.has(c.id));
     const calendarId = (shown.find((c) => c.id === last) ?? shown[0] ?? all[0]).id;
+    const value: EventInput = { calendarId, title: "", location: "", memo: "", recurrence: null, reminders: defaultReminders(time.allDay), ...time };
     setEditing({
-      value: { calendarId, title: "", location: "", memo: "", recurrence: null, reminders: defaultReminders(time.allDay), ...time },
+      value,
+      original: value,
       anchor: { getBoundingClientRect: () => rect },
     });
   };
@@ -111,9 +123,9 @@ export function CalendarPage() {
   };
 
   /** 반복 일정이면 범위를 물어본 뒤 고친다. */
-  const update = (target: Occurrence, input: EventInput) => {
+  const update = (target: Occurrence, input: EventInput, back?: Editing) => {
     const run = (scope: EditScope) => void repo.update(target, input, scope);
-    if (target.event.recurrence) setAsking({ action: "update", run });
+    if (target.event.recurrence) setAsking({ action: "update", run, back });
     else run("all");
   };
   const save = async () => {
@@ -123,16 +135,23 @@ export function CalendarPage() {
     localStorage.setItem("calendar-last", value.calendarId);
     const input = { ...value, title: value.title.trim() } as EventInput;
     if (target) {
-      if (JSON.stringify(input) !== JSON.stringify({ ...target.event, ...target.time })) update(target, input);
+      if (JSON.stringify(input) !== JSON.stringify({ ...target.event, ...target.time })) update(target, input, editing);
     } else await repo.create(input);
   };
   const remove = () => {
     const target = editing?.target;
     if (!target) return;
     setEditing(undefined);
-    const run = (scope: EditScope) => void repo.remove(target, scope);
-    if (target.event.recurrence) setAsking({ action: "remove", run });
-    else run("all");
+    const run = async (scope: EditScope) => {
+      const undo = await repo.remove(target, scope);
+      toast("일정을 삭제했습니다.", { action: { label: "되돌리기", onClick: () => void undo() } });
+    };
+    if (target.event.recurrence) setAsking({ action: "remove", run: (scope) => void run(scope), back: isUnsaved(editing) ? editing : undefined });
+    else void run("all");
+  };
+  const close = () => {
+    setEditing(undefined);
+    if (isUnsaved(editing)) offerResume(() => setEditing(editing));
   };
 
   const step = (n: number) =>
@@ -168,6 +187,7 @@ export function CalendarPage() {
     onOpen: open,
     onCreate: (time, rect) => void create(time, rect),
     onMove: (o, time) => {
+      if (isUnsaved(editing)) return;
       const shift = diffDays(o.date, anchorDay(time));
       update(o, { ...o.event, ...time, recurrence: o.event.recurrence && shiftRule(o.event.recurrence, shift) } as EventInput);
     },
@@ -274,7 +294,7 @@ export function CalendarPage() {
 
       <Exit>
         {editing && (
-          <Popover open onOpenChange={(next) => !next && setEditing(undefined)}>
+          <Popover open onOpenChange={(next) => !next && close()}>
             <PopoverAnchor virtualRef={{ current: centered ? TOP : editing.anchor }} />
             <PopoverContent
               // 다른 일정을 열면 폼을 새로 시작한다.
@@ -284,6 +304,7 @@ export function CalendarPage() {
               collisionPadding={12}
               className="flex max-h-(--radix-popover-content-available-height) w-96 max-w-[calc(100vw-1.5rem)] flex-col p-0"
               onOpenAutoFocus={(e) => editing.target && e.preventDefault()}
+              onInteractOutside={(e) => isUnsaved(editing) && e.preventDefault()}
             >
               <EventForm
                 value={editing.value}
@@ -293,14 +314,18 @@ export function CalendarPage() {
                 onChange={(value) => setEditing((now) => now && { ...now, value })}
                 onSave={() => void save()}
                 onDelete={remove}
-                onClose={() => setEditing(undefined)}
+                onClose={close}
               />
             </PopoverContent>
           </Popover>
         )}
       </Exit>
 
-      <Dialog open={!!asking} onOpenChange={(next) => !next && setAsking(undefined)}>
+      <Dialog open={!!asking} onOpenChange={(next) => {
+        if (next) return;
+        setAsking(undefined);
+        if (asking?.back) setEditing(asking.back);
+      }}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>{asking?.action === "remove" ? "반복 일정 삭제" : "반복 일정 수정"}</DialogTitle>

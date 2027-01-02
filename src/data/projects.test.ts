@@ -37,10 +37,13 @@ test("작업을 지우면 하위 작업도 사라지고 되돌릴 수 있다", a
   await add("자식", { parentId: a });
   await projects.removePart("item", a);
   expect((await projects.get(id))!.items).toEqual([]);
-  await projects.restoreItem(a);
+  await projects.restorePart("item", a);
   expect((await projects.get(id))!.items).toHaveLength(2);
-  await projects.removePart("group", (await projects.get(id))!.groups[0].id);
+  const [group] = (await projects.get(id))!.groups;
+  await projects.removePart("group", group.id);
   expect((await projects.get(id))!.items).toEqual([]);
+  await projects.restorePart("group", group.id);
+  expect((await projects.get(id))!.items).toHaveLength(2);
 });
 
 test("사용자 열의 값은 칸마다 한 행이다", async () => {
@@ -87,7 +90,7 @@ test("여러 단계 아래의 작업도 상위 작업과 묶음을 따른다", a
   expect(await projects.upcoming("2020-01-02")).toEqual([]);
   expect(await projects.search("등본")).toEqual([]);
   expect(await projects.linksOf("n2")).toEqual([]);
-  await projects.restoreItem(b);
+  await projects.restorePart("item", b);
   expect(await titles()).toHaveLength(4);
   expect(await projects.linksOf("n2")).toHaveLength(1);
 

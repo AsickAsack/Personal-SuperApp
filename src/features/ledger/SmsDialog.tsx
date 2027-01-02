@@ -12,6 +12,7 @@ import { findAccount, issuerOf } from "./alerts";
 import { isCredit } from "./calc";
 import { shortDate } from "./dates";
 import { signed, won } from "@/lib/money";
+import { useOnce } from "@/lib/useUnsaved";
 import { AccountSelect } from "./parts";
 import { parseSms } from "./sms";
 import { useLedger, visibleAccounts } from "./store";
@@ -41,6 +42,7 @@ export function SmsDialog({ onClose }: { onClose: () => void }) {
   const chosen = rows.filter((r, i) => r.duplicate === skipped.has(i));
   const missing = chosen.filter((r) => !r.account).length;
 
+  const once = useOnce();
   const submit = async () => {
     const txs = chosen.map(
       ({ sms, account, categoryId }): Tx => ({
@@ -62,7 +64,7 @@ export function SmsDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-xl">
+      <DialogContent className="max-w-xl" onInteractOutside={(e) => e.preventDefault()}>
         <DialogTitle>문자 붙여넣기</DialogTitle>
         <DialogDescription>카드 승인 문자나 입출금 문자를 여러 건 한 번에 붙여넣으세요.</DialogDescription>
         <Textarea
@@ -117,7 +119,7 @@ export function SmsDialog({ onClose }: { onClose: () => void }) {
             <AccountSelect id="sms-account" value={fallback} onChange={setFallback} />
           </Field>
         )}
-        <Button size="sm" className="justify-self-end" disabled={chosen.length === 0 || missing > 0} onClick={submit}>
+        <Button size="sm" className="justify-self-end" disabled={chosen.length === 0 || missing > 0} onClick={() => void once(submit)}>
           {chosen.length > 0 ? `${chosen.length}건 기록` : "기록"}
         </Button>
       </DialogContent>

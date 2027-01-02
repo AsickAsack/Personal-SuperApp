@@ -81,6 +81,26 @@ await page.getByRole("searchbox").fill("벅스");
 await main.getByRole("button", { name: /스타벅스강남/ }).waitFor();
 assert.equal(await main.getByRole("button", { name: /이마트/ }).count(), 0);
 
+// 저장을 빠르게 두 번 눌러도 한 건이고, 바깥을 눌러도 쓰던 것이 남는다
+await page.getByRole("searchbox").fill("");
+await button("내역 추가").click();
+await page.fill("#tx-amount", "7000");
+await page.fill("#tx-payee", "두번");
+await page.mouse.click(5, 450);
+await page.waitForTimeout(300);
+assert.equal(await page.inputValue("#tx-payee"), "두번");
+await page.keyboard.press("Escape");
+await page.locator("[data-slot=dialog-content]").waitFor({ state: "detached" });
+await button("이어 쓰기").click();
+assert.equal(await page.inputValue("#tx-amount"), "7,000");
+assert.equal(await page.inputValue("#tx-payee"), "두번");
+await button("저장").dblclick();
+await page.locator("[data-slot=dialog-content]").waitFor({ state: "detached" });
+assert.equal(await main.getByRole("button", { name: /두번/ }).count(), 1);
+await main.getByRole("button", { name: /두번/ }).click();
+await button("삭제").click();
+await main.getByRole("button", { name: /두번/ }).waitFor({ state: "detached" });
+
 await go("recurring");
 await button("고정 내역 추가").click();
 await page.fill("#rc-name", "월세");
@@ -92,6 +112,20 @@ await page.getByRole("button", { name: /11월 30일/ }).click();
 await page.getByText("오늘까지의 2건을 바로 기록합니다.").waitFor();
 await save();
 await main.getByText("1월 30일, 30일 뒤").waitFor();
+await main.getByText("월세").first().click();
+await button("삭제").click();
+await main.getByText("1월 30일, 30일 뒤").waitFor({ state: "detached" });
+await button("되돌리기").last().click();
+await main.getByText("1월 30일, 30일 뒤").waitFor();
+
+// 펼친 폴드에서 사이드바를 열어도 달력의 금액이 잘리지 않는다
+await page.setViewportSize({ width: 707, height: 775 });
+await go("calendar");
+await button("다음 달").first().click();
+await main.getByText("50만").first().waitFor();
+assert.deepEqual(await main.locator("span.truncate").evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent)), []);
+await button("이전 달").first().click();
+await page.setViewportSize({ width: 1440, height: 900 });
 
 await go("budget");
 await button("전체 예산 고치기").click();

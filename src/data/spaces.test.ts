@@ -61,7 +61,7 @@ test("메모, 캘린더, 프로젝트와 검색이 공간마다 나뉜다", asyn
     list: (await notes.list()).map((n) => n.title).sort(),
     found: (await notes.search("회의")).map((n) => n.title).sort(),
     events: (await events.between("1969-12-30", "1970-01-03")).map((o) => o.event.title),
-    foundEvents: (await events.search("회의")).map((e) => e.title),
+    foundEvents: (await events.search("회의")).map((o) => o.event.title),
     projects: (await projects.list()).map((p) => p.name),
     tasks: [...(await projects.search("회의")), ...(await projects.upcoming("2027-01-02"))].map((t) => t.title),
   });
@@ -133,4 +133,9 @@ test("공간을 지우면 내용이 숨고, 되살리면 돌아온다. 기본 �
   expect(await work.notes.list()).toHaveLength(1);
   await expect(spaces.remove(DEFAULT_SPACE)).rejects.toThrow();
   await expect(spaces.create("  ", "blue")).rejects.toThrow();
+});
+
+test("메모의 공간은 상위 페이지로 찾는다. 메모가 많아도 조회가 제곱으로 느려지지 않는다", async () => {
+  const plan = (await db.select<{ detail: string }>("EXPLAIN QUERY PLAN SELECT id FROM note_spaces WHERE space_id = $1", [workId])).map((r) => r.detail);
+  expect(plan.slice(plan.indexOf("RECURSIVE STEP")).find((d) => d.startsWith("SEARCH n "))).toContain("idx_notes_parent");
 });

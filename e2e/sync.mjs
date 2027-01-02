@@ -135,6 +135,20 @@ const checks = {
     await server.stop();
   },
 
+  async "화면을 다시 켜거나 네트워크가 돌아오면 기다리지 않고 바로 맞춘다"(page) {
+    const server = await startServer();
+    await connect(page, server, { code: server.code, name: "폰" });
+    await connected(page);
+    await page.waitForTimeout(1500);
+    for (const wake of [() => document.dispatchEvent(new Event("visibilitychange")), () => window.dispatchEvent(new Event("online"))]) {
+      const asked = page.waitForRequest(/changes\?since=.*wait=0/, { timeout: 2000 });
+      await page.evaluate(wake);
+      await asked;
+      await page.waitForTimeout(500);
+    }
+    await server.stop();
+  },
+
   async "인터넷의 http 주소와 동기화 서버가 아닌 주소를 거른다"(page) {
     await button(page, "이 기기에만 저장").click();
     for (const [address, message] of [["http://sync.example.com", "https 주소여야"], ["localhost:1420", "동기화 서버가 없습니다"], ["localhost:9", "닿지 못했습니다"]]) {

@@ -27,7 +27,7 @@ const funding = (a: Account) => a.kind === "bank" || a.kind === "cash" || a.kind
 export function AccountDialog({ account, kind, onClose }: { account?: Account; kind?: AccountKind; onClose: () => void }) {
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent aria-describedby={undefined}>
+      <DialogContent aria-describedby={undefined} onInteractOutside={(e) => e.preventDefault()}>
         <AccountForm account={account} kind={kind} onClose={onClose} />
       </DialogContent>
     </Dialog>

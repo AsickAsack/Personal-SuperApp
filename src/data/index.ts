@@ -25,6 +25,10 @@ export async function openStorage() {
   // 서버에 닿기를 기다리지 않고 화면을 먼저 띄운다.
   await sync.start();
 
+  // 폰을 다시 켜거나 네트워크가 돌아오면 기다리던 연결은 끊겨 있을 수 있다. 기다리지 않고 바로 맞춘다.
+  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && sync.syncNow());
+  window.addEventListener("online", () => sync.syncNow());
+
   const db = notifyWrites(raw, sync.localChange);
   const { now } = clock;
   const recheck = scheduleCleanup(async () => {

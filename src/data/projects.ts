@@ -133,7 +133,7 @@ export interface ProjectsRepository {
   patch<K extends PartKind>(kind: K, id: string, patch: PartPatch<K>): Promise<void>;
   /** 작업을 지우면 그 아래 모든 단계의 하위 작업도, 묶음을 지우면 그 안의 작업도 함께 지운다. */
   removePart(kind: PartKind, id: string): Promise<void>;
-  restoreItem(id: string): Promise<void>;
+  restorePart(kind: PartKind, id: string): Promise<void>;
   setValue(projectId: string, itemId: string, columnId: string, value: string): Promise<void>;
   updates(itemId: string): Promise<ItemUpdate[]>;
   /** images는 files에 저장한 주소. 사진이 있으면 body는 비어도 된다. */
@@ -327,7 +327,7 @@ export function createProjectsRepository(db: SqlDb, spaceId: string, now: () => 
     patch: (kind, id, patch) => update(TABLES[kind].table, id, columnsOf(kind, patch)),
     // 지운 상위 항목에 속한 것은 읽을 때 걸러지므로 표시는 한 행에만 한다. 되돌리기도 한 행이면 된다.
     removePart: (kind, id) => update(TABLES[kind].table, id, { deleted: 1 }),
-    restoreItem: (id) => write("UPDATE project_items SET deleted = 0, updated_at = $1 WHERE id = $2", [now(), id]),
+    restorePart: (kind, id) => write(`UPDATE ${TABLES[kind].table} SET deleted = 0, updated_at = $1 WHERE id = $2`, [now(), id]),
 
     async setValue(projectId, itemId, columnId, value) {
       const at = now();

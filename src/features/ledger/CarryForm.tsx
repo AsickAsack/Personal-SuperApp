@@ -17,6 +17,7 @@ import { addMonths, fullDate, shortDate } from "./dates";
 import { won } from "@/lib/money";
 import { AccountSelect } from "./parts";
 import { type TxDraft, useLedger, visibleAccounts } from "./store";
+import { useOnce } from "@/lib/useUnsaved";
 import { CategoryPicker } from "./TxDialog";
 
 const COUNTS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 18, 20, 24, 30, 36, 48, 60];
@@ -26,6 +27,7 @@ export function CarryForm({ draft }: { draft: TxDraft }) {
   const { data, accounts, now, save, remove, closeTx } = useLedger();
   const cards = visibleAccounts(data).filter(isCredit);
   const [adding, setAdding] = useState(false);
+  const once = useOnce();
   const [cardId, setCardId] = useState(draft.accountId ?? null);
   const [name, setName] = useState(draft.payee ?? "");
   const [categoryId, setCategoryId] = useState(draft.categoryId ?? null);
@@ -106,7 +108,7 @@ export function CarryForm({ draft }: { draft: TxDraft }) {
       onKeyDown={ignoreComposingEnter}
       onSubmit={(e) => {
         e.preventDefault();
-        void submit();
+        void once(submit);
       }}
     >
       <DialogTitle>{draft.id ? "쓰던 할부 고치기" : "쓰던 할부 등록"}</DialogTitle>

@@ -74,10 +74,20 @@ export function serverUrl(input: string): string {
   return url.origin + url.pathname.replace(/\/+$/, "");
 }
 
+interface Options {
+  body?: object | Uint8Array;
+  signal?: AbortSignal;
+  /** 답이 오기 시작할 때까지. 네트워크가 바뀌어 죽은 연결을 오래 붙잡지 않게 한다. */
+  timeout?: number;
+  /** 답이 오기 시작한 뒤 내용을 다 받을 때까지 */
+  bodyTimeout?: number;
+}
+
 export function createApi(server: string, token?: string, send: Fetch = httpFetch) {
-  const request = async (method: string, path: string, { body, signal, timeout = 30_000 }: { body?: object | Uint8Array; signal?: AbortSignal; timeout?: number } = {}) => {
+  const request = async (method: string, path: string, { body, signal, timeout = 30_000, bodyTimeout = timeout }: Options = {}) => {
     const stop = new AbortController();
-    const timer = setTimeout(() => stop.abort(new Error("서버가 제때 답하지 않았습니다.")), timeout);
+    const late = () => stop.abort(new Error("서버가 제때 답하지 않았습니다."));
+    let timer = setTimeout(late, timeout);
     const abort = () => stop.abort(signal?.reason);
     if (signal?.aborted) abort();
     signal?.addEventListener("abort", abort);
@@ -93,6 +103,8 @@ export function createApi(server: string, token?: string, send: Fetch = httpFetc
         body: raw ? (body as Uint8Array<ArrayBuffer>) : body && JSON.stringify(body),
       });
       if (!response.ok) throw new ServerError(response.status);
+      clearTimeout(timer);
+      timer = setTimeout(late, bodyTimeout);
       return new Uint8Array(await response.arrayBuffer());
     } catch (error) {
       throw error instanceof ServerError || signal?.aborted ? error : new Unreachable(error);
@@ -121,7 +133,7 @@ export function createApi(server: string, token?: string, send: Fetch = httpFetc
     login: (body: { authKey: string; deviceName: string }) => json<{ deviceId: string; token: string; wrappedKey: string }>("POST", "login", { body }),
     /** wait초까지 새 변경을 기다린다. */
     pull: (since: string, wait = 0, signal?: AbortSignal) =>
-      json<ChangePage>("GET", `changes?since=${encodeURIComponent(since)}&wait=${wait}`, { signal, timeout: LONG }),
+      json<ChangePage>("GET", `changes?since=${encodeURIComponent(since)}&wait=${wait}`, { signal, timeout: (wait + 30) * 1000, bodyTimeout: LONG }),
     push: (since: string, records: SealedRow[]) => json<{ cursor: string }>("POST", "changes", { body: { since, records }, timeout: LONG }),
     hasFile: (id: string) =>
       request("HEAD", `files/${id}`).then(
@@ -132,7 +144,7 @@ export function createApi(server: string, token?: string, send: Fetch = httpFetc
         },
       ),
     putFile: (id: string, body: Uint8Array) => request("PUT", `files/${id}`, { body, timeout: LONG }),
-    getFile: (id: string) => request("GET", `files/${id}`, { timeout: LONG }),
+    getFile: (id: string) => request("GET", `files/${id}`, { bodyTimeout: LONG }),
     /** 서버의 끝이 since와 같을 때만 지운다. 그 사이 다른 기기가 그 파일을 쓰기 시작했을 수 있다. */
     deleteFile: (id: string, since: string) => request("DELETE", `files/${id}?since=${encodeURIComponent(since)}`),
     devices: () => json<SyncDevice[]>("GET", "devices"),

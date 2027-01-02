@@ -1,6 +1,6 @@
 import { generateKeyBetween, generateNKeysBetween } from "fractional-indexing";
-import { occurrences, type Recurrence } from "@/lib/recurrence";
-import { addDays, diffDays, fromWall, toWall, type Day } from "@/lib/dates";
+import { allDates, occurrences, type Recurrence } from "@/lib/recurrence";
+import { addDays, diffDays, fromWall, today, toWall, type Day } from "@/lib/dates";
 import type { TagColor } from "@/lib/tagColors";
 import { uuidFrom } from "@/lib/uuid";
 import type { SqlDb } from "./db";
@@ -64,10 +64,12 @@ export interface EventsRepository {
   moveCalendar(id: string, spaceId: string): Promise<void>;
   /** [from, to] 날짜에 걸치는 일정 */
   between(from: Day, to: Day): Promise<Occurrence[]>;
-  search(query: string): Promise<CalendarEvent[]>;
+  /** 최근 것부터. 반복 일정은 on 이후 첫 회차로, 이미 끝났으면 마지막 회차로 하나만 나온다. */
+  search(query: string, on?: Day): Promise<Occurrence[]>;
   create(input: EventInput): Promise<string>;
   update(target: Occurrence, input: EventInput, scope: EditScope): Promise<void>;
-  remove(target: Occurrence, scope: EditScope): Promise<void>;
+  /** 지운 것을 되돌리는 함수를 돌려준다. */
+  remove(target: Occurrence, scope: EditScope): Promise<() => Promise<void>>;
   /** 저장이 끝날 때마다 불린다. 해제 함수를 돌려준다. */
   subscribe(listener: () => void): () => void;
 }
@@ -121,6 +123,24 @@ export function toOccurrence(event: CalendarEvent, date: Day): Occurrence {
     : // 자정에 끝나는 일정은 다음 날로 넘기지 않는다.
       { firstDay: toWall(time.startAt).day, lastDay: toWall(Math.max(time.startAt, time.endAt - 1)).day };
   return { key: `${event.id}:${date}`, event, date, time: pickTime(time), ...span };
+}
+
+/** 일정이 걸치는 날 수에서 하루를 뺀 것 */
+const extraDays = (e: EventTime) => (e.allDay ? diffDays(e.startDate, e.endDate) : Math.ceil((e.endAt - e.startAt) / 86_400_000));
+
+/** on에 아직 끝나지 않은 첫 회차. 모두 지났으면 마지막 회차, 모두 지운 반복이면 undefined */
+function nextOccurrence(event: CalendarEvent, on: Day, skipped: ReadonlySet<string>): Occurrence | undefined {
+  const start = anchorDay(event);
+  if (!event.recurrence) return toOccurrence(event, start);
+  // 시간대가 다르면 날짜가 하루 어긋날 수 있어, 가까워진 뒤부터 실제 날짜를 계산한다.
+  const near = addDays(on, -extraDays(event) - 1);
+  let last: Day | undefined;
+  for (const date of allDates(event.recurrence, start)) {
+    if (skipped.has(`${event.id}:${date}`)) continue;
+    last = date;
+    if (date >= near && toOccurrence(event, date).lastDay >= on) break;
+  }
+  return last === undefined ? undefined : toOccurrence(event, last);
 }
 
 const pickTime = (t: EventTime): EventTime =>
@@ -200,8 +220,8 @@ export function createEventsRepository(db: SqlDb, spaceId: string, now: () => nu
       [...params(e), now(), id],
     );
 
-  const markDeleted = (id: string) =>
-    db.execute("UPDATE events SET deleted = 1, updated_at = $1 WHERE id = $2", [now(), id]);
+  const setDeleted = (id: string, deleted: 0 | 1) =>
+    db.execute("UPDATE events SET deleted = $1, updated_at = $2 WHERE id = $3", [deleted, now(), id]);
 
   async function exclude(eventId: string, date: Day) {
     const at = now();
@@ -211,6 +231,10 @@ export function createEventsRepository(db: SqlDb, spaceId: string, now: () => nu
       [await uuidFrom("event-exception", eventId, date), eventId, date, at, at],
     );
   }
+
+  /** 빠진 회차의 key */
+  const skippedKeys = async () =>
+    new Set((await db.select<{ event_id: string; date: Day }>("SELECT event_id, date FROM event_exceptions WHERE deleted = 0")).map((x) => `${x.event_id}:${x.date}`));
 
   const exceptionsOf = (eventId: string) =>
     db.select<{ id: string; date: Day }>("SELECT id, date FROM event_exceptions WHERE event_id = $1 AND deleted = 0", [eventId]);
@@ -275,23 +299,20 @@ export function createEventsRepository(db: SqlDb, spaceId: string, now: () => nu
 
     async between(from, to) {
       // 다른 시간대 일정은 날짜가 하루 어긋날 수 있어 넉넉히 읽고 아래에서 거른다.
-      const [rows, skipped] = await Promise.all([
+      const [rows, exceptions] = await Promise.all([
         db.select<EventRow>(
           `SELECT * FROM events WHERE deleted = 0 AND ${inSpace("$5")} AND (recurrence IS NOT NULL
              OR (all_day = 1 AND start_date <= $1 AND end_date >= $2)
              OR (all_day = 0 AND start_at < $3 AND end_at >= $4))`,
           [to, from, fromWall(addDays(to, 1), 0), fromWall(from, 0), spaceId],
         ),
-        db.select<{ event_id: string; date: string }>("SELECT event_id, date FROM event_exceptions WHERE deleted = 0"),
+        skippedKeys(),
       ]);
-      const exceptions = new Set(skipped.map((x) => `${x.event_id}:${x.date}`));
       const result: Occurrence[] = [];
       for (const row of rows) {
         const event = fromRow(row);
         const start = anchorDay(event);
-        const length = event.allDay
-          ? diffDays(event.startDate, event.endDate)
-          : Math.ceil((event.endAt - event.startAt) / 86_400_000);
+        const length = extraDays(event);
         const dates = event.recurrence
           ? occurrences(event.recurrence, start, addDays(from, -length - 1), addDays(to, 1))
           : [start];
@@ -305,15 +326,16 @@ export function createEventsRepository(db: SqlDb, spaceId: string, now: () => nu
       return result.sort(compareOccurrences);
     },
 
-    async search(query) {
+    async search(query, on = today()) {
       const pattern = `%${query.trim().normalize("NFC").replace(/[\\%_]/g, "\\$&")}%`;
       const rows = await db.select<EventRow>(
         `SELECT * FROM events WHERE deleted = 0 AND ${inSpace("$4")}
            AND (title LIKE $1 ESCAPE '\\' OR location LIKE $2 ESCAPE '\\' OR memo LIKE $3 ESCAPE '\\')
-         ORDER BY COALESCE(start_at, CAST(strftime('%s', start_date) AS INTEGER) * 1000) DESC LIMIT 100`,
+         ORDER BY recurrence IS NULL, COALESCE(start_at, CAST(strftime('%s', start_date) AS INTEGER) * 1000) DESC LIMIT 100`,
         [pattern, pattern, pattern, spaceId],
       );
-      return rows.map(fromRow);
+      const exceptions = await skippedKeys();
+      return rows.flatMap((r) => nextOccurrence(fromRow(r), on, exceptions) ?? []).sort((a, b) => compareOccurrences(b, a));
     },
 
     create: notifying(create),
@@ -354,9 +376,18 @@ export function createEventsRepository(db: SqlDb, spaceId: string, now: () => nu
 
     remove: notifying(async (target, scope) => {
       const { event, date } = target;
-      if (!event.recurrence || scope === "all" || (scope === "following" && isFirst(target))) return markDeleted(event.id);
-      if (scope === "one") return exclude(event.id, date);
+      if (!event.recurrence || scope === "all" || (scope === "following" && isFirst(target))) {
+        await setDeleted(event.id, 1);
+        return notifying(async () => void (await setDeleted(event.id, 0)));
+      }
+      if (scope === "one") {
+        await exclude(event.id, date);
+        return notifying(async () => {
+          await db.execute("UPDATE event_exceptions SET deleted = 1, updated_at = $1 WHERE event_id = $2 AND date = $3", [now(), event.id, date]);
+        });
+      }
       await endBefore(event, date);
+      return notifying(async () => void (await overwrite(event.id, event)));
     }),
   };
 }

@@ -1,5 +1,5 @@
 import { Trash2 } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Field, ignoreComposingEnter, MoneyInput } from "@/components/form";
 import { DateStepper } from "@/components/DatePicker";
@@ -12,6 +12,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Tx, TxType } from "@/data/ledger";
 import { hangulIncludes } from "@/lib/hangul";
 import { TOUCH } from "@/lib/screen";
+import { useOnce, useResume } from "@/lib/useUnsaved";
 import { cn } from "@/lib/utils";
 import { emptyTx } from "./autopost";
 import { closingMonth, dueDate, isCredit, nextStatement, splitInstallments } from "./calc";
@@ -26,18 +27,40 @@ import { sortedCategories, type TxDraft, useLedger } from "./store";
 const LAST_ACCOUNT = "ledger-last-account";
 const TYPES: [TxType, string][] = [["expense", "지출"], ["income", "수입"], ["transfer", "이체"]];
 
+const splitTags = (text: string) => [...new Set(text.split(/[\s,#]+/).filter(Boolean))];
+
 export function TxDialog() {
-  const { draft, closeTx } = useLedger();
+  const { draft, editTx, closeTx } = useLedger();
+  const unsaved = useRef<TxDraft>(undefined);
+  /** 저장하지 않고 닫았다가 다시 연 것 */
+  const [resumed, setResumed] = useState<TxDraft>();
+  const offerResume = useResume();
+  const close = () => {
+    const last = unsaved.current;
+    const then = closeTx();
+    if (!last) return;
+    offerResume(() => {
+      setResumed(last);
+      editTx(last, then);
+    });
+  };
   return (
-    <Dialog open={draft !== null} onOpenChange={(open) => !open && closeTx()}>
-      <DialogContent className="max-w-xl" aria-describedby={undefined}>
-        {draft && (draft.installmentsPaid != null ? <CarryForm draft={draft} /> : <TxForm key={draft.id ?? "new"} draft={draft} />)}
+    <Dialog open={draft !== null} onOpenChange={(open) => !open && close()}>
+      {/* 바깥을 잘못 눌러 쓰던 내역을 잃지 않게 한다. */}
+      <DialogContent className="max-w-xl" aria-describedby={undefined} onInteractOutside={(e) => e.preventDefault()}>
+        {draft &&
+          (draft.installmentsPaid != null ? (
+            <CarryForm draft={draft} />
+          ) : (
+            <TxForm key={`${draft.id ?? "new"}${draft === resumed ? ":resumed" : ""}`} draft={draft} resumed={draft === resumed} onChange={(next) => (unsaved.current = next)} />
+          ))}
       </DialogContent>
     </Dialog>
   );
 }
 
-function TxForm({ draft }: { draft: TxDraft }) {
+/** onChange는 저장하지 않은 것이 있으면 그 내용을, 없으면 undefined를 알린다. */
+function TxForm({ draft, resumed, onChange }: { draft: TxDraft; resumed: boolean; onChange: (unsaved: TxDraft | undefined) => void }) {
   const { data, accounts, now, pending, save, savedTx, remove, editTx, closeTx } = useLedger();
   const estimated = draft.id !== undefined && pending.has(draft.id);
   const editing = draft.id !== undefined;
@@ -52,6 +75,24 @@ function TxForm({ draft }: { draft: TxDraft }) {
   const [tags, setTags] = useState(tx.tags.join(" "));
   const [tried, setTried] = useState(false);
   const amountRef = useRef<HTMLInputElement>(null);
+  const once = useOnce();
+  const written = JSON.stringify([tx, amount, refund, tags]);
+  const [saved, setSaved] = useState(resumed ? "" : written);
+  useEffect(() => {
+    onChange(
+      written === saved
+        ? undefined
+        : {
+            ...tx,
+            id: draft.id,
+            amount: refund && tx.type === "expense" ? -(amount ?? 0) : (amount ?? 0),
+            tags: splitTags(tags),
+            // 받는 카드를 바꿨으면 어느 청구서인지 저장할 때 다시 정한다.
+            statement: draft.toAccountId === tx.toAccountId ? tx.statement : null,
+          },
+    );
+    return () => onChange(undefined);
+  }, [written, saved]);
   const set = (patch: Partial<Tx>) => setTx((t) => ({ ...t, ...patch }));
 
   const account = tx.accountId ? accounts.get(tx.accountId) : undefined;
@@ -87,7 +128,7 @@ function TxForm({ draft }: { draft: TxDraft }) {
       installments: credit ? tx.installments : 1,
       payee: tx.payee.trim(),
       memo: tx.memo.trim(),
-      tags: [...new Set(tags.split(/[\s,#]+/).filter(Boolean))],
+      tags: splitTags(tags),
       statement,
       // 금액을 보고 저장했으니 확인한 것이다.
       confirmed: tx.recurringId !== null,
@@ -98,7 +139,9 @@ function TxForm({ draft }: { draft: TxDraft }) {
     if (tx.accountId) localStorage.setItem(LAST_ACCOUNT, tx.accountId);
     if (!again) return closeTx();
     toast.success(`${row.payee || "내역"} ${won(row.amount)}원을 기록했습니다.`);
-    setTx({ ...emptyTx(), type: tx.type, date: tx.date, amount: 0, accountId: tx.accountId });
+    const next = { ...emptyTx(), type: tx.type, date: tx.date, amount: 0, accountId: tx.accountId };
+    setTx(next);
+    setSaved(JSON.stringify([next, null, false, ""]));
     setAmount(null);
     setRefund(false);
     setTags("");
@@ -121,7 +164,7 @@ function TxForm({ draft }: { draft: TxDraft }) {
       onKeyDown={ignoreComposingEnter}
       onSubmit={(e) => {
         e.preventDefault();
-        void submit(false);
+        void once(() => submit(false));
       }}
     >
       <DialogTitle>{tx.type === "adjust" ? "잔액 보정" : editing ? "내역 고치기" : "내역 추가"}</DialogTitle>
@@ -242,7 +285,7 @@ function TxForm({ draft }: { draft: TxDraft }) {
           {tried && problem}
         </p>
         {!editing && (
-          <Button type="button" variant="outline" size="sm" onClick={() => submit(true)}>
+          <Button type="button" variant="outline" size="sm" onClick={() => void once(() => submit(true))}>
             저장하고 계속
           </Button>
         )}

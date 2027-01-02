@@ -64,7 +64,7 @@ export function CalendarView() {
                 <span className={cn("grid size-5 place-items-center rounded-full", weekday(date) === 0 && "text-negative", date === now && "bg-primary font-medium text-primary-foreground")}>{dayOf(date)}</span>
                 {day && day.income !== 0 && <span className="truncate text-right text-positive">+{compact(day.income)}</span>}
                 {day && day.expense !== 0 && <span className="truncate text-right">{compact(day.expense)}</span>}
-                {ahead.length > 0 && <span className="truncate text-right text-muted-foreground"><span className="@max-md/main:hidden">예정 </span>{compact(ahead.reduce((s, u) => s + u.amount, 0))}</span>}
+                {ahead.length > 0 && <span className="truncate text-right text-muted-foreground"><span className="@max-2xl/main:hidden">예정 </span>{compact(ahead.reduce((s, u) => s + u.amount, 0))}</span>}
               </button>
             );
           })}

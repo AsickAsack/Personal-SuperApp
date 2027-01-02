@@ -42,7 +42,8 @@ interface Ledger {
   editTx: (draft: TxDraft, onSaved?: (tx: Tx) => void) => void;
   draft: TxDraft | null;
   savedTx: (tx: Tx) => void;
-  closeTx: () => void;
+  /** 닫으면서 저장할 때 부를 것을 돌려준다. 이어 쓸 때 editTx에 다시 넘긴다. */
+  closeTx: () => ((tx: Tx) => void) | undefined;
 }
 
 /** 이번에 앱을 켠 뒤로 푼 비밀번호. 다른 화면에 다녀와도 열려 있고, 앱을 끄면 메모리와 함께 사라져 다시 잠긴다. */
@@ -154,7 +155,12 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
               onSaved.current?.(tx);
               onSaved.current = undefined;
             },
-            closeTx: () => setDraft(null),
+            closeTx: () => {
+              const then = onSaved.current;
+              onSaved.current = undefined;
+              setDraft(null);
+              return then;
+            },
           }
         : null,
     [data, now, month, filter, save, remove, draft, opened, setLock],

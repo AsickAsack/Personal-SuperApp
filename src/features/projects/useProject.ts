@@ -5,6 +5,7 @@ import { bySortKey, sortKeyBefore, type PartKind, type PartPatch, type ProjectDa
 import { useRemembered } from "@/lib/useRemembered";
 
 const LIST = { group: "groups", status: "statuses", column: "columns", item: "items" } as const;
+const NOUN: Record<PartKind, string> = { group: "묶음을", status: "상태를", column: "열을", item: "작업을" };
 
 export type ProjectActions = ReturnType<typeof useProject>["actions"];
 
@@ -88,8 +89,8 @@ export function useProject(id: string) {
         return add("item", { statusId: first?.id ?? null, ...value });
       },
       remove(kind: PartKind, partId: string) {
-        const { items } = current.current!;
-        const before = items.find((i) => i.id === partId);
+        const d = current.current!;
+        const { items } = d;
         const subs = kind === "item" ? below(items, partId) : [];
         const gone = new Set([partId, ...subs.map((i) => i.id)]);
         mutate(
@@ -100,11 +101,12 @@ export function useProject(id: string) {
           }),
           () => repo.removePart(kind, partId),
         );
-        if (kind === "item") {
-          toast(`"${before?.title || "제목 없음"}" 작업을 ${subs.length ? `하위 작업 ${subs.length}개와 함께 ` : ""}지웠습니다.`, {
-            action: { label: "되돌리기", onClick: () => void repo.restoreItem(partId) },
-          });
-        }
+        const inGroup = kind === "group" ? items.filter((i) => i.groupId === partId).length : 0;
+        const name = kind === "item" ? items.find((i) => i.id === partId)?.title : d[LIST[kind]].find((x) => x.id === partId)?.name;
+        const along = subs.length ? `하위 작업 ${subs.length}개와 함께 ` : inGroup ? `작업 ${inGroup}개와 함께 ` : "";
+        toast(`"${name || "제목 없음"}" ${NOUN[kind]} ${along}지웠습니다.`, {
+          action: { label: "되돌리기", onClick: () => void repo.restorePart(kind, partId) },
+        });
       },
       /** beforeId 앞(없으면 맨 끝)으로 옮기면서 묶음이나 상태도 바꾼다. */
       moveItem(itemId: string, beforeId: string | null, value: PartPatch<"item"> = {}) {

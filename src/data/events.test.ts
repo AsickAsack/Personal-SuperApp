@@ -82,3 +82,30 @@ test("두 글자 한글과 특수문자를 검색한다", async () => {
   expect(await events.search("0%")).toHaveLength(1);
   expect(await events.search("_")).toHaveLength(0);
 });
+
+test("반복 일정을 찾으면 다음 회차로 나온다", async () => {
+  const find = async (on: string) => (await events.search("운동", on)).map((o) => o.date);
+  await events.create({ ...base, recurrence: { freq: "weekly", interval: 1, count: 4 } });
+  expect(await find("2026-12-01")).toEqual(["2027-01-04"]);
+  expect(await find("2027-01-11")).toEqual(["2027-01-11"]);
+  const [, , third] = await events.between("2027-01-01", "2027-01-31");
+  await events.remove(third, "one");
+  expect(await find("2027-01-12")).toEqual(["2027-01-25"]);
+  // 모두 지났으면 마지막 회차
+  expect(await find("2028-01-01")).toEqual(["2027-01-25"]);
+});
+
+test("어떤 범위로 지워도 되돌리면 전과 같다", async () => {
+  await events.create({ ...base, title: "치과" });
+  await events.create({ ...base, recurrence: { freq: "daily", interval: 1, count: 5 } });
+  const before = await days("2027-01-01", "2027-01-31");
+  const all = await events.between("2027-01-01", "2027-01-31");
+  const single = all.find((o) => o.event.title === "치과")!;
+  const third = all.filter((o) => o.event.title === "운동")[2];
+  for (const [target, scope, left] of [[single, "all", 5], [third, "one", 5], [third, "following", 3], [third, "all", 1]] as const) {
+    const undo = await events.remove(target, scope);
+    expect(await days("2027-01-01", "2027-01-31")).toHaveLength(left);
+    await undo();
+    expect(await days("2027-01-01", "2027-01-31")).toEqual(before);
+  }
+});

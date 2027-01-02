@@ -58,6 +58,16 @@ function* generate(rule: Recurrence, start: Day): Generator<Day> {
   }
 }
 
+/** 처음부터 마지막까지의 반복 날짜. 끝이 없는 규칙이면 끝나지 않으므로 받는 쪽에서 멈춘다. */
+export function* allDates(rule: Recurrence, start: Day): Generator<Day> {
+  let n = 0;
+  for (const day of generate(rule, start)) {
+    if ((rule.until && day > rule.until) || (rule.count && n >= rule.count)) return;
+    n++;
+    yield day;
+  }
+}
+
 /** [from, to] 안의 반복 날짜 */
 export function occurrences(rule: Recurrence, start: Day, from: Day, to: Day): Day[] {
   const end = rule.until && rule.until < to ? rule.until : to;

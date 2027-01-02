@@ -210,6 +210,7 @@ pnpm tauri android build --apk --target aarch64      # 안드로이드
 - 머리글에 단추가 많으면 `<PageHeader twoRows>`와 `secondRow`로 좁을 때 두 줄로 나눈다.
 - 끌기는 `startDrag`를 쓴다. 손가락은 길게 눌러야 끌리고, 그 전에는 스크롤이다. 옆으로 밀어 넘기는 화면은 `<Slide swipe>`.
 - 직접 만든 패널과 서랍은 닫는 단추에 `data-back`을 단다. 안드로이드의 뒤로 가기가 이것을 누른다. `Dialog`, `Popover`, 메뉴는 알아서 닫힌다.
+- 입력하는 창은 바깥을 눌러도 쓰던 것을 잃지 않게 `onInteractOutside`를 막고, 저장은 `useOnce`로 감싼다. 닫은 뒤 이어 쓰게 하려면 `useResume`을 쓴다(`src/lib/useUnsaved.ts`). 지우는 단추는 확인을 받거나 "되돌리기" 알림을 띄운다.
 - 폭에 따라 입력하는 컴포넌트를 바꿔 끼우지 않는다. 접었다 펼 때 쓰던 것이 사라진다. 스크롤 위치는 `useKeepPlace`가 모든 화면에서 맞춘다.
 
 #### 공간 구조

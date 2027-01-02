@@ -1,6 +1,5 @@
 import { LayoutGrid, Plus, TextQuote } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
 import { useRepos } from "@/app/context";
 import { PageHeader } from "@/app/PageHeader";
 import { replaceRoute } from "@/app/router";
@@ -10,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/tooltip";
 import type { Status, TextField, Work, WorkKind } from "@/data/reviews";
 import { useRemembered } from "@/lib/useRemembered";
+import { useResume } from "@/lib/useUnsaved";
 import { FilterBar, Pick, SortPick, ViewToggle } from "../FilterBar";
 import { ReviewSidebar } from "../ReviewSidebar";
 import { openSection, useSection } from "../sections";
@@ -36,6 +36,7 @@ export function WorksPage({ kind: id }: { kind: WorkKind }) {
   const all = useMemo(() => everything?.filter((w) => w.kind === id), [everything, id]);
   const [filter, setFilter] = useRemembered<Filter>(repo, `filter:${id}`, NO_FILTER);
   const [editing, setEditing] = useState<Editing>();
+  const offerResume = useResume();
   const scroll = useRef(0);
   const view = params[0] === "collect" && kind.collect.length ? "collect" : "list";
   const workId = params[0] && !VIEWS.some((v) => v.id === params[0]) ? params[0] : undefined;
@@ -126,7 +127,7 @@ export function WorksPage({ kind: id }: { kind: WorkKind }) {
             onClose={(unsaved) => {
               const last = editing;
               setEditing(undefined);
-              if (unsaved) toast("저장하지 않고 닫았습니다.", { action: { label: "이어 쓰기", onClick: () => setEditing({ ...last, work: unsaved, recovered: false }) } });
+              if (unsaved) offerResume(() => setEditing({ ...last, work: unsaved, recovered: false }));
             }}
             onSaved={(saved) => {
               setEditing(undefined);

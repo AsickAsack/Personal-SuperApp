@@ -115,6 +115,64 @@ const checks = {
     assert.deepEqual(await daysOf(page, "수영"), ["2027-01-12", "2027-01-26", "2027-02-02"]);
     if (shots) await page.screenshot({ path: `${shots}/캘린더.png` });
   },
+  async "캘린더: 쓰던 일정은 바깥을 눌러도 남고, 지운 일정은 되돌린다"(page) {
+    await addEvent(page, "치과");
+    await cell(page, "2027-01-20").click({ position: { x: 60, y: 60 } });
+    await page.waitForTimeout(300);
+    assert.equal(await page.getByPlaceholder("일정 제목").inputValue(), "치과");
+    await page.keyboard.press("Escape");
+    await page.getByPlaceholder("일정 제목").waitFor({ state: "detached" });
+    await button(page, "이어 쓰기").click();
+    assert.equal(await page.getByPlaceholder("일정 제목").inputValue(), "치과");
+    await button(page, "저장").click();
+    await events(page, "치과").click();
+    // 바꾸지 않았으면 바깥을 눌러 닫는다.
+    await page.mouse.click(5, 500);
+    await page.getByPlaceholder("일정 제목").waitFor({ state: "detached" });
+    await events(page, "치과").click();
+    await button(page, "삭제").click();
+    await events(page, "치과").waitFor({ state: "detached" });
+    await button(page, "되돌리기").click();
+    await events(page, "치과").waitFor();
+  },
+  async "캘린더: 반복 일정을 고치다 범위를 고르지 않으면 쓰던 창으로 돌아온다"(page) {
+    await addEvent(page, "수영", "매일");
+    await button(page, "저장").click();
+    await events(page, "수영").nth(1).click();
+    await page.getByPlaceholder("일정 제목").fill("아침 수영");
+    await button(page, "저장").click();
+    await page.getByText("어디까지 적용할까요?").waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByText("어디까지 적용할까요?").waitFor({ state: "detached" });
+    assert.equal(await page.getByPlaceholder("일정 제목").inputValue(), "아침 수영");
+  },
+  async "캘린더: 전체 검색에서 반복 일정은 다음 회차로 간다"(page) {
+    await addEvent(page, "수영", "매일");
+    await button(page, "저장").click();
+    await events(page, "수영").first().waitFor();
+    await page.clock.setFixedTime(new Date("2027-01-09T10:00:00"));
+    await page.keyboard.press("Control+KeyK");
+    await page.getByRole("combobox").fill("수영");
+    // 검색어가 없을 때 나오던 앞으로의 일정이 검색 결과로 바뀌기를 기다린다.
+    await page.waitForFunction(() => document.querySelectorAll("[role=option]").length === 1);
+    await page.getByRole("option", { name: /수영/ }).click();
+    await page.waitForURL(/day\/2027-01-09/);
+  },
+  async "프로젝트: 지운 열을 되돌린다"(page) {
+    await page.goto("http://localhost:1420/#/projects");
+    await newProject(page);
+    await button(page, "열 추가").click();
+    await page.getByRole("menuitem").first().click();
+    await page.getByRole("button", { name: /열 메뉴/ }).last().waitFor();
+    const headers = await page.getByRole("button", { name: /열 메뉴/ }).count();
+    await page.getByRole("button", { name: /열 메뉴/ }).last().click();
+    await page.getByRole("menuitem", { name: "열 삭제" }).click();
+    await page.getByRole("menuitem", { name: "적은 값도 함께 삭제" }).click();
+    await page.getByText(/열을 지웠습니다/).waitFor();
+    assert.equal(await page.getByRole("button", { name: /열 메뉴/ }).count(), headers - 1);
+    await button(page, "되돌리기").click();
+    await page.waitForFunction((n) => [...document.querySelectorAll("button")].filter((b) => /열 메뉴/.test(b.ariaLabel ?? "")).length === n, headers);
+  },
   async "캘린더: 주 보기에서 끌어 만든다"(page) {
     await page.goto("http://localhost:1420/#/calendar/week/2027-01-05");
     const box = await page.getByRole("main").locator(".grid.relative > .relative.border-l").nth(3).boundingBox();
