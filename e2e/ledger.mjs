@@ -159,16 +159,29 @@ await main.getByText("실제 금액을 넣어 주세요").waitFor({ state: "deta
 await main.getByText("600,300", { exact: false }).first().waitFor();
 
 // 자산 비밀번호를 걸면 앱을 다시 열 때 잔액을 가린다
+// 걸기 전에는 요약과 자산 화면 모두 가릴 수 있다고 알린다
 await go("assets");
-await button("비밀번호 걸기").click();
+await button("비밀번호 걸기").waitFor();
+await button("가리기").waitFor();
+await go("summary");
+await button("가리기").click();
 await page.fill("#lock-password", "1234");
 await page.fill("#lock-again", "1234");
 await page.getByRole("dialog").getByRole("button", { name: "비밀번호 걸기" }).click();
 await button("적어 두었어요").click();
-await go("summary");
+assert.equal(await button("가리기").count(), 0);
 await main.getByText("가진 돈", { exact: true }).waitFor();
 await page.reload();
 await main.getByPlaceholder("비밀번호").waitFor();
+const sidebar = page.getByRole("complementary");
+const hidden = async () => {
+  await sidebar.getByRole("button", { name: /국민은행/ }).getByLabel("금액 가림").waitFor();
+  for (const text of ["1,952,700", "가진 돈", "195.3만"]) assert.equal(await page.getByText(text).count(), 0, text);
+};
+await hidden(); // 요약의 순자산과 사이드바
+await sidebar.getByRole("button", { name: /국민은행/ }).click(); // 계좌 화면
+await main.getByPlaceholder("비밀번호").waitFor();
+await hidden();
 assert.equal(await page.getByText("1,952,700").count(), 0);
 await go("assets");
 await main.getByPlaceholder("비밀번호").fill("틀림");

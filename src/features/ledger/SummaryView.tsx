@@ -7,7 +7,7 @@ import type { Account, AccountKind } from "@/data/ledger";
 import { cn } from "@/lib/utils";
 import { AccountDialog } from "./AccountDialog";
 import { owedLabel } from "./AccountParts";
-import { AssetUnlock } from "./AssetLock";
+import { AssetLockOffer, AssetUnlock } from "./AssetLock";
 import { budgetsFor, cumulativeExpense, inMonth, installmentPlans, isCredit, netWorth, netWorthTrend, sumByCategory, totals, upcoming } from "./calc";
 import { BarChart, Donut, Legend, LineChart, type Share, StackedBar } from "./charts";
 import { ConfirmAmounts } from "./ConfirmAmounts";
@@ -179,6 +179,7 @@ function Worth() {
 
   return (
     <Panel title="순자산" link={["자산 보기", "assets"]}>
+      <AssetLockOffer className="mt-1 mb-3" />
       <Big>{won(worth.net)}</Big>
       <p className="mt-1.5 text-sm text-muted-foreground tabular-nums">
         {change !== 0 ? (
