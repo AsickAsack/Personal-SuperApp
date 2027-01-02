@@ -1,6 +1,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { toast, Toaster } from "sonner";
 import { Search } from "lucide-react";
+import { useReloadMessage } from "@/app/backup/reload";
 import { finishWork, useSafeClose } from "@/app/closing";
 import { CommandPalette } from "@/app/CommandPalette";
 import { AppContext } from "@/app/context";
@@ -37,6 +38,7 @@ function Workspace({ storage, spaces, space }: { storage: Storage; spaces: Space
   const { open: sidebarOpen, toggle: toggleSidebar } = useSidebar(route);
   const [searching, setSearching] = useState(false);
   useSafeClose(repos);
+  useReloadMessage();
   useKeepPlace();
   useFileDropGuard();
   useBackButton(useCallback(() => finishWork(repos), [repos]));

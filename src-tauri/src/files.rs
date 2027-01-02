@@ -22,6 +22,14 @@ fn path_for(app: &AppHandle, id: &str) -> Result<PathBuf, String> {
     Ok(folder(app)?.join(id))
 }
 
+pub fn body_bytes(request: &Request<'_>) -> Result<Vec<u8>, String> {
+    match request.body() {
+        InvokeBody::Raw(bytes) => Ok(bytes.clone()),
+        // 안드로이드 등 바이너리를 바로 보내지 못하는 웹뷰에서는 숫자 배열로 온다.
+        InvokeBody::Json(value) => serde_json::from_value(value.clone()).map_err(|e| e.to_string()),
+    }
+}
+
 #[tauri::command]
 pub async fn write_file(app: AppHandle, request: Request<'_>) -> Result<(), String> {
     let id = request
@@ -30,13 +38,7 @@ pub async fn write_file(app: AppHandle, request: Request<'_>) -> Result<(), Stri
         .and_then(|v| v.to_str().ok())
         .ok_or("파일 id가 없습니다")?;
     let path = path_for(&app, id)?;
-    let bytes = match request.body() {
-        InvokeBody::Raw(bytes) => bytes.clone(),
-        // 안드로이드 등 바이너리를 바로 보내지 못하는 웹뷰에서는 숫자 배열로 온다.
-        InvokeBody::Json(value) => {
-            serde_json::from_value(value.clone()).map_err(|e| e.to_string())?
-        }
-    };
+    let bytes = body_bytes(&request)?;
     fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
     // 쓰다가 꺼져도 반쪽 파일이 남지 않게 한다.
     let temp = path.with_extension("part");

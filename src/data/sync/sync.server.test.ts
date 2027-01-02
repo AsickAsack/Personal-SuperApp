@@ -5,6 +5,8 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
+import { createBackups } from "../backup";
+import { concat, readBlob } from "../backup/stream";
 import { notifyWrites } from "../db";
 import { createEventsRepository } from "../events";
 import { cleanFiles } from "../fileCleanup";
@@ -94,6 +96,7 @@ async function device(skew = 0) {
   };
   return {
     sync, store, db, setOnline,
+    backups: createBackups({ db: raw, files, readFile: async (id) => (await files.read(id)) ?? sync.fetchFile(id), clock, sync }),
     notes: createNotesRepository(db, DEFAULT_SPACE, clock.now),
     events: createEventsRepository(db, DEFAULT_SPACE, clock.now),
     projects: createProjectsRepository(db, DEFAULT_SPACE, clock.now),
@@ -481,3 +484,53 @@ test("세 기기가 켜졌다 꺼졌다 하며 마구 고쳐도 결국 모두 �
   await c.login(server);
   await settle(...devices, c);
 }, LONG);
+
+async function backupOf(d: Device) {
+  const parts: Uint8Array[] = [];
+  await d.backups.create({ write: async (b) => void parts.push(b.slice()), finish: async () => {}, cancel: async () => {} }, {});
+  return async (to: Device, mode: "fill" | "revert") => (await (await to.backups.open(readBlob(new Blob([concat(parts)])))).read()).restore(mode);
+}
+const noteTitles = async (d: Device) => (await d.notes.list()).map((n) => n.title).sort();
+
+test("연결된 기기에서 백업을 되살리면 다른 기기도 같아진다", async () => {
+  const server = await startServer();
+  const [a, b] = [await device(), await device()];
+  await a.setup(server);
+  const gone = await a.notes.create({ title: "지울 메모" });
+  const edited = await a.notes.create({ title: "처음 제목" });
+  const url = await a.files.add(new File([new Uint8Array([1, 2, 3])], "a.png"));
+  await a.notes.create({ title: "사진", content: JSON.stringify([{ type: "image", props: { url } }]) });
+  const restore = await backupOf(a);
+  await b.login(server);
+  await vi.waitFor(async () => expect(await noteTitles(b)).toEqual(["사진", "지울 메모", "처음 제목"]), 10_000);
+
+  await b.notes.remove(gone.id);
+  await b.notes.update(edited.id, { title: "고친 제목" });
+  await b.notes.create({ title: "새 메모" });
+  await vi.waitFor(async () => expect(await noteTitles(a)).toEqual(["고친 제목", "사진", "새 메모"]), 10_000);
+
+  await restore(a, "fill");
+  await vi.waitFor(async () => expect(await noteTitles(b)).toEqual(["고친 제목", "사진", "새 메모", "지울 메모"]), 10_000);
+  await restore(a, "revert");
+  await vi.waitFor(async () => expect(await noteTitles(b)).toEqual(["사진", "지울 메모", "처음 제목"]), 10_000);
+  await vi.waitFor(async () => expect([await a.pending(), await b.pending()]).toEqual([0, 0]), 10_000);
+  expect(await b.dump()).toEqual(await a.dump());
+});
+
+test("오래된 백업을 되살린 기기를 서버에 연결해도 서버의 더 새로운 내용을 덮지 않는다", async () => {
+  const server = await startServer();
+  const [a, c] = [await device(), await device()];
+  await a.setup(server);
+  const edited = await a.notes.create({ title: "예전 제목" });
+  const gone = await a.notes.create({ title: "지운 메모" });
+  const restore = await backupOf(a);
+  await a.notes.update(edited.id, { title: "새 제목" });
+  await a.notes.remove(gone.id);
+  await vi.waitFor(async () => expect(await a.pending()).toBe(0), 10_000);
+
+  await restore(c, "fill");
+  expect(await noteTitles(c)).toEqual(["예전 제목", "지운 메모"]);
+  await c.login(server);
+  await vi.waitFor(async () => expect(await noteTitles(c)).toEqual(["새 제목"]), 10_000);
+  expect(await noteTitles(a)).toEqual(["새 제목"]);
+});

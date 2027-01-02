@@ -11,6 +11,7 @@ import panel from "../../app/sync/SyncPanel.tsx?raw";
 import phases from "../../app/sync/phases.ts?raw";
 import sections from "../../app/settings/sections.tsx?raw";
 import menu from "../../app/settings/Settings.tsx?raw";
+import backupPanel from "../../app/backup/BackupPanel.tsx?raw";
 import apiApp from "./api.ts?raw";
 import notesEditor from "../../features/notes/Editor.tsx?raw";
 import projectImages from "../../components/images.tsx?raw";
@@ -47,6 +48,13 @@ test("가이드에서 말하는 설정 창의 자리가 앱에 있다", () => {
   for (const text of [guide, aws]) expect(text).toContain("**설정 > 동기화**");
   expect(menu).toContain("<SettingsIcon /> 설정");
   expect(sections).toContain('label: "동기화"');
+});
+
+test("백업 안내가 앱과 같다", () => {
+  for (const text of ["없어진 것만 채우기", "백업한 때로 되돌리기"]) {
+    expect(guide).toContain(text);
+    expect(backupPanel).toContain(text);
+  }
 });
 
 test("사진 안내가 앱과 같다", () => {

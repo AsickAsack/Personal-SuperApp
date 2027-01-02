@@ -1,5 +1,8 @@
-import { ArrowDownToLine, Info, MonitorPlay, Palette, type LucideIcon } from "lucide-react";
+import { ArchiveRestore, ArrowDownToLine, Info, MonitorPlay, Palette, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { formatWhen } from "@/lib/formatWhen";
+import { BackupPanel } from "../backup/BackupPanel";
+import { useLastBackup } from "../backup/lastBackup";
 import { useApp } from "../context";
 import { useStartScreen } from "../router";
 import { PHASES } from "../sync/phases";
@@ -27,6 +30,7 @@ export function useSettingsSections(): SettingsSection[] {
   const { character } = useApp().appearance;
   const phase = PHASES[useSync().status.phase];
   const start = useStartScreen();
+  const lastBackup = useLastBackup();
   const update = useUpdates();
   const available = update?.state.available;
 
@@ -34,6 +38,7 @@ export function useSettingsSections(): SettingsSection[] {
     { id: "sync", label: "동기화", icon: phase.icon, status: phase.label, notice: phase.problem ? { text: phase.label, problem: true } : undefined, panel: <SyncPanel /> },
     { id: "theme", label: "테마", icon: Palette, status: character ? character.name || "이름 없음" : "기본", panel: <ThemePanel /> },
     { id: "start", label: "시작 화면", icon: MonitorPlay, status: START_SCREENS.find((s) => s.id === start)!.label, panel: <StartScreenPanel /> },
+    { id: "backup", label: "백업", icon: ArchiveRestore, status: lastBackup ? formatWhen(lastBackup) : "만든 적 없음", panel: <BackupPanel /> },
     // 업데이트할 수 없는 곳(브라우저)에서는 보이지 않는다.
     ...(update
       ? [{
