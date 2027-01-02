@@ -466,6 +466,15 @@ export function createSync({ db, files, clock, connectTo = createApi }: Options)
       await db.batch([...dropTriggers(), ["DELETE FROM sync_state"], ["DELETE FROM sync_outbox"], ["DELETE FROM sync_extra"]]);
       await start();
     },
+    /** 백업을 되살리는 것처럼 많은 행을 한 번에 바꾸는 동안 맞추기를 쉰다. 끝나면 바뀐 것을 올린다. */
+    async hold<T>(task: () => Promise<T>): Promise<T> {
+      await close();
+      try {
+        return await task();
+      } finally {
+        await start();
+      }
+    },
     devices: () => active().api.devices(),
     removeDevice: async (id: string) => void (await active().api.removeDevice(id)),
     changePassword: async (password: string) => void (await active().api.setPassword(await lockSecret(password, (await readState())!.secret))),

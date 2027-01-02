@@ -1,3 +1,4 @@
+mod backup;
 mod files;
 #[cfg(target_os = "macos")]
 mod quit;
@@ -73,6 +74,10 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_opener::init())
+        // 백업 파일 고르기(backup.rs). 화면에는 권한을 주지 않고 러스트에서만 쓴다.
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
+        .manage(backup::Backup::default())
         // 동기화 서버와의 통신. 웹뷰의 CORS와 혼합 콘텐츠 제한을 받지 않는다.
         .plugin(tauri_plugin_http::init())
         .invoke_handler(tauri::generate_handler![
@@ -80,7 +85,14 @@ pub fn run() {
             files::read_file,
             files::list_files,
             files::remove_file,
-            sql::sql_batch
+            sql::sql_batch,
+            backup::backup_create,
+            backup::backup_write,
+            backup::backup_finish,
+            backup::backup_cancel,
+            backup::backup_open,
+            backup::backup_read,
+            backup::backup_close
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

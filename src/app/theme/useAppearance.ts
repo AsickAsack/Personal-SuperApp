@@ -5,11 +5,19 @@ import { motifUrl, parseThemes, type CharacterTheme } from "./themes";
 const KEY = "character-theme";
 const LIST_KEY = "character-themes";
 
+export const savedCharacters = () => parseThemes(localStorage.getItem(LIST_KEY));
+/** 백업에 든 테마 중 이 기기에 없는 것을 더한다. 화면을 다시 열어야 보인다. */
+export function addCharacters(list: unknown) {
+  const mine = savedCharacters();
+  const added = parseThemes(JSON.stringify(list ?? [])).filter((t) => !mine.some((m) => m.id === t.id));
+  if (added.length) localStorage.setItem(LIST_KEY, JSON.stringify([...mine, ...added]));
+}
+
 /** 밝기(라이트/다크)와 캐릭터 테마. 둘은 따로 고른다. */
 export function useAppearance() {
   const { theme, setting, setSetting } = useTheme();
   const [chosen, setChosen] = useState(() => localStorage.getItem(KEY));
-  const [characters, setCharacters] = useState(() => parseThemes(localStorage.getItem(LIST_KEY)));
+  const [characters, setCharacters] = useState(savedCharacters);
   // 지워진 테마를 가리키면 기본 테마(null)가 된다.
   const character = characters.find((t) => t.id === chosen) ?? null;
   const hue = character?.hue;

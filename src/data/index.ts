@@ -1,3 +1,4 @@
+import { createBackups } from "./backup";
 import { isTauri, notifyWrites, trackWrites } from "./db";
 import { createEventsRepository } from "./events";
 import { cleanFiles, scheduleCleanup } from "./fileCleanup";
@@ -49,6 +50,7 @@ export async function openStorage() {
     /** 이 폰에서 읽은 결제 알림. 동기화하지 않으므로 동기화를 깨우지 않는 raw에 쓴다. */
     inbox: createInboxRepository(raw),
     sync,
+    backups: createBackups({ db: raw, files: opened.files, readFile: files.read, clock, sync }),
     /** 진행 중인 쓰기가 모두 끝나면 이행된다. */
     settled,
   };

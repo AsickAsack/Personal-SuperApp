@@ -118,6 +118,16 @@
 
 **설정 > 동기화**에서 연결합니다. 순서는 [서버 띄우기 안내](docs/self-hosting.md)에 있습니다.
 
+## 백업
+
+**설정 > 백업**에서 모든 공간의 메모, 일정, 프로젝트와 가계부, 리뷰, 사진을 파일 하나에 담습니다. 서버 없이 쓰는 기기라면 가끔 만들어 다른 곳에 두세요.
+
+- 파일에 비밀번호를 걸면 내용을 암호화합니다. 비밀번호를 잊으면 열 수 없습니다.
+- **없어진 것만 채우기**는 지금 내용을 그대로 두고, 이 기기에 없거나 지운 것을 되살립니다. 새 기기로 옮길 때도 이것을 씁니다.
+- **백업한 때로 되돌리기**는 그 뒤에 만들고 고친 것을 없던 일로 합니다. 먼저 지금 내용을 다른 파일에 저장합니다.
+- 메모 그룹과 자산의 비밀번호는 지금 걸린 것을 그대로 둡니다.
+- 서버 연결 정보와 폰의 "확인할 내역"은 담지 않습니다. 새 기기에서는 서버에 다시 연결합니다.
+
 ## 설치
 
 [최신 릴리스](https://github.com/AsickAsack/Personal-SuperApp/releases/latest)에서 기기에 맞는 파일을 받습니다.
@@ -147,7 +157,7 @@ pnpm dev            # 브라우저에서 화면만 (http://localhost:1420, Index
 pnpm tauri dev      # 데스크톱 앱
 pnpm test           # 단위 시험
 ```
-화면 시험(`pnpm dev`를 켠 채): `CHROME=<크롬 실행 파일> node e2e/hangul.mjs`(한글 조합 입력 흉내), `notes.mjs`(메모), `ledger.mjs`(가계부), `alerts.mjs`(카드 알림), `food.mjs`(맛집), `reviews.mjs`(게임, 영화·드라마, 책), `planner.mjs`(캘린더, 프로젝트), `spaces.mjs`(공간), `themes.mjs`(테마), `start.mjs`(시작 화면), `motion.mjs`(움직임), `mobile.mjs`(폰과 폴드). 단위 시험과 화면 시험은 main에 올릴 때마다 GitHub Actions가 모두 돌린다.
+화면 시험(`pnpm dev`를 켠 채): `CHROME=<크롬 실행 파일> node e2e/hangul.mjs`(한글 조합 입력 흉내), `notes.mjs`(메모), `ledger.mjs`(가계부), `alerts.mjs`(카드 알림), `food.mjs`(맛집), `reviews.mjs`(게임, 영화·드라마, 책), `planner.mjs`(캘린더, 프로젝트), `spaces.mjs`(공간), `themes.mjs`(테마), `start.mjs`(시작 화면), `backup.mjs`(백업), `motion.mjs`(움직임), `mobile.mjs`(폰과 폴드). 단위 시험과 화면 시험은 main에 올릴 때마다 GitHub Actions가 모두 돌린다.
 
 ### 설치 파일
 ```
@@ -245,6 +255,12 @@ pnpm tauri android build --apk --target aarch64      # 안드로이드
 - 저장소와 화면은 동기화를 몰라도 된다. 새 표는 `tables.ts`에 넣고, 다른 기기의 변경은 저장소의 `subscribe`나 `sync.onRemoteChange`로 안다.
 - `pnpm test:sync`는 진짜 서버를 띄워 여러 기기를 흉내 낸다(.NET 10 SDK 필요). 화면은 `e2e/sync.mjs`.
 - 사용자가 겪는 것이 바뀌면 [배포 가이드](docs/self-hosting.md)를 함께 고친다. 설정, 명령, 화면 글자가 어긋나면 `guide.test.ts`가 실패한다.
+
+### 백업 구조
+- `src/data/backup/`: 동기화하는 표(`SYNCED`)와 첨부 파일을 파일 하나에 담는다. 새 표와 열은 저절로 들어간다. 파일의 모양과 암호화는 `format.ts`, 되살릴 때의 규칙은 `plan.ts`, 파일 고르기와 읽고 쓰기는 `device.ts`와 `src-tauri/src/backup.rs`.
+- 새 표에 되살릴 때 지키거나 지우면 안 되는 것(잠금, 저절로 적은 내역, 어디까지 했는지)이 있으면 `plan.ts`의 `RULES`에 적는다.
+- 이 기기에 없던 행은 백업의 `updated_at`을 그대로 쓴다. 오래된 백업을 되살린 뒤 서버에 연결해도 서버의 새 내용을 덮지 않게 하기 위해서다. 지금 내용을 일부러 바꾸는 행만 `now()`를 쓴다.
+- 사진까지 모두 읽고 확인한 뒤에 기록을 한 트랜잭션으로 바꾼다. 도중에 실패하면 아무것도 바뀌지 않는다.
 
 ## 라이선스
 
