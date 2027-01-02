@@ -248,7 +248,10 @@ export function createNotesRepository(db: SqlDb, spaceId: string, now: () => num
       if (parentId && !byId.has(parentId)) throw new Error("옮길 곳을 찾을 수 없습니다.");
       if (moved && !canContain(parentId ? (byId.get(parentId)?.kind ?? "page") : null, moved.kind)) throw new Error("여기로는 옮길 수 없습니다.");
       if (parentId && (byId.get(parentId)?.locked || (await lockedGroupOf(parentId)))) throw new Error("잠긴 그룹으로는 옮길 수 없습니다.");
-      for (let p: string | null | undefined = parentId; p; p = byId.get(p)?.parentId) {
+      // 두 기기가 따로 서로의 안으로 옮기면 부모가 돌고 돈다. 이미 지나온 곳에서 멈춘다.
+      const seen = new Set<string>();
+      for (let p: string | null | undefined = parentId; p && !seen.has(p); p = byId.get(p)?.parentId) {
+        seen.add(p);
         if (p === id) throw new Error("자기 하위 페이지로는 옮길 수 없습니다.");
       }
       const key = keyBefore((await siblings(parentId)).filter((r) => r.id !== id), beforeId);

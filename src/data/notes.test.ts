@@ -141,6 +141,14 @@ test("쓰기를 알린다", async () => {
   expect(count).toBe(2);
 });
 
+test("두 기기가 서로의 안으로 옮겨 돌고 도는 메모가 있어도 옮기기가 멈추지 않는다", async () => {
+  const [a, b, c] = [await notes.create({ title: "A" }), await notes.create({ title: "B" }), await notes.create({ title: "C" })];
+  await notes.move(a.id, b.id);
+  await db.execute("UPDATE notes SET parent_id = $1 WHERE id = $2", [a.id, b.id]);
+  await notes.move(c.id, a.id);
+  expect((await notes.get(c.id))?.parentId).toBe(a.id);
+});
+
 test("그룹과 폴더: 담을 수 있는 곳에만 옮긴다", async () => {
   const group = await notes.create({ kind: "group", title: "일기", cover: "design:dots" });
   const folder = await notes.create({ kind: "folder", title: "2027", parentId: group.id });
