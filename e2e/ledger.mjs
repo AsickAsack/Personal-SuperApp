@@ -115,7 +115,8 @@ await main.getByText("1월 30일, 30일 뒤").waitFor();
 await main.getByText("월세").first().click();
 await button("삭제").click();
 await main.getByText("1월 30일, 30일 뒤").waitFor({ state: "detached" });
-await button("되돌리기").last().click();
+// 앞에서 지운 내역의 알림이 아직 남아 있을 수 있다.
+await page.locator("[data-sonner-toast]").filter({ hasText: "고정 내역을 삭제했습니다." }).getByRole("button", { name: "되돌리기" }).click();
 await main.getByText("1월 30일, 30일 뒤").waitFor();
 
 // 펼친 폴드에서 사이드바를 열어도 달력의 금액이 잘리지 않는다
