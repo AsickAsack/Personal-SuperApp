@@ -102,6 +102,10 @@
 
 라이트와 다크를 고르거나 시스템 설정을 따릅니다. 좋아하는 캐릭터 이미지를 넣고 색과 무늬를 고르면 앱 전체가 그 테마로 바뀝니다.
 
+## 시작 화면
+
+앱을 켜면 마지막에 보던 화면이 열립니다. 사이드바 아래의 **설정**에서 메모, 캘린더, 프로젝트, 가계부, 리뷰 가운데 하나로 바꿀 수 있고, 기기마다 다르게 고를 수 있습니다.
+
 ## 동기화
 
 <img src="docs/images/sync.webp" alt="서버 주소를 넣어 연결하는 창" width="100%">
@@ -143,7 +147,7 @@ pnpm dev            # 브라우저에서 화면만 (http://localhost:1420, Index
 pnpm tauri dev      # 데스크톱 앱
 pnpm test           # 단위 시험
 ```
-화면 시험(`pnpm dev`를 켠 채): `CHROME=<크롬 실행 파일> node e2e/hangul.mjs`(한글 조합 입력 흉내), `notes.mjs`(메모), `ledger.mjs`(가계부), `alerts.mjs`(카드 알림), `food.mjs`(맛집), `reviews.mjs`(게임, 영화·드라마, 책), `planner.mjs`(캘린더, 프로젝트), `spaces.mjs`(공간), `themes.mjs`(테마), `motion.mjs`(움직임), `mobile.mjs`(폰과 폴드). 단위 시험과 화면 시험은 main에 올릴 때마다 GitHub Actions가 모두 돌린다.
+화면 시험(`pnpm dev`를 켠 채): `CHROME=<크롬 실행 파일> node e2e/hangul.mjs`(한글 조합 입력 흉내), `notes.mjs`(메모), `ledger.mjs`(가계부), `alerts.mjs`(카드 알림), `food.mjs`(맛집), `reviews.mjs`(게임, 영화·드라마, 책), `planner.mjs`(캘린더, 프로젝트), `spaces.mjs`(공간), `themes.mjs`(테마), `start.mjs`(시작 화면), `motion.mjs`(움직임), `mobile.mjs`(폰과 폴드). 단위 시험과 화면 시험은 main에 올릴 때마다 GitHub Actions가 모두 돌린다.
 
 ### 설치 파일
 ```
@@ -169,6 +173,7 @@ pnpm tauri android build --apk --target aarch64      # 안드로이드
 - `src/data/`: 저장소 인터페이스. 앱은 `tauriDb`, 브라우저는 `browserDb`. 새 저장소는 `src/data/<기능>.ts`에 만들고 `index.ts`에 한 줄 더한다.
 - 공간(개인, 회사1, 회사2): 메모, 캘린더, 프로젝트는 공간마다 완전히 나뉘고 가계부와 리뷰는 하나다. 규칙은 아래 "공간 구조".
 - `src/app/`: 공통 화면 틀. 기능 화면은 `features.tsx`에 등록한다.
+- `src/app/settings/`: 앱 설정 창. 시작 화면은 `router.ts`가 이 기기의 localStorage에서 읽는다.
 - `src/features/<기능>/`: 기능별 화면. BlockNote는 `src/features/notes/`에서만 쓴다.
 - `src/components/ui/`: 공통 컴포넌트(shadcn/ui 방식).
 - `src/features/ledger/`: 가계부. 계산은 `calc.ts`, 반복 내역과 카드 대금 자동 기록은 `autopost.ts`, 문자 읽기는 `sms.ts`. 앱에 적기 전부터 갚던 할부(`installmentsPaid`)는 남은 돈만 담고 통계에서 빼며, 금액이 바뀌는 고정 내역은 `needsConfirm`으로 확인 전인지 가린다. 자산 금액을 보이는 새 화면은 `useLedger().locked`를 지켜야 한다.

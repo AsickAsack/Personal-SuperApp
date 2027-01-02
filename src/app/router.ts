@@ -12,6 +12,7 @@ export interface Route {
 }
 
 const LAST = "last-route";
+const START = "start-screen";
 const FEATURE_IDS: FeatureId[] = ["notes", "calendar", "projects", "ledger", "reviews"];
 /** 열어 둔 것이 공간마다 다른 기능. 공간을 바꾸면 그 공간에서 마지막으로 보던 곳을 연다. */
 const REMEMBERED: FeatureId[] = ["notes", "projects"];
@@ -38,8 +39,20 @@ function read(space: string): Route {
 }
 
 const last = localStorage.getItem(LAST) ?? "";
-if (!location.hash) history.replaceState(null, "", last || "#/notes");
-let current = read(parse(last, DEFAULT_SPACE).space);
+const lastSpace = parse(last, DEFAULT_SPACE).space;
+
+/** 앱을 켰을 때 여는 화면. "last"는 마지막에 보던 곳 */
+export type StartScreen = FeatureId | "last";
+/** 이 기기에만 저장한다. 폰과 PC에서 먼저 보고 싶은 것이 다를 수 있다. */
+export const getStartScreen = (): StartScreen => FEATURE_IDS.find((id) => id === localStorage.getItem(START)) ?? "last";
+export const setStartScreen = (screen: StartScreen) => localStorage.setItem(START, screen);
+
+// 새로 고침이면 주소가 남아 있어 보던 곳을 그대로 둔다. 공간은 늘 마지막에 쓰던 공간이다.
+if (!location.hash) {
+  const start = getStartScreen();
+  history.replaceState(null, "", start === "last" ? last || "#/notes" : format({ space: lastSpace, feature: start, params: [] }));
+}
+let current = read(lastSpace);
 
 const listeners = new Set<() => void>();
 window.addEventListener("hashchange", () => {

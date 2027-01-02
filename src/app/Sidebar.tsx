@@ -1,4 +1,4 @@
-import { Palette, PanelLeftClose, Search } from "lucide-react";
+import { Palette, PanelLeftClose, Search, Settings } from "lucide-react";
 import { useEffect, useState, type ComponentProps, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { useApp } from "./context";
 import { FEATURES } from "./features";
 import { hrefFor, useRoute } from "./router";
 import { shortcut } from "./shortcut";
+import { SettingsDialog } from "./settings/SettingsDialog";
 import { SyncButton } from "./sync/SyncButton";
 import { SpaceSwitcher } from "./SpaceSwitcher";
 import { Character, Companion } from "./theme/Character";
@@ -47,6 +48,7 @@ export function Sidebar(props: { top?: ReactNode; onPanelSlot: (el: HTMLElement 
   const [width, setWidth] = useState(() => clampWidth(Number(localStorage.getItem(WIDTH)) || 256));
   useEffect(() => localStorage.setItem(WIDTH, String(width)), [width]);
   const [themeOpen, setThemeOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   // 키보드가 올라오거나 폰을 가로로 들어 낮아지면 기능 목록과 아래 줄들을 치우거나 한 줄로 줄여, 메모 목록 같은 본문이 먼저 보이게 한다.
   const keyboard = useKeyboard();
@@ -94,11 +96,15 @@ export function Sidebar(props: { top?: ReactNode; onPanelSlot: (el: HTMLElement 
         {!keyboard && !low && <Companion />}
         <div className={cn("shrink-0 p-2", low && "flex py-1 *:w-auto *:min-w-0 *:gap-1.5 *:px-1.5 *:text-xs", keyboard && "hidden")}>
           <SyncButton />
-          <SidebarItem className="text-muted-foreground" onClick={() => setThemeOpen(true)}>
-            <Palette /> 테마
+          <SidebarItem className="text-muted-foreground" aria-label="테마" onClick={() => setThemeOpen(true)}>
+            <Palette /> {!low && "테마"}
+          </SidebarItem>
+          <SidebarItem className="text-muted-foreground" aria-label="설정" onClick={() => setSettingsOpen(true)}>
+            <Settings /> {!low && "설정"}
           </SidebarItem>
           <UpdateItem />
           <ThemeDialog open={themeOpen} onOpenChange={setThemeOpen} />
+          <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
         </div>
         <div
           aria-hidden
