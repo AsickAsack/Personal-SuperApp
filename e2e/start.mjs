@@ -24,6 +24,11 @@ const menu = (page, name) => page.getByRole("navigation", { name: "주 메뉴" }
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 const option = (page, name) => page.getByRole("group", { name: "시작 화면" }).getByRole("button", { name });
 const current = (page) => page.getByRole("navigation", { name: "주 메뉴" }).locator("[aria-current=page]").innerText();
+/** 메뉴를 누르고 화면이 바뀔 때까지 기다린다. 바로 끄면 마지막에 보던 화면이 적히기 전일 수 있다. */
+async function go(page, name) {
+  await menu(page, name).click();
+  await menu(page, name).and(page.locator("[aria-current=page]")).waitFor();
+}
 /** 앱을 끄고 다시 켠다. */
 async function restart(page) {
   const context = page.context();
@@ -41,25 +46,25 @@ async function choose(page, name) {
 const checks = {
   async "고르지 않으면 마지막에 보던 화면이 열린다"(page) {
     assert.equal(await current(page), "메모");
-    await menu(page, "프로젝트").click();
+    await go(page, "프로젝트");
     page = await restart(page);
     assert.equal(await current(page), "프로젝트");
   },
   async "고른 화면이 열리고, 다시 마지막에 보던 화면으로 되돌릴 수 있다"(page) {
     for (const name of ["가계부", "메모", "캘린더", "프로젝트", "리뷰"]) {
       await choose(page, name);
-      await menu(page, name === "메모" ? "리뷰" : "메모").click();
+      await go(page, name === "메모" ? "리뷰" : "메모");
       page = await restart(page);
       assert.equal(await current(page), name);
     }
     await choose(page, "마지막에 보던 화면");
-    await menu(page, "캘린더").click();
+    await go(page, "캘린더");
     page = await restart(page);
     assert.equal(await current(page), "캘린더");
   },
   async "쓰는 중에 새로 고치면 보던 화면이 그대로 있다"(page) {
     await choose(page, "가계부");
-    await menu(page, "리뷰").click();
+    await go(page, "리뷰");
     await page.reload();
     await menu(page, "메모").waitFor();
     assert.equal(await current(page), "리뷰");
