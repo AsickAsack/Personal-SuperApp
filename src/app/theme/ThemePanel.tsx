@@ -2,8 +2,8 @@ import { Check, ImagePlus, Moon, Sun, SunMoon, Trash2, type LucideIcon } from "l
 import { useRef, type CSSProperties, type ReactNode } from "react";
 import { toast } from "sonner";
 import { useApp } from "@/app/context";
+import { PanelHeader } from "@/app/settings/PanelHeader";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { CharacterImage } from "./Character";
@@ -16,8 +16,8 @@ const BRIGHTNESS = [
 ] as const;
 const DEFAULT_HUE = 12;
 
-/** 고른 즉시 화면에 적용되므로 저장 단추가 없다. */
-export function ThemeDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+/** 설정 창의 "테마". 고른 즉시 화면에 적용되므로 저장 단추가 없다. */
+export function ThemePanel() {
   const { appearance, repos } = useApp();
   const { brightness, setBrightness, characters, character, chooseCharacter, addCharacter, updateCharacter, removeCharacter } = appearance;
 
@@ -36,58 +36,53 @@ export function ThemeDialog({ open, onOpenChange }: { open: boolean; onOpenChang
   const release = (image: string) => void repos.files.release(image);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>테마</DialogTitle>
-          <DialogDescription>메모, 캘린더, 프로젝트, 가계부에 모두 적용됩니다.</DialogDescription>
-        </DialogHeader>
-        <Choices label="밝기" options={BRIGHTNESS} value={brightness} onChange={setBrightness} />
-        <div role="group" aria-label="캐릭터" className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-          <ThemeCard name="기본" on={!character} onClick={() => chooseCharacter(null)}>
-            <span className="text-2xl font-semibold text-muted-foreground">가</span>
+    <div className="grid gap-4">
+      <PanelHeader title="테마">모든 화면에 적용됩니다.</PanelHeader>
+      <Choices label="밝기" options={BRIGHTNESS} value={brightness} onChange={setBrightness} />
+      <div role="group" aria-label="캐릭터" className="grid grid-cols-2 gap-2.5 @md:grid-cols-3 @xl:grid-cols-4">
+        <ThemeCard name="기본" on={!character} onClick={() => chooseCharacter(null)}>
+          <span className="text-2xl font-semibold text-muted-foreground">가</span>
+        </ThemeCard>
+        {characters.map((t) => (
+          <ThemeCard key={t.id} name={t.name || "이름 없음"} hue={t.hue} on={character?.id === t.id} onClick={() => chooseCharacter(t.id)}>
+            <CharacterImage image={t.image} className="size-20" />
           </ThemeCard>
-          {characters.map((t) => (
-            <ThemeCard key={t.id} name={t.name || "이름 없음"} hue={t.hue} on={character?.id === t.id} onClick={() => chooseCharacter(t.id)}>
-              <CharacterImage image={t.image} className="size-20" />
-            </ThemeCard>
-          ))}
-          <ImageInput label="캐릭터 추가" onPick={add}>
-            {(pick) => (
-              <button type="button" onClick={pick} className="flex min-h-36 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-input text-sm text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
-                <ImagePlus className="size-6" /> 캐릭터 추가
-              </button>
-            )}
-          </ImageInput>
-        </div>
-        {character && (
-          <div className="space-y-3 rounded-lg border p-3 text-sm">
-            <div className="flex items-center gap-2">
-              <Input aria-label="테마 이름" value={character.name} maxLength={30} onChange={(e) => updateCharacter({ ...character, name: e.target.value })} />
-              <ImageInput label="이미지 바꾸기" onPick={(file) => store(file, (image) => (updateCharacter({ ...character, image }), release(character.image)))}>
-                {(pick) => (
-                  <Button variant="outline" size="sm" onClick={pick}>
-                    이미지 바꾸기
-                  </Button>
-                )}
-              </ImageInput>
-              <Button variant="ghost" size="sm" className="text-destructive" onClick={() => (removeCharacter(character.id), release(character.image))}>
-                <Trash2 /> 지우기
-              </Button>
-            </div>
-            <label className="flex items-center gap-3">
-              색
-              <input type="range" min={0} max={359} value={character.hue} onChange={(e) => updateCharacter({ ...character, hue: Number(e.target.value) })} className="theme-hue-slider min-w-0 flex-1" />
-            </label>
-            <div className="flex items-center gap-3">
-              무늬
-              <Choices label="무늬" options={MOTIFS} value={character.motif} onChange={(motif) => updateCharacter({ ...character, motif })} />
-            </div>
+        ))}
+        <ImageInput label="캐릭터 추가" onPick={add}>
+          {(pick) => (
+            <button type="button" onClick={pick} className="flex min-h-36 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-input text-sm text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
+              <ImagePlus className="size-6" /> 캐릭터 추가
+            </button>
+          )}
+        </ImageInput>
+      </div>
+      {character && (
+        <div className="space-y-3 rounded-lg border p-3 text-sm">
+          <div className="flex items-center gap-2">
+            <Input aria-label="테마 이름" value={character.name} maxLength={30} onChange={(e) => updateCharacter({ ...character, name: e.target.value })} />
+            <ImageInput label="이미지 바꾸기" onPick={(file) => store(file, (image) => (updateCharacter({ ...character, image }), release(character.image)))}>
+              {(pick) => (
+                <Button variant="outline" size="sm" onClick={pick}>
+                  이미지 바꾸기
+                </Button>
+              )}
+            </ImageInput>
+            <Button variant="ghost" size="sm" className="text-destructive" onClick={() => (removeCharacter(character.id), release(character.image))}>
+              <Trash2 /> 지우기
+            </Button>
           </div>
-        )}
-        <p className="text-xs text-muted-foreground">배경이 투명한 PNG가 가장 잘 어울립니다. 이미지는 이 기기에만 저장됩니다.</p>
-      </DialogContent>
-    </Dialog>
+          <label className="flex items-center gap-3">
+            색
+            <input type="range" min={0} max={359} value={character.hue} onChange={(e) => updateCharacter({ ...character, hue: Number(e.target.value) })} className="theme-hue-slider min-w-0 flex-1" />
+          </label>
+          <div className="flex items-center gap-3">
+            무늬
+            <Choices label="무늬" options={MOTIFS} value={character.motif} onChange={(motif) => updateCharacter({ ...character, motif })} />
+          </div>
+        </div>
+      )}
+      <p className="text-xs text-muted-foreground">배경이 투명한 PNG가 가장 잘 어울립니다. 이미지는 이 기기에만 저장됩니다.</p>
+    </div>
   );
 }
 

@@ -7,8 +7,10 @@ import apiServer from "../../../server/Api.cs?raw";
 import backup from "../../../server/Backup.cs?raw";
 import compose from "../../../server/compose.yaml?raw";
 import settings from "../../../server/Settings.cs?raw";
-import button from "../../app/sync/SyncButton.tsx?raw";
-import dialog from "../../app/sync/SyncDialog.tsx?raw";
+import panel from "../../app/sync/SyncPanel.tsx?raw";
+import phases from "../../app/sync/phases.ts?raw";
+import sections from "../../app/settings/sections.tsx?raw";
+import menu from "../../app/settings/Settings.tsx?raw";
 import apiApp from "./api.ts?raw";
 import notesEditor from "../../features/notes/Editor.tsx?raw";
 import projectImages from "../../components/images.tsx?raw";
@@ -34,11 +36,17 @@ test("가이드의 구성과 서비스가 실제로 있다", () => {
 });
 
 test("가이드에서 말하는 화면 글자가 앱에 있다", () => {
-  const screen = button + dialog + apiApp;
+  const screen = panel + phases + apiApp;
   for (const text of ["이 기기에만 저장", "서버 주소", "처음 설정 코드", "동기화 암호", "암호 바꾸기", "연결 끊기", "빼기", "서버에 닿지 못했습니다", "이 주소에는 동기화 서버가 없습니다", "코드나 암호가 맞지 않습니다", "잠시 뒤에 다시 시도해 주세요"]) {
     expect(guide).toContain(text);
     expect(screen).toContain(text);
   }
+});
+
+test("가이드에서 말하는 설정 창의 자리가 앱에 있다", () => {
+  for (const text of [guide, aws]) expect(text).toContain("**설정 > 동기화**");
+  expect(menu).toContain("<SettingsIcon /> 설정");
+  expect(sections).toContain('label: "동기화"');
 });
 
 test("사진 안내가 앱과 같다", () => {
@@ -55,7 +63,7 @@ test("사진 안내가 앱과 같다", () => {
 test("AWS 안내에서 말하는 화면 글자가 앱에 있다", () => {
   for (const text of ["이 기기에만 저장", "서버 주소", "처음 설정 코드", "동기화 암호", "모두 맞춰져 있습니다", "연결 끊기"]) {
     expect(aws).toContain(text);
-    expect(button + dialog).toContain(text);
+    expect(panel + phases).toContain(text);
   }
 });
 

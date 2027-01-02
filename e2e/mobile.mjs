@@ -125,14 +125,46 @@ const checks = {
     }
     await page.locator(".bn-editor").tap();
     await page.setViewportSize({ width: UNFOLDED.width, height: 440 });
-    await button(page, "테마").waitFor({ state: "hidden" });
+    await button(page, "설정").waitFor({ state: "hidden" });
     assert.equal(await sidebar.getByRole("link").count(), 0);
     assert.equal(await sidebar.getByRole("button", { name: "휴지통" }).count(), 0);
     await sidebar.getByText("장보기", { exact: true }).first().tap();
-    assert.equal(await button(page, "테마").isVisible(), false, "키보드가 내려가기 전에는 자리가 바뀌지 않는다");
+    assert.equal(await button(page, "설정").isVisible(), false, "키보드가 내려가기 전에는 자리가 바뀌지 않는다");
     await page.waitForFunction(() => document.querySelector("textarea[aria-label=제목]")?.value === "장보기");
     await page.setViewportSize(UNFOLDED);
-    await button(page, "테마").waitFor();
+    await button(page, "설정").waitFor();
+  },
+  async "접음 설정: 목록에서 고르고, 뒤로 가면 목록으로, 한 번 더 가면 닫힌다"(page) {
+    await button(page, "사이드바 열기").tap();
+    await button(page, "설정").tap();
+    const list = page.getByRole("navigation", { name: "설정 항목" });
+    for (const name of ["동기화", "테마", "시작 화면"]) {
+      await list.getByRole("button", { name: new RegExp(`^${name}`) }).tap();
+      await page.getByRole("dialog").getByRole("region", { name, exact: true }).waitFor();
+      assert.equal(await list.isVisible(), false);
+      assert.ok(await fits(page));
+      await page.keyboard.press("Escape"); // 안드로이드의 뒤로 가기가 보내는 키
+      await list.waitFor();
+    }
+    await list.getByRole("button", { name: /^테마/ }).tap();
+    await page.getByRole("dialog").getByRole("button", { name: "설정", exact: true }).tap();
+    await list.waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+  },
+  async "펼침 설정: 목록과 내용이 나란히 보이고, 접었다 펴도 쓰던 것이 남는다"(page) {
+    if (!(await button(page, "설정").isVisible())) await button(page, "사이드바 열기").tap();
+    await button(page, "설정").tap();
+    const list = page.getByRole("navigation", { name: "설정 항목" });
+    await list.waitFor();
+    await page.getByLabel("서버 주소").waitFor();
+    await list.getByRole("button", { name: /^동기화/ }).tap();
+    await page.getByLabel("서버 주소").fill("https://sync.example.com");
+    await page.setViewportSize(FOLDED);
+    await list.waitFor({ state: "hidden" });
+    await page.setViewportSize(UNFOLDED);
+    await list.waitFor();
+    assert.equal(await page.getByLabel("서버 주소").inputValue(), "https://sync.example.com");
   },
   async "가계부 메뉴: 접으면 아래 줄과 전체 창, 펼치면 사이드바에서 고른다"(page) {
     await visit(page, "ledger");

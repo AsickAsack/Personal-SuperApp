@@ -2,21 +2,19 @@ import { LoaderCircle } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import type { SyncDevice } from "@/data/sync/api";
 import { formatWhen } from "@/lib/formatWhen";
+import { PanelHeader } from "../settings/PanelHeader";
 import { useSync } from "./useSync";
 
 const MIN_PASSWORD = 10;
 
-export function SyncDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+/** 설정 창의 "동기화". 연결하기 전에는 서버를 묻고, 연결한 뒤에는 상태와 기기를 보여 준다. */
+export function SyncPanel() {
   const { status } = useSync();
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>{status.phase === "local" || status.phase === "revoked" ? <Connect /> : <Connected />}</DialogContent>
-    </Dialog>
-  );
+  return status.phase === "local" || status.phase === "revoked" ? <Connect /> : <Connected />;
 }
 
 /** 실패하면 이유를 보여 주고, 도는 동안 두 번 누르지 못하게 한다. */
@@ -97,9 +95,7 @@ function Connect() {
 
   return (
     <form onSubmit={submit} className="grid gap-4">
-      <DialogHeader>
-        <DialogTitle>서버 연결</DialogTitle>
-        <DialogDescription>
+      <PanelHeader title="서버 연결">
           {found
             ? found.ready
               ? "이미 쓰고 있는 서버입니다. 이 기기의 내용과 서버의 내용을 합칩니다."
@@ -107,11 +103,10 @@ function Connect() {
             : status.phase === "revoked"
               ? "서버에서 이 기기의 연결이 끊겼습니다. 다시 연결하면 그동안 고친 내용도 올라갑니다."
               : "지금은 이 기기에만 저장합니다. 내 서버를 연결하면 여러 기기에서 같은 내용을 봅니다. 연결하지 않고 계속 써도 됩니다."}
-        </DialogDescription>
-      </DialogHeader>
+        </PanelHeader>
       {!found ? (
         <Field label="서버 주소">
-          <Input autoFocus required value={address} onChange={(e) => setAddress(e.target.value)} placeholder="https://sync.example.com" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+          <Input required value={address} onChange={(e) => setAddress(e.target.value)} placeholder="https://sync.example.com" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
         </Field>
       ) : (
         <>
@@ -157,10 +152,7 @@ function Connected() {
   if (view === "password") return <PasswordForm onDone={() => setView("main")} />;
   return (
     <div className="grid gap-4">
-      <DialogHeader>
-        <DialogTitle>동기화</DialogTitle>
-        <DialogDescription className="truncate">{status.server}</DialogDescription>
-      </DialogHeader>
+      <PanelHeader title="동기화">{status.server}</PanelHeader>
       <div className="flex items-center justify-between gap-3 rounded-md bg-muted px-3 py-2 text-sm">
         <span>
           {status.phase === "offline" ? "서버에 닿지 못했습니다. 계속 써도 되고, 닿으면 저절로 맞춥니다." : status.phase === "error" ? status.error : status.phase === "syncing" ? "맞추는 중입니다." : "모두 맞춰져 있습니다."}
@@ -251,10 +243,7 @@ function PasswordForm({ onDone }: { onDone: () => void }) {
   };
   return (
     <form onSubmit={submit} className="grid gap-4">
-      <DialogHeader>
-        <DialogTitle>동기화 암호 바꾸기</DialogTitle>
-        <DialogDescription>예전 암호를 몰라도 됩니다. 이미 연결된 기기는 그대로 쓰고, 다음에 연결하는 기기부터 새 암호를 넣습니다.</DialogDescription>
-      </DialogHeader>
+      <PanelHeader title="동기화 암호 바꾸기">예전 암호를 몰라도 됩니다. 이미 연결된 기기는 그대로 쓰고, 다음에 연결하는 기기부터 새 암호를 넣습니다.</PanelHeader>
       <Field label="새 암호" hint={`${MIN_PASSWORD}자 이상`}>
         <Input autoFocus required type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="off" />
       </Field>

@@ -37,6 +37,7 @@ async function restart(page) {
 }
 async function choose(page, name) {
   await button(page, "설정").click();
+  await page.getByRole("navigation", { name: "설정 항목" }).getByRole("button", { name: /^시작 화면/ }).click();
   await option(page, name).click();
   assert.equal(await option(page, name).getAttribute("aria-pressed"), "true");
   await page.keyboard.press("Escape");

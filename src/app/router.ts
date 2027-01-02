@@ -44,8 +44,7 @@ const lastSpace = parse(last, DEFAULT_SPACE).space;
 /** 앱을 켰을 때 여는 화면. "last"는 마지막에 보던 곳 */
 export type StartScreen = FeatureId | "last";
 /** 이 기기에만 저장한다. 폰과 PC에서 먼저 보고 싶은 것이 다를 수 있다. */
-export const getStartScreen = (): StartScreen => FEATURE_IDS.find((id) => id === localStorage.getItem(START)) ?? "last";
-export const setStartScreen = (screen: StartScreen) => localStorage.setItem(START, screen);
+const getStartScreen = (): StartScreen => FEATURE_IDS.find((id) => id === localStorage.getItem(START)) ?? "last";
 
 // 새로 고침이면 주소가 남아 있어 보던 곳을 그대로 둔다. 공간은 늘 마지막에 쓰던 공간이다.
 if (!location.hash) {
@@ -66,6 +65,12 @@ const subscribe = (listener: () => void) => {
 
 /** 현재 화면. 주소(#/@공간/기능/...)가 원본이라 뒤로 가기와 앱 재시작 뒤에도 유지된다. */
 export const useRoute = () => useSyncExternalStore(subscribe, () => current);
+
+export const useStartScreen = () => useSyncExternalStore(subscribe, getStartScreen);
+export function setStartScreen(screen: StartScreen) {
+  localStorage.setItem(START, screen);
+  listeners.forEach((l) => l());
+}
 
 /** 지금 공간 안의 주소 */
 export const hrefFor = (feature: FeatureId, ...params: string[]) => format({ space: current.space, feature, params });

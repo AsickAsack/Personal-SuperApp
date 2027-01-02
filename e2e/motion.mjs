@@ -121,11 +121,11 @@ const checks = {
     assert.equal(await sidebar(page).getByRole("button", { name: "이사" }).count(), 1);
   },
   async "창: 닫히는 동안 다시 누르면 다시 열려 있고, 바깥을 누르면 닫힌다"(page) {
-    const theme = button(page, "테마");
-    await theme.click();
+    const settings = button(page, "설정");
+    await settings.click();
     await settle(page);
     await page.keyboard.press("Escape");
-    await theme.click();
+    await settings.click();
     await page.waitForTimeout(500);
     assert.equal(await page.getByRole("dialog").count(), 1);
     await page.mouse.click(5, 5);

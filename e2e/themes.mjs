@@ -19,7 +19,12 @@ async function open() {
   return page;
 }
 const button = (page, name) => page.getByRole("button", { name, exact: true });
-const openDialog = (page) => button(page, "테마").click();
+/** 설정 창을 열고 항목을 고른다. name은 이름과 지금 상태 */
+async function openSettings(page, name) {
+  await page.getByRole("button", { name: /^설정/ }).click();
+  await page.getByRole("navigation", { name: "설정 항목" }).getByRole("button", { name }).click();
+}
+const openDialog = (page) => openSettings(page, /^테마/);
 const current = (page) => page.evaluate(() => "character" in document.documentElement.dataset);
 const companion = (page) => button(page, "캐릭터 쓰다듬기");
 
@@ -81,7 +86,7 @@ const checks = {
   async "없어진 테마가 골라져 있으면 기본 테마로 뜬다"(page) {
     await page.evaluate(() => localStorage.setItem("character-theme", "dochi"));
     await page.reload();
-    await button(page, "테마").waitFor();
+    await button(page, "설정").waitFor();
     assert.equal(await current(page), false);
   },
   async "이미지가 아닌 파일은 받지 않는다"(page) {

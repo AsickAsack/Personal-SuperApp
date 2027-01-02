@@ -31,7 +31,13 @@ async function shoot(name, path, prepare) {
   await page.goto(APP + "#/" + path);
   await page.getByRole("button", { name: /^공간: / }).waitFor();
   await page.evaluate(() => document.fonts.ready);
-  await page.waitForTimeout(700);
+  // 처음 여는 화면은 늦게 나온다. 머리글 아래에 내용이 나오고 글자가 더 바뀌지 않을 때까지 기다린다.
+  await page.waitForFunction(() => {
+    const text = document.querySelector("main")?.innerText ?? "";
+    const same = text.length > 60 && text === window.lastText;
+    window.lastText = text;
+    return same;
+  }, null, { polling: 700 });
   await prepare?.();
   await page.waitForTimeout(400);
   await page.screenshot({ path: join(out, `${name}.png`) });
@@ -52,7 +58,7 @@ await shoot("table", `${launch}/table/${ids.task}`, () => page.getByRole("button
 await shoot("board", `${launch}/board`);
 await shoot("timeline", `${launch}/timeline`);
 await shoot("spaces", `${work}/projects`, () => page.getByRole("button", { name: /^공간: / }).click());
-await shoot("sync", `${work}/projects`, () => page.getByRole("button", { name: "이 기기에만 저장" }).click());
+await shoot("sync", `${work}/projects`, () => page.getByRole("button", { name: "설정", exact: true }).click());
 await shoot("ledger", `${personal}/ledger`);
 await shoot("cards", `${personal}/ledger/cards`);
 await shoot("stats", `${personal}/ledger/stats`);

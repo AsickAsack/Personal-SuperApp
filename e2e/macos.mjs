@@ -125,15 +125,17 @@ const steps = {
     server = spawn("python3", ["-m", "http.server", "8787", "--bind", "127.0.0.1", "--directory", "update"], { stdio: "inherit" });
     await sleep(1500);
     launch();
-    await button(`새 버전 ${version}`, { timeout: 40000 }).catch(async (e) => {
+    await button("설정: 새 버전", { timeout: 40000 }).catch(async (e) => {
       // 왜 못 찾았는지 창에 나온 말을 남긴다.
-      await press("버전 0.0.1");
+      await press("설정");
+      await press("업데이트: 버전 0.0.1");
       await sleep(18000);
       console.log("확인 창:", jxa('const texts = []; for (const e of walk(app)) if (role(e) === "AXStaticText") texts.push(label(e)); texts.join(" | ");'));
       throw e;
     });
     await write("before update");
-    await press(`새 버전 ${version}`);
+    await press("설정: 새 버전");
+    await press(`업데이트: 새 버전 ${version}`);
     const before = pid();
     await sleep(1000);
     shot("2-업데이트");
@@ -142,7 +144,10 @@ const steps = {
       assert.ok(i < 120, "새 앱이 켜지지 않는다");
       await sleep(500);
     }
-    await button(`버전 ${version}`);
+    await press("설정");
+    await button(`업데이트: 버전 ${version}`);
+    await press("닫기");
+    await sleep(1000);
     await button("before update");
     shot("3-업데이트한 뒤");
     assert.equal(installedVersion(), version);
