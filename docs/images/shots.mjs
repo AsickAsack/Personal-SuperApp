@@ -31,7 +31,13 @@ async function shoot(name, path, prepare) {
   await page.goto(APP + "#/" + path);
   await page.getByRole("button", { name: /^공간: / }).waitFor();
   await page.evaluate(() => document.fonts.ready);
-  await page.waitForTimeout(700);
+  // 처음 여는 화면은 늦게 나온다. 머리글 아래에 내용이 나오고 글자가 더 바뀌지 않을 때까지 기다린다.
+  await page.waitForFunction(() => {
+    const text = document.querySelector("main")?.innerText ?? "";
+    const same = text.length > 60 && text === window.lastText;
+    window.lastText = text;
+    return same;
+  }, null, { polling: 700 });
   await prepare?.();
   await page.waitForTimeout(400);
   await page.screenshot({ path: join(out, `${name}.png`) });
