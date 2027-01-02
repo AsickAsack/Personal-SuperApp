@@ -63,7 +63,7 @@ const IMAGES = {
   ledger: single("ledger", "#dcefe6"),
   cards: half("cards", "#dcefe6", [340, 0, 1100, 687]),
   stats: half("stats", "#f6ecd6", [340, 50, 1060, 662]),
-  sync: { size: [1200, 420], back: "#5a46ff", html: () => shot("sync", { left: 260, top: 60, width: 680, crop: [464, 333, 512, 234] }) },
+  sync: { size: [1200, 420], back: "#5a46ff", html: () => shot("sync", { left: 200, top: 60, width: 800, crop: [336, 162, 768, 290] }) },
   dark: {
     size: [1200, 730],
     back: "#c9cfd8",

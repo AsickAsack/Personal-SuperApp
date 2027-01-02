@@ -52,7 +52,7 @@ await shoot("table", `${launch}/table/${ids.task}`, () => page.getByRole("button
 await shoot("board", `${launch}/board`);
 await shoot("timeline", `${launch}/timeline`);
 await shoot("spaces", `${work}/projects`, () => page.getByRole("button", { name: /^공간: / }).click());
-await shoot("sync", `${work}/projects`, () => page.getByRole("button", { name: "이 기기에만 저장" }).click());
+await shoot("sync", `${work}/projects`, () => page.getByRole("button", { name: "설정", exact: true }).click());
 await shoot("ledger", `${personal}/ledger`);
 await shoot("cards", `${personal}/ledger/cards`);
 await shoot("stats", `${personal}/ledger/stats`);

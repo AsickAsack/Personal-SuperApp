@@ -66,7 +66,8 @@ const steps = {
   },
   async "새 버전을 알리고, 누르면 APK 주소를 브라우저로 연다"() {
     await tap("사이드바 열기");
-    await tap(`새 버전 ${version}`);
+    await tap("설정: 새 버전");
+    await tap(`업데이트: 새 버전 ${version}`);
     await see("새 버전 받기");
     shot("2-새 버전 알림");
     shell("logcat -c");
@@ -81,8 +82,11 @@ const steps = {
     launch();
     await see("kept", 180000);
     await tap("사이드바 열기");
-    await see(`버전 ${version}`);
+    await tap("설정");
+    await see(`업데이트: 버전 ${version}`);
     shot("3-새 버전");
+    shell("input keyevent BACK");
+    await see("사이드바 접기");
   },
   async "뒤로 가기는 열린 서랍부터 닫고, 첫 화면에서는 앱을 나간다"() {
     shell("input keyevent BACK");

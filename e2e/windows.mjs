@@ -100,6 +100,11 @@ async function typeHangul(text) {
 }
 const go = (hash) => page.evaluate((h) => void (location.hash = h), hash);
 const button = (name) => page.getByRole("button", { name, exact: true });
+/** 설정 창의 항목을 연다. name은 이름과 지금 상태("업데이트: 버전 1.0.0") */
+async function openSettings(name) {
+  await page.getByRole("button", { name: /^설정/ }).click();
+  await page.getByRole("navigation", { name: "설정 항목" }).getByRole("button", { name }).click();
+}
 const shot = async (name) => {
   await sleep(300);
   await page.screenshot({ path: `${shots}/${name}.png` });
@@ -326,7 +331,7 @@ const steps = {
     assert.equal(await title().inputValue(), "비밀 이야기");
   },
   async "테마: 내 이미지로 만들고, 다시 켜도 남는다"() {
-    await button("테마").click();
+    await openSettings(/^테마/);
     await page.getByLabel("캐릭터 추가 파일").setInputFiles({ name: "내 캐릭터.png", mimeType: "image/png", buffer: PNG });
     await page.getByRole("slider", { name: "색" }).fill("200");
     await page.keyboard.press("Escape");
@@ -373,13 +378,14 @@ const steps = {
     await go("#/notes");
     await page.getByRole("main").getByRole("button", { name: "새 페이지" }).click();
     await title().fill("업데이트 전에 쓴 글");
-    await button(`새 버전 ${version}`).click({ timeout: 30000 });
+    await button("설정: 새 버전").waitFor({ timeout: 30000 });
+    await openSettings(`업데이트: 새 버전 ${version}`);
     await page.getByText(notes).waitFor();
     await shot("9-업데이트");
     await page.keyboard.press("Escape");
     // 저장되기 전에 업데이트해도 마지막 글자까지 남아야 한다.
     await title().fill("업데이트 직전까지 쓴 글");
-    await button(`새 버전 ${version}`).click();
+    await openSettings(`업데이트: 새 버전 ${version}`);
     const old = pid();
     await button("업데이트하고 다시 켜기").click();
     for (let i = 0, now = old; !now || now === old; i++) {
@@ -388,7 +394,9 @@ const steps = {
       now = pid();
     }
     await connect();
-    await button(`버전 ${version}`).waitFor();
+    await openSettings(`업데이트: 버전 ${version}`);
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "detached" });
     await go("#/notes");
     await page.getByRole("complementary").getByRole("button", { name: "업데이트 직전까지 쓴 글", exact: true }).waitFor();
     checkInstall();
@@ -397,7 +405,7 @@ const steps = {
     server.close();
   },
   async "동기화: 앱이 인터넷의 https 서버에 닿는다"() {
-    await button("이 기기에만 저장").click();
+    await openSettings("동기화: 이 기기에만 저장");
     // 동기화 서버가 아니라는 답이 나오면 인증서 확인과 통신까지 된 것이다.
     await page.getByLabel("서버 주소").fill("https://api.github.com");
     await button("다음").click();

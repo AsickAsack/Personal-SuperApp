@@ -43,8 +43,20 @@ const shot = (page, name) => shots && page.screenshot({ path: `${shots}/${name}.
 const title = (page) => page.getByRole("textbox", { name: "제목", exact: true });
 const editor = (page) => page.locator(".bn-editor");
 
+/** 설정 창을 열고 항목을 고른다. name은 이름과 지금 상태 */
+async function openSettings(page, name) {
+  await page.getByRole("button", { name: /^설정/ }).click();
+  await page.getByRole("navigation", { name: "설정 항목" }).getByRole("button", { name }).click();
+}
+/** 설정 창에 동기화 상태가 이렇게 나올 때까지 기다린 뒤 닫는다. */
+async function status(page, text, options) {
+  await openSettings(page, /^동기화/);
+  await page.getByRole("navigation", { name: "설정 항목" }).getByText(text, { exact: true }).waitFor(options);
+  await closeDialog(page);
+}
+
 async function connect(page, server, { code, password = PASSWORD, name }) {
-  await button(page, "이 기기에만 저장").click();
+  await openSettings(page, "동기화: 이 기기에만 저장");
   await page.getByLabel("서버 주소").fill(server.address);
   await button(page, "다음").click();
   if (code) await page.getByLabel("처음 설정 코드").fill(code);
@@ -58,7 +70,7 @@ async function connect(page, server, { code, password = PASSWORD, name }) {
 async function connected(page) {
   await page.getByText("모두 맞춰져 있습니다.").waitFor();
   await closeDialog(page);
-  await button(page, "동기화됨").waitFor();
+  await status(page, "동기화됨");
 }
 async function closeDialog(page) {
   await page.keyboard.press("Escape");
@@ -77,7 +89,7 @@ const checks = {
     const server = await startServer();
     const b = await open();
     await write(a, "주간 회의", "first line");
-    await button(a, "이 기기에만 저장").click();
+    await openSettings(a, "동기화: 이 기기에만 저장");
     await shot(a, "1-서버-연결");
     await closeDialog(a);
     await connect(a, server, { code: server.code, name: "데스크톱" });
@@ -101,9 +113,18 @@ const checks = {
     await b.keyboard.type(" and laptop");
     await editor(a).getByText("first line from desktop and laptop").waitFor();
 
-    await button(a, "동기화됨").click();
+    await openSettings(a, "동기화: 동기화됨");
     await a.getByText("노트북").waitFor();
     await shot(a, "3-연결된-뒤");
+
+    // 연결이 끊긴 기기는 창을 열지 않아도 "설정"에서 알 수 있다.
+    await button(a, "빼기").click();
+    await editor(b).click();
+    await b.keyboard.type("!"); // 고친 것을 올리다가 끊긴 것을 안다.
+    await button(b, "설정: 다시 연결 필요").waitFor();
+    await shot(b, "4-알림");
+    await button(b, "설정: 다시 연결 필요").click();
+    await b.getByText("서버에서 이 기기의 연결이 끊겼습니다.").waitFor();
     await b.context().close();
     await server.stop();
   },
@@ -114,11 +135,11 @@ const checks = {
     await connected(a);
     await server.stop();
     await write(a, "서버 없이 쓴 메모", "offline");
-    await button(a, "오프라인").waitFor();
+    await status(a, "오프라인");
     await a.reload();
     await a.getByText("서버 없이 쓴 메모").first().waitFor();
     server = await startServer(server);
-    await button(a, "동기화됨").waitFor({ timeout: 20000 });
+    await status(a, "동기화됨", { timeout: 20000 });
     const b = await open();
     await connect(b, server, { name: "노트북" });
     await connected(b);
@@ -126,17 +147,17 @@ const checks = {
     await b.context().close();
 
     // 연결을 끊어도 내용은 남는다.
-    await button(a, "동기화됨").click();
+    await openSettings(a, "동기화: 동기화됨");
     await button(a, "연결 끊기").click();
     await button(a, "연결 끊기").click();
     await closeDialog(a);
-    await button(a, "이 기기에만 저장").waitFor();
+    await status(a, "이 기기에만 저장");
     await a.getByText("서버 없이 쓴 메모").first().waitFor();
     await server.stop();
   },
 
   async "인터넷의 http 주소와 동기화 서버가 아닌 주소를 거른다"(page) {
-    await button(page, "이 기기에만 저장").click();
+    await openSettings(page, "동기화: 이 기기에만 저장");
     for (const [address, message] of [["http://sync.example.com", "https 주소여야"], ["localhost:1420", "동기화 서버가 없습니다"], ["localhost:9", "닿지 못했습니다"]]) {
       await page.getByLabel("서버 주소").fill(address);
       await button(page, "다음").click();
